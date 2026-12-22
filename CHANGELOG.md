@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0](https://github.com/BMeyerKC/justsitdown/compare/v0.3.0...v0.4.0) (2026-12-22)
+
+
+### Features
+
+* the next group gathers by the desk before it is called ([#33](https://github.com/BMeyerKC/justsitdown/issues/33)) ([f2afb1f](https://github.com/BMeyerKC/justsitdown/commit/f2afb1fe070b0e7f1ae29a0e5a295efc632febe4))
+
+
+### Bug Fixes
+
+* show which flight you are on while writing rules and boarding ([#35](https://github.com/BMeyerKC/justsitdown/issues/35)) ([915aef9](https://github.com/BMeyerKC/justsitdown/commit/915aef9beac36c03af53f8622d396d496b9e49a4))
+
 ## [0.3.0](https://github.com/BMeyerKC/justsitdown/compare/v0.2.0...v0.3.0) (2026-12-22)
 
 
