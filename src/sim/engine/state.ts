@@ -5,6 +5,11 @@ import { say, type Line } from '../voice.ts';
 
 export const EPS = 1e-6;
 
+export function startTimer(st: PassengerState, now: number, seconds: number): void {
+  st.busySince = now;
+  st.busyUntil = now + seconds;
+}
+
 type LogEntry = PassengerState['moodLog'][number];
 
 /** What the engine knows about a passenger beyond the public state. */
@@ -41,8 +46,6 @@ export interface Mind {
   /** Distance from the front along world.queue. */
   qs: number;
   desk: 'scan' | 'tag' | 'refuse';
-  /** Busy (scanning, stowing, folding...) until this time. */
-  until: number;
 
   /** Lane on the route: 1 with the flow, -1 against it, 0 tucked aside waiting for a gap. */
   dir: -1 | 0 | 1;

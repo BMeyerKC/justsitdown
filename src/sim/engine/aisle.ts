@@ -8,7 +8,7 @@ import { BODY_GAP, CLEAR_OF_AISLE, CLEAR_RUN_LOSS, MOOD, SECONDS, SIDE_BY_SIDE, 
 import type { JamCause, Sim } from '../types.ts';
 import type { Line } from '../voice.ts';
 import { rowsAway } from '../world.ts';
-import { charge, cheer, emit, EPS, feel, type Internal, type Mind, moveBody, roll, speak } from './state.ts';
+import { charge, cheer, emit, EPS, feel, type Internal, type Mind, moveBody, roll, speak, startTimer } from './state.ts';
 
 export function stepAisle(sim: Sim, w: Internal): void {
   for (const st of sim.passengers) {
@@ -62,7 +62,7 @@ function hasGap(sim: Sim, w: Internal, dir: number, s: number): boolean {
 function act(sim: Sim, w: Internal, i: number): void {
   const m = w.minds[i];
   const st = sim.passengers[i];
-  if (sim.t < m.until || st.phase === 'sitting') return;
+  if (sim.t < st.busyUntil || st.phase === 'sitting') return;
   if (m.dir !== m.want) {
     if (!hasGap(sim, w, m.want, at(sim, i))) return;
     m.dir = m.want;
@@ -91,7 +91,7 @@ function act(sim: Sim, w: Internal, i: number): void {
       break;
     case 'bagToDoor':
       st.phase = 'handingBag';
-      m.until = sim.t + SECONDS.handBag;
+      startTimer(st, sim.t, SECONDS.handBag);
       break;
     case 'handingBag':
       st.carrying = false;
@@ -110,7 +110,7 @@ function act(sim: Sim, w: Internal, i: number): void {
         st.phase = 'inRestroom';
         st.s = null;
         st.blockedBy = null;
-        m.until = sim.t + SECONDS.restroom;
+        startTimer(st, sim.t, SECONDS.restroom);
       }
       break;
     case 'shuffling':
@@ -128,11 +128,11 @@ function settleIn(sim: Sim, w: Internal, i: number): void {
   } else if (m.personal) {
     m.personal = false;
     st.phase = 'stowing';
-    m.until = sim.t + SECONDS.personalItem;
+    startTimer(st, sim.t, SECONDS.personalItem);
   } else if (m.fold) {
     m.fold = false;
     st.phase = 'folding';
-    m.until = sim.t + SECONDS.fold;
+    startTimer(st, sim.t, SECONDS.fold);
     emit(sim, 'folding', i);
     speak(sim, w, i, 'folding');
   } else if (m.needsRestroom && m.goesFirst) {
@@ -145,7 +145,7 @@ function settleIn(sim: Sim, w: Internal, i: number): void {
       return;
     }
     st.phase = 'shuffling';
-    m.until = sim.t + SECONDS.getUp;
+    startTimer(st, sim.t, SECONDS.getUp);
     emit(sim, 'seatShuffle', i);
     speak(sim, w, i, 'letMeIn');
     for (const j of blockers) feel(sim, w, j, 'climbedOver', MOOD.climbedOver);
@@ -200,7 +200,7 @@ function dealWithBag(sim: Sim, w: Internal, i: number): void {
   if (sim.flight.crowd[i].carryOn!.size === 3) {
     m.forcing = true;
     st.phase = 'stowing';
-    m.until = sim.t + SECONDS.forceBag;
+    startTimer(st, sim.t, SECONDS.forceBag);
     speak(sim, w, i, 'forcingBag');
     return;
   }
@@ -250,7 +250,7 @@ function startStowing(sim: Sim, w: Internal, i: number): void {
     seconds += SECONDS.personalItem;
   }
   sim.passengers[i].phase = 'stowing';
-  m.until = sim.t + seconds;
+  startTimer(sim.passengers[i], sim.t, seconds);
   if (tight) speak(sim, w, i, 'tightFit');
   else if (i % 2 === 0) speak(sim, w, i, 'stowing');
 }
@@ -344,7 +344,7 @@ function stepRestroom(sim: Sim, w: Internal, i: number): void {
   const m = w.minds[i];
   const st = sim.passengers[i];
   moveBody(st, restroom.x + restroom.w / 2, restroom.y + restroom.h / 2, m.speed);
-  if (sim.t < m.until || !hasGap(sim, w, -1, restroomS)) return;
+  if (sim.t < st.busyUntil || !hasGap(sim, w, -1, restroomS)) return;
   w.restroomUser = -1;
   st.phase = 'walking';
   st.s = restroomS;
@@ -369,7 +369,7 @@ function moveLane(sim: Sim, w: Internal, lane: number[], toSqueezePast: number[]
     }
     m.squeezedBy = passing;
 
-    const free = sim.t < m.until || m.dir !== m.want ? 0 : Math.min(m.speed * TICK, Math.abs(m.goal - at(sim, i)));
+    const free = sim.t < st.busyUntil || m.dir !== m.want ? 0 : Math.min(m.speed * TICK, Math.abs(m.goal - at(sim, i)));
     if (free > EPS) {
       let limit = ahead >= 0 ? at(sim, ahead) * m.dir - BODY_GAP : Infinity;
       let holder = ahead;
