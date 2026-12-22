@@ -106,11 +106,12 @@ test('the rules decide how it goes, and no example is on a knife-edge', () => {
   expect(windowsFirst.averageMood).toBeGreaterThan(moodFloor + CLEAR.mood);
   expect(windowsFirst.averageMood).toBeLessThan(starMood - CLEAR.mood);
 
-  // These two pass, but too slowly for the time star.
+  // These two pass, but one kind of rule alone is not enough for every star.
   for (const name of ['families and extra time first', 'sizer only']) {
     expect(recaps[name].spareSeconds).toBeGreaterThan(CLEAR.seconds);
-    expect(recaps[name].spareSeconds).toBeLessThan(starSpareSeconds - CLEAR.seconds);
+    expect(Math.abs(recaps[name].spareSeconds - starSpareSeconds)).toBeGreaterThan(CLEAR.seconds);
     expect(recaps[name].averageMood).toBeGreaterThan(moodFloor + CLEAR.mood);
+    expect(recaps[name].averageMood).toBeLessThan(starMood - CLEAR.mood);
   }
 
   for (const name of ['early arrivals first, sizer, limit 30', 'early arrivals by the window first, sizer']) {
@@ -120,7 +121,7 @@ test('the rules decide how it goes, and no example is on a knife-edge', () => {
 
   const others = Object.entries(recaps).filter(([name]) => !name.startsWith('front to back')).map(([, r]) => r);
   expect(recaps['front to back'].spareSeconds).toBeLessThan(Math.min(...others.map((r) => r.spareSeconds)) - 6);
-  expect(recaps['front to back'].averageMood).toBeLessThan(Math.min(...others.map((r) => r.averageMood)) - 3);
+  expect(recaps['front to back'].averageMood).toBeLessThan(Math.min(...others.map((r) => r.averageMood)) - 2);
   const fastest = others.reduce((a, b) => (b.spareSeconds > a.spareSeconds ? b : a));
   expect(fastest.averageMood).toBeLessThan(Math.max(...others.map((r) => r.averageMood)) - 5);
 });

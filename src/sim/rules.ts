@@ -1,4 +1,4 @@
-import { CALL_SECONDS, CONFUSION, MAX_GROUPS } from './tuning.ts';
+import { CALL, CONFUSION, MAX_GROUPS } from './tuning.ts';
 import type { BoardingGroup, BoardingPlan, Flight, Passenger, RuleCard, Rulebook, Selector } from './types.ts';
 import { seatOf } from './world.ts';
 
@@ -91,7 +91,7 @@ export function compileRulebook(rulebook: Rulebook, flight: Flight): BoardingPla
     groups,
     groupIndexOf,
     confusion: Math.min(CONFUSION.max, extraGroups * CONFUSION.perGroup + extraCards * CONFUSION.perCard),
-    callSeconds: CALL_SECONDS.base + extraGroups * CALL_SECONDS.perExtraGroup,
+    callSeconds: CALL.base + extraGroups * CALL.perExtraGroup,
   };
 }
 

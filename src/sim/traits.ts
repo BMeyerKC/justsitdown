@@ -1,4 +1,5 @@
 import type { HiddenTrait, Passenger, Sim, Trait } from './types.ts';
+import { rowsAway } from './world.ts';
 
 export const TRAITS: Record<Trait, { label: string; hidden: boolean; blurb: string }> = {
   withKids: { label: 'Travelling with kids', hidden: false, blurb: 'Moves as a small, slow convoy.' },
@@ -22,7 +23,7 @@ export function hasShown(trait: HiddenTrait, p: Passenger, sim: Sim): boolean {
   switch (trait) {
     case 'folder': return did('folding');
     case 'hoverer': return did('hovering');
-    case 'binHog': return bagBin !== null && bagBin.row !== p.seat.row;
+    case 'binHog': return bagBin !== null && rowsAway(bagBin, p.seat.row) > 0;
     case 'sprinter': return phase !== 'away';
     case 'restroomRunner': return did('restroom');
     // A bag taken only because of the carry-on limit was never measured, so its size stays a secret.

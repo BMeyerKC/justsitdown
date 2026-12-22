@@ -3,7 +3,7 @@ import { regionalFlight } from '../sim/flights.ts';
 import { emptyRulebook, rulebookWarnings } from '../sim/rules.ts';
 import type { Flight, Recap, RuleCard, Selector } from '../sim/types.ts';
 import { makeWorld } from '../sim/world.ts';
-import { bagsText, clampInt, confusionText, exampleCards, lastTimeText, nextCard, ownRowHint } from './rulebookEditor.ts';
+import { bagsText, clampInt, confusionText, exampleCards, lastTimeText, nextCard } from './rulebookEditor.ts';
 
 const flightWith = (left: string[], rows = 13) =>
   ({ world: makeWorld({ rows, left, right: ['X', 'Y'] }), maxCards: 5 }) as unknown as Flight;
@@ -49,11 +49,6 @@ describe('rulebook editor helpers', () => {
     expect(new Set(covered).size).toBe(covered.length);
     expect(Math.max(...covered)).toBe(13);
     expect(cards.map((c) => c.action)).toEqual([1, 2, 3, 4, 5].map((group) => ({ kind: 'group', group })));
-  });
-
-  it('warns about full bins only on planes where a row can fill its own', () => {
-    expect(ownRowHint(flightWith(['A', 'B']))).toContain('room for its own');
-    expect(ownRowHint(flightWith(['A', 'B', 'C']))).toContain('back to the door');
   });
 
   it('puts confusion in words with a head count', () => {

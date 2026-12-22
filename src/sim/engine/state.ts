@@ -1,6 +1,6 @@
 import { makeRng } from '../rng.ts';
 import { BODY_SPEED, BUBBLE, MOOD, TICK } from '../tuning.ts';
-import type { Boost, JamCause, MoodReason, PassengerState, Seat, Sim, SimEventType, Trait } from '../types.ts';
+import type { Boost, JamCause, MoodReason, PassengerState, Point, Seat, Sim, SimEventType, Trait } from '../types.ts';
 import { say, type Line } from '../voice.ts';
 
 export const EPS = 1e-6;
@@ -26,6 +26,8 @@ export interface Mind {
   wronged: boolean;
   spotRoll: number;
   spot: number;
+  /** Where to pass first on the way to or from a chair. */
+  way: Point[]; // points still to pass before the real target
   hoverSlot: number;
   /** Distance from the front along world.queue. */
   qs: number;
@@ -67,7 +69,7 @@ export interface Internal {
   tick: number;
   minds: Mind[];
   seatOf: Seat[];
-  /** bins index by row, then side. -1 when that row has no such bin. */
+  /** Index in world.bins by row, then side. Neighbouring rows share a bin. -1 when that row has no such bin. */
   binAt: { left: number; right: number }[];
   spotTaken: boolean[];
   line: number[];

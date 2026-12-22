@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cardReach, compileRulebook, describeCard, emptyRulebook, matches, rulebookWarnings } from './rules.ts';
-import { CALL_SECONDS, CONFUSION, MAX_GROUPS } from './tuning.ts';
+import { CALL, CONFUSION, MAX_GROUPS } from './tuning.ts';
 import type { CardAction, Flight, Passenger, RuleCard, Rulebook, Selector } from './types.ts';
 import { makeWorld } from './world.ts';
 
@@ -73,7 +73,7 @@ describe('compileRulebook', () => {
     expect(plan.groups.map((g) => g.label)).toEqual(['General boarding']);
     expect(plan.groupIndexOf).toEqual(new Array(8).fill(0));
     expect(plan.confusion).toBe(0);
-    expect(plan.callSeconds).toBe(CALL_SECONDS.base);
+    expect(plan.callSeconds).toBe(CALL.base);
   });
 
   it('lets the higher card win, and needs every selector to match', () => {
@@ -110,7 +110,7 @@ describe('compileRulebook', () => {
     const cards = [1, 2, 3, 4].map((n) => card([rows(n, n)], group(n)));
     const plan = compileRulebook(book(...cards), flight); // 5 groups with General boarding
     expect(plan.confusion).toBeCloseTo(3 * CONFUSION.perGroup + 2 * CONFUSION.perCard);
-    expect(plan.callSeconds).toBeCloseTo(CALL_SECONDS.base + 3 * CALL_SECONDS.perExtraGroup);
+    expect(plan.callSeconds).toBeCloseTo(CALL.base + 3 * CALL.perExtraGroup);
     const bloated = book(...cards, ...new Array<RuleCard>(100).fill(card([everyone], group(1))));
     expect(compileRulebook(bloated, flight).confusion).toBe(CONFUSION.max);
   });

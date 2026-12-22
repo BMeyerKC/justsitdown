@@ -3,7 +3,7 @@ import { TRAITS, hasShown, isHidden } from '../sim/traits.ts';
 import { moodLevel } from '../sim/tuning.ts';
 import type { MoodReason, Passenger, PassengerState, Sim } from '../sim/types.ts';
 import { thoughtOf } from '../sim/voice.ts';
-import { seatOf } from '../sim/world.ts';
+import { rowsAway, seatOf } from '../sim/world.ts';
 import { el, setAttr, setText, setWidth } from './dom.ts';
 import { MOODS, createFace } from './hud.ts';
 
@@ -59,10 +59,11 @@ export function bagStatus(p: Passenger, state: PassengerState): string {
     return atDoor ? 'In the hold. Taken at the plane door.' : 'In the hold. Taken at the gate.';
   }
   if (state.bagBin) {
-    const away = Math.abs(state.bagBin.row - p.seat.row);
+    const { row, lastRow } = state.bagBin;
+    const away = rowsAway(state.bagBin, p.seat.row);
     if (away === 0) return 'In the bin above their own row.';
     const rows = away === 1 ? '1 row' : `${away} rows`;
-    return `In the bin above row ${state.bagBin.row}, ${rows} from their seat.`;
+    return `In the bin above ${row === lastRow ? `row ${row}` : `rows ${row}-${lastRow}`}, ${rows} from their seat.`;
   }
   return p.carryOn.looksBig ? 'With them. It looks too big.' : 'With them.';
 }

@@ -76,17 +76,6 @@ export function lastTimeText(last: Recap): string {
   return `Last time: ${time.value} ${time.label}, mood ${mood.value}, ${last.stars} ${last.stars === 1 ? 'star' : 'stars'}.`;
 }
 
-/** Large bags take 2 units. With 2 units of bin space per seat in every row, a row can never fill up. */
-export function ownRowHint({ world }: Flight): string {
-  const roomy = world.rowS.every((_, i) => {
-    const space = world.bins.filter((b) => b.row === i + 1).reduce((sum, b) => sum + b.capacity, 0);
-    return space >= 2 * world.seats.filter((s) => s.row === i + 1).length;
-  });
-  return roomy
-    ? "Nobody puts a bag above someone else's row. On this plane, every row has room for its own."
-    : 'Nobody wanders off to find bin space. If the bin is full, the bag goes back to the door.';
-}
-
 const hasMiddleSeats = (flight: Flight) => flight.world.seats.some((s) => s.kind === 'middle');
 const people = (n: number) => `${n} ${n === 1 ? 'passenger' : 'passengers'}`;
 
@@ -522,7 +511,7 @@ export function createRulebookEditor(
     bagSwitch(
       'rb-own-row',
       'Bags above your own row only',
-      ownRowHint(flight),
+      'Nobody wanders off to find bin space. If the bin above their row is full, the bag goes back to the door.',
       book.bags.ownRowOnly,
       (on) => (book.bags.ownRowOnly = on),
     ),
