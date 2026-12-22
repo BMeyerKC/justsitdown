@@ -27,7 +27,7 @@ export interface Mind {
   spotRoll: number;
   spot: number;
   /** Where to pass first on the way to or from a chair. */
-  via: Point | null;
+  way: Point[]; // points still to pass before the real target
   hoverSlot: number;
   /** Distance from the front along world.queue. */
   qs: number;
@@ -69,7 +69,7 @@ export interface Internal {
   tick: number;
   minds: Mind[];
   seatOf: Seat[];
-  /** bins index by row, then side. -1 when that row has no such bin. */
+  /** Index in world.bins by row, then side. Neighbouring rows share a bin. -1 when that row has no such bin. */
   binAt: { left: number; right: number }[];
   spotTaken: boolean[];
   line: number[];

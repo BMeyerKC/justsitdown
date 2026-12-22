@@ -165,7 +165,7 @@ describe('bags', () => {
     const sim = runWatched(createSim(tinyFlight([{ seat: '1A', carryOn: bag(a) }, { seat: '1B', carryOn: bag(b) }]), emptyRulebook()), (s) => {
       ticks += s.passengers.filter((p) => p.phase === 'stowing').length;
     });
-    expect(sim.passengers.map((p) => p.bagBin)).toEqual([{ row: 1, side: 'left' }, { row: 1, side: 'left' }]);
+    expect(sim.passengers.map((p) => p.bagBin)).toMatchObject([{ row: 1, side: 'left' }, { row: 1, side: 'left' }]);
     return ticks * TICK;
   };
 
@@ -178,6 +178,17 @@ describe('bags', () => {
     expect(Math.abs(stowSeconds(2, 2) - (2 * stowLarge + tightFit))).toBeLessThan(0.15);
   });
 
+  test('four neighbours share six spaces: three large bags or six small ones', () => {
+    const large = (seats: string[]) => runToEnd(createSim(tinyFlight(seats.map((seat) => ({ seat, carryOn: bag(2) }))), emptyRulebook()));
+    const sides = (seats: string[]) => large(seats).passengers.map((p) => p.bagBin!.side).sort();
+    expect(sides(['1A', '1B', '2A'])).toEqual(['left', 'left', 'left']);
+    expect(sides(['1A', '1B', '2A', '2B'])).toEqual(['left', 'left', 'left', 'right']); // the last one tries across the aisle
+    const { bins } = makeWorld({ rows: 13, left: ['A', 'B'], right: ['C', 'D'], lastRowLeftOnly: true });
+    const spans = (side: string) => bins.filter((b) => b.side === side).map((b) => `${b.row}-${b.lastRow}:${b.capacity}`).slice(0, 3);
+    expect(spans('left')).toEqual(['1-1:3', '2-3:6', '4-5:6']);
+    expect(spans('right')).toEqual(['1-2:6', '3-4:6', '5-6:6']);
+  });
+
   test('a large bag that is still on its way to a bin does not slow down the one going in', () => {
     const { stowLarge, tightFit } = SECONDS;
     for (let seed = 1; seed <= 20; seed++) {
@@ -187,7 +198,7 @@ describe('bags', () => {
       const sim = runWatched(createSim(flight, emptyRulebook()), (s) => {
         ticks += s.passengers.filter((p) => p.phase === 'stowing').length;
       });
-      expect(sim.passengers.map((p) => p.bagBin)).toEqual([{ row: 3, side: 'left' }, { row: 3, side: 'left' }]);
+      expect(sim.passengers.map((p) => p.bagBin)).toMatchObject([{ row: 3, side: 'left' }, { row: 3, side: 'left' }]);
       expect(Math.abs(ticks * TICK - (2 * stowLarge + tightFit))).toBeLessThan(0.15);
     }
   });
@@ -196,7 +207,7 @@ describe('bags', () => {
     const sim = runWatched(createSim(crampedFlight(), emptyRulebook()));
     expect(sim.seatedCount).toBe(4);
     expect(sim.passengers.every((p) => p.bag === 'bin')).toBe(true);
-    expect(sim.passengers.map((p) => p.bagBin!.row).sort()).toEqual([1, 1, 2, 2]);
+    expect(sim.passengers.map((p) => p.bagBin!.row).sort()).toEqual([1, 1, 3, 3]);
     expect(count(sim, 'binFull')).toBe(2);
   });
 
@@ -377,7 +388,7 @@ describe('boosts', () => {
   });
 
   test('a clear run is for people whom nobody held up', () => {
-    const sim = board([{ seat: '1A', traits: ['folder', 'hoverer'] }, { seat: '4A' }], emptyRulebook());
+    const sim = board([{ seat: '1A', traits: ['folder', 'hoverer'] }, { seat: '4A', walkSpeed: 2 }], emptyRulebook());
     expect(got(sim, 0)).toContain('clearRun');
     expect(got(sim, 1)).not.toContain('clearRun');
   });
@@ -394,17 +405,34 @@ describe('boosts', () => {
   });
 });
 
-test('people walk around the chairs and the desk, not over them', () => {
-  const { desk, spots } = regionalFlight().world;
+test('there is a place for everyone, and no two are on top of each other', () => {
+  for (const { world } of [regionalFlight(), stressFlight()]) {
+    const { spots, lounge } = world;
+    expect(spots).toHaveLength(world.seats.length);
+    spots.forEach((a, i) => {
+      expect(a.x > lounge.x && a.x < lounge.x + lounge.w && a.y > lounge.y && a.y < lounge.y + lounge.h).toBe(true);
+      for (const b of spots.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(0.5);
+    });
+  }
+});
+
+test.each([undefined, 5, 9, 18, 35, 40])('people walk around the chairs and the desk, not over them (crowd %s)', (seed) => {
+  const { desk, spots } = regionalFlight(seed).world;
   const chairs = spots.filter((s) => s.kind === 'chair');
-  const backs = chairs.map((c) => ({ x: c.x - 0.36 * Math.cos(c.heading), y: c.y }));
-  let climbed = 0;
-  runWatched(createSim(regionalFlight(), byRows([10, 7, 4, 1])), ({ passengers }) => {
-    for (const { phase, x, y } of passengers) {
-      if (phase !== 'entering' && phase !== 'lining') continue;
-      if (backs.some((b) => Math.abs(b.x - x) < 0.1 && Math.abs(b.y - y) < 0.3)) climbed++;
-      if (x > desk.x && x < desk.x + desk.w && y > desk.y && y < desk.y + desk.h) climbed++;
-    }
+  const onBack = (x: number, y: number) => chairs.some((c) => {
+    const [cos, sin] = [Math.cos(c.heading), Math.sin(c.heading)];
+    const ahead = (x - c.x) * cos + (y - c.y) * sin;
+    return Math.abs(ahead + 0.36) < 0.1 && Math.abs((y - c.y) * cos - (x - c.x) * sin) < 0.3;
   });
+  let climbed = 0;
+  for (const book of [byRows([10, 7, 4, 1]), emptyRulebook()]) {
+    runWatched(createSim(regionalFlight(seed), book), ({ passengers }) => {
+      for (const { phase, x, y } of passengers) {
+        if (phase !== 'entering' && phase !== 'lining') continue;
+        if (onBack(x, y)) climbed++;
+        if (x > desk.x && x < desk.x + desk.w && y > desk.y && y < desk.y + desk.h) climbed++;
+      }
+    });
+  }
   expect(climbed).toBe(0);
 });

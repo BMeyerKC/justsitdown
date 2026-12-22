@@ -39,7 +39,7 @@ Write the rules for boarding a plane, then watch opinionated passengers follow, 
 - Some traits are visible and some are hidden. Hidden ones show small tells.
 - Line-jumps cost mood, less so when the reason is obvious. People only resent being passed by another boarding group, so that resentment always comes from the rules.
 - Mood can also rise, and the rules decide when: a fair turn for people who came early, being called ahead of the crowd for those with an obvious reason, a clear run to the seat, and a bag that goes straight in above the owner's row. A quick smile shows it.
-- The waiting area has units of four chairs, back to back, each side facing the next across a gap, as in real lounges. A board beside the jet bridge names the group being called.
+- The waiting area mixes seating as real lounges do: a nook along two walls, units of four back to back, and two rows across that face each other, with small tables. A board beside the jet bridge names the group being called.
 - Anyone called to board first walks past the people already in line, who let them in.
 - Children board with their adult, whatever the cards say about the child.
 - Seated passengers get up and stand in the aisle to let someone in.
@@ -61,7 +61,8 @@ Write the rules for boarding a plane, then watch opinionated passengers follow, 
 ## Bags
 
 - Each passenger may bring one personal item and one carry-on. Most bring a carry-on.
-- Small bags are quick to stow and large ones only a little slower. A small and a large bag share a bin with no trouble. Two large bags also fit in one, but the second takes a bit longer.
+- Small bags are quick to stow and large ones only a little slower. A small and a large bag share a bin with no trouble. Large bags also share a bin, but each one after the first takes a bit longer.
+- A bin stretches over two rows on one side, so four people share six spaces. A small bag takes one and a large one two: three large bags fit, four do not. The two sides are out of step. When their own bin is full, people try the one across the aisle, then the nearest row with space.
 - Bins fill up. A bag that does not fit goes back against the flow of people.
 - At the gate, only bags that look large are measured. Small ones go straight through.
 - An oversized bag caught at the gate slows the line and annoys its owner, but keeps the aisle clear. Some passengers hide one.
@@ -103,7 +104,6 @@ Airline tycoon mode.
 
 ## To decide after playing the first version
 
-- Should bins run out more often? Every row now has room for its own bags, so they rarely fill up.
 - Should more people crowd the desk when a group is called?
 - Should the view move to the cabin once everyone has been scanned?
 - Should couples who board apart mind it?

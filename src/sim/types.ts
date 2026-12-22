@@ -21,10 +21,12 @@ export interface Seat {
 
 export interface Bin {
   row: number;
+  lastRow: number; // a bin covers one or two rows
   side: Side;
   capacity: number; // in bag-size units
   x: number;
   y: number;
+  length: number;
 }
 
 /** A place to wait in the gate area. */
@@ -32,8 +34,8 @@ export interface Spot extends Point {
   kind: 'chair' | 'stand';
   /** Which way someone here faces, in radians. */
   heading: number;
-  /** Where the gap between the chairs opens onto the walkway. People pass here on their way in and out. */
-  via: Point | null;
+  /** Points to pass on the way in from the walkway, so nobody climbs over the chairs. The way out is the same, reversed. */
+  way: Point[];
 }
 
 export interface World {
@@ -45,6 +47,8 @@ export interface World {
   gate: Point;
   desk: Rect;
   spots: Spot[];
+  /** Small tables between the chairs. */
+  tables: Point[];
   /** Centre of the area where hoverers loiter. */
   hover: Point;
   /** The line, as a polyline. Index 0 is the front. */
@@ -231,7 +235,7 @@ export interface PassengerState {
   carrying: boolean;
   /** Where the carry-on ended up. */
   bag: 'none' | 'withOwner' | 'bin' | 'hold';
-  bagBin: { row: number; side: Side } | null;
+  bagBin: { row: number; lastRow: number; side: Side } | null;
   /** Arc length on world.route while on the jet bridge or in the aisle, else null. */
   s: number | null;
   /** The person at the head of the jam holding them up on the route, or null. Waiting in the line or for a seatmate does not count. */

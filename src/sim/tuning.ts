@@ -11,8 +11,8 @@ export const CLOCK_RATE = 10;
 export const GIVE_UP_AFTER = 90;
 
 export const MAX_GROUPS = 6;
-/** In bag-size units: two large bags, one large and two small, or four small. */
-export const BIN_CAPACITY = 4;
+/** A small bag takes one space and a large one two. A bin over two rows of two seats has six: not enough for four large bags. */
+export const BIN_SPACES_PER_SEAT = 1.5;
 
 /** Personal space along a line or aisle, centre to centre, in metres. */
 export const BODY_GAP = 0.62;

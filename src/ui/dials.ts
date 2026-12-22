@@ -16,7 +16,7 @@ const NOTES: {
     gateCheckTag: 'Tag a bag for the hold at the desk',
     stowSmall: 'Put a small bag in a bin (times fumble)',
     stowLarge: 'Put a large bag in a bin (times fumble)',
-    tightFit: 'Extra to stow a second large bag in the same bin (times fumble)',
+    tightFit: 'Extra to stow a large bag beside another large one (times fumble)',
     personalItem: 'Push the small item under the seat',
     fold: 'Fold a coat in the aisle',
     forceBag: 'Try to jam in a bag that will never fit',

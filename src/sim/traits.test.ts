@@ -12,8 +12,8 @@ it('keeps habits hidden until they happen, and then for good', () => {
 
   expect(shown('folder', { phase: 'seated' }, { type: 'folding', passengerId: 0 })).toBe(true);
   expect(shown('folder', {}, { type: 'folding', passengerId: 1 })).toBe(false);
-  expect(shown('binHog', { bagBin: { row: 9, side: 'left' } })).toBe(false);
-  expect(shown('binHog', { bagBin: { row: 1, side: 'left' } })).toBe(true);
+  expect(shown('binHog', { bagBin: { row: 8, lastRow: 9, side: 'left' } })).toBe(false);
+  expect(shown('binHog', { bagBin: { row: 1, lastRow: 2, side: 'left' } })).toBe(true);
 });
 
 it('does not reveal a sneaky bag that was never measured', () => {

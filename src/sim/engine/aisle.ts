@@ -7,6 +7,7 @@ import { pointAt } from '../geometry.ts';
 import { BODY_GAP, CLEAR_OF_AISLE, CLEAR_RUN_LOSS, MOOD, SECONDS, SIDE_BY_SIDE, SIDE_STEP, SQUEEZE_SPEED, TICK } from '../tuning.ts';
 import type { JamCause, Sim } from '../types.ts';
 import type { Line } from '../voice.ts';
+import { rowsAway } from '../world.ts';
 import { charge, cheer, emit, EPS, feel, type Internal, type Mind, moveBody, roll, speak } from './state.ts';
 
 export function stepAisle(sim: Sim, w: Internal): void {
@@ -228,7 +229,7 @@ function dealWithBag(sim: Sim, w: Internal, i: number): void {
   rejectBag(sim, w, i);
 }
 
-/** Two large bags fit in one bin, but the second takes some persuading. A bag still on its way there is not in the way yet. */
+/** Large bags share a bin, but every one after the first takes some persuading. A bag still on its way there is not in the way yet. */
 function isTightFit(sim: Sim, w: Internal, i: number): boolean {
   const large = (id: number) => sim.flight.crowd[id].carryOn?.size === 2;
   const { bin } = w.minds[i];
@@ -263,12 +264,12 @@ function finishStowing(sim: Sim, w: Internal, i: number): void {
     return;
   }
   if (m.bin >= 0) {
-    const { row, side } = sim.flight.world.bins[m.bin];
-    if (row === sim.flight.crowd[i].seat.row && !isTightFit(sim, w, i)) cheer(sim, w, i, 'easyStow');
+    const { row, lastRow, side } = sim.flight.world.bins[m.bin];
+    if (rowsAway({ row, lastRow }, sim.flight.crowd[i].seat.row) === 0 && !isTightFit(sim, w, i)) cheer(sim, w, i, 'easyStow');
     m.bin = -1;
     st.carrying = false;
     st.bag = 'bin';
-    st.bagBin = { row, side };
+    st.bagBin = { row, lastRow, side };
     emit(sim, 'stowed', i);
   }
   st.phase = 'walking';

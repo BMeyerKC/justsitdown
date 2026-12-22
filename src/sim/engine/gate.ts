@@ -57,6 +57,9 @@ function arrive(sim: Sim, w: Internal, i: number): void {
   }
 }
 
+/** Where people pass the desk, so that nobody walks over it. */
+const roundDesk = ({ flight: { world: { desk } } }: Sim): Point => ({ x: desk.x + desk.w / 2, y: desk.y - 1 });
+
 /** Heads for a free spot, or for the desk area if this passenger hovers. */
 export function findPlace(sim: Sim, w: Internal, i: number): void {
   const m = w.minds[i];
@@ -82,7 +85,8 @@ export function findPlace(sim: Sim, w: Internal, i: number): void {
     m.spot = options[Math.floor(m.spotRoll * options.length)];
   }
   w.spotTaken[m.spot] = true;
-  m.via = spots[m.spot].via;
+  m.way = [...spots[m.spot].way];
+  if (st.y > roundDesk(sim).y) m.way.unshift(roundDesk(sim)); // sent back from the line
 }
 
 /** Hoverers clump beside the head of the line and creep closer until boarding opens. */
@@ -100,11 +104,10 @@ function joinCall(sim: Sim, w: Internal, i: number): void {
   m.riseAt = null;
   if (m.spot >= 0) {
     w.spotTaken[m.spot] = false;
-    m.via = m.via ? null : sim.flight.world.spots[m.spot].via; // no need to go in just to come out again
-  } else if (sim.passengers[i].phase === 'hovering') {
-    const { desk } = sim.flight.world;
-    m.via = { x: desk.x + desk.w / 2, y: desk.y - 1 }; // round the desk, not over it
+    const { way } = sim.flight.world.spots[m.spot];
+    m.way = way.slice(0, Math.max(0, way.length - m.way.length)).reverse(); // back out past the points already passed
   }
+  if (sim.passengers[i].x < roundDesk(sim).x) m.way.push(roundDesk(sim));
   m.spot = -1;
   sim.passengers[i].phase = 'lining';
 }
@@ -154,22 +157,22 @@ function pace(sim: Sim, w: Internal, i: number): number {
 function walk(sim: Sim, w: Internal, crowdAt: Map<number, number[]>, i: number, to: Point): boolean {
   const st = sim.passengers[i];
   const m = w.minds[i];
-  if (m.via && Math.hypot(m.via.x - st.x, m.via.y - st.y) < 0.4) m.via = null;
-  if (m.via) to = m.via;
+  if (m.way.length > 0 && Math.hypot(m.way[0].x - st.x, m.way[0].y - st.y) < 0.4) m.way.shift();
+  const passing = m.way.length > 0;
+  if (passing) to = m.way[0];
   const dx = to.x - st.x;
   const dy = to.y - st.y;
   const d = Math.hypot(dx, dy);
   const step = pace(sim, w, i) * TICK;
   if (d > 0.01) st.heading = Math.atan2(dy, dx);
-  if (d <= step) {
-    st.x = to.x;
-    st.y = to.y;
-    return true;
-  }
-  const ux = dx / d;
-  const uy = dy / d;
+  const there = d <= step;
+  const ux = there ? 0 : dx / d;
+  const uy = there ? 0 : dy / d;
+  // Between two facing rows there is no room to dodge.
+  const { desk, spots } = sim.flight.world;
+  const amongChairs = st.phase === 'entering' ? m.spot >= 0 && m.way.length < spots[m.spot].way.length : passing && m.way[0].y < roundDesk(sim).y;
   let side = 0;
-  if (d > 0.9) {
+  if (d > 0.9 && !amongChairs) {
     for (let cx = -1; cx <= 1; cx++) {
       for (let cy = -1; cy <= 1; cy++) {
         for (const j of crowdAt.get(cell(st.x + cx, st.y + cy)) ?? []) {
@@ -185,10 +188,18 @@ function walk(sim: Sim, w: Internal, crowdAt: Map<number, number[]>, i: number, 
   }
   side = Math.sign(side);
   const forward = side === 0 ? 1 : 0.8;
-  st.x += (ux * forward - uy * 0.6 * side) * step;
-  const y = st.y + (uy * forward + ux * 0.6 * side) * step;
-  st.y = m.via ? Math.max(y, Math.min(st.y, m.via.y)) : y; // side-stepping never pushes anyone up into the chairs
-  return false;
+  const from = { x: st.x, y: st.y };
+  st.x = there ? to.x : st.x + (ux * forward - uy * 0.6 * side) * step;
+  st.y = there ? to.y : Math.max(st.y + (uy * forward + ux * 0.6 * side) * step, Math.min(st.y, to.y)); // side-stepping never pushes anyone up into the chairs
+  // Nor onto the desk: go along its top, or up its side to get there.
+  if (st.x > desk.x && st.x < desk.x + desk.w && st.y > desk.y && st.y < desk.y + desk.h) {
+    if (from.y <= desk.y) st.y = from.y;
+    else {
+      st.x = from.x;
+      st.y = from.y - step;
+    }
+  }
+  return there;
 }
 
 // ---------- The line ----------
@@ -223,10 +234,9 @@ function stepCutIns(sim: Sim, w: Internal, crowdAt: Map<number, number[]>, k: nu
   let n = 1;
   // Nearest first. The rest wait behind that one, beside the line.
   for (const i of cutters.toSorted((a, b) => away(a, next) - away(b, next) || a - b)) {
-    const st = sim.passengers[i];
     const kids = children.filter((c) => w.minds[c].adult === i);
     const there = walk(sim, w, crowdAt, i, beside(n));
-    for (const c of kids) walk(sim, w, crowdAt, c, { x: st.x + 0.4, y: st.y - 0.4 });
+    for (const c of kids) walk(sim, w, crowdAt, c, besideAdult(sim, w, i));
     if (n === 1 && away(i, next) < CUT_IN.noticedWithin) {
       w.cutAt = w.line[k];
       w.cutRoom = (kids.length + 2) * BODY_GAP;
@@ -243,6 +253,12 @@ function stepCutIns(sim: Sim, w: Internal, crowdAt: Map<number, number[]>, k: nu
     }
     n += 1 + kids.length;
   }
+}
+
+/** Where a child walks: next to its adult, or to the end of the row that the adult is still coming out of. */
+function besideAdult(sim: Sim, w: Internal, adult: number): Point {
+  const { x, y } = w.minds[adult].way.at(-1) ?? sim.passengers[adult];
+  return { x: x + 0.5, y };
 }
 
 function stepLining(sim: Sim, w: Internal, crowdAt: Map<number, number[]>, lining: number[]): void {
@@ -280,7 +296,7 @@ function stepLining(sim: Sim, w: Internal, crowdAt: Map<number, number[]>, linin
       if (w.minds[c].adult !== i) continue;
       place += BODY_GAP;
       if (open) joinLine(sim, w, c);
-      else walk(sim, w, crowdAt, c, { x: st.x + 0.4, y: st.y - 0.4 });
+      else walk(sim, w, crowdAt, c, besideAdult(sim, w, i));
     }
   }
 }

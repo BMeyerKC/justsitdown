@@ -35,7 +35,7 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
       wronged: false,
       spotRoll: rolls.spot,
       spot: -1,
-      via: null,
+      way: [],
       hoverSlot: hoverer ? hoverers++ : -1,
       qs: 0,
       desk: 'scan',
@@ -85,7 +85,9 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
     rolls: 0,
     missed: false,
   };
-  world.bins.forEach((bin, i) => ((internal.binAt[bin.row] ??= { left: -1, right: -1 })[bin.side] = i));
+  world.bins.forEach((bin, i) => {
+    for (let row = bin.row; row <= bin.lastRow; row++) (internal.binAt[row] ??= { left: -1, right: -1 })[bin.side] = i;
+  });
 
   const sim: Sim = {
     flight,
@@ -128,7 +130,7 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
     st.x = x;
     st.y = y;
     st.heading = hoverSlot >= 0 ? Math.PI / 2 : world.spots[spot].heading;
-    minds[p.id].via = null; // already there
+    minds[p.id].way = []; // already there
     if (hoverSlot < 0) st.phase = 'waiting';
   }
   return sim;

@@ -5,7 +5,6 @@ import { COLORS, INK, U } from './art.ts';
 
 const WALL = { width: 6, color: INK, join: 'round' } as const;
 const LINE = { width: 4, color: INK, join: 'round', cap: 'round' } as const;
-const BIN_LENGTH = 0.98;
 
 /** Centre of the overhead strip on the bin's side: it sits on the wall, clear of the heads below. */
 const stripY = (world: World, bin: Bin) => {
@@ -15,7 +14,7 @@ const stripY = (world: World, bin: Bin) => {
 
 /** Where a bag of `size` lies in its bin when `used` units were filled before it. */
 export function binSlot(world: World, bin: Bin, used: number, size: number): Point {
-  const unit = (BIN_LENGTH - 0.06) / bin.capacity;
+  const unit = (bin.length - 0.06) / bin.capacity;
   return { x: bin.x + (Math.min(used + size / 2, bin.capacity - size / 2) - bin.capacity / 2) * unit, y: stripY(world, bin) };
 }
 
@@ -122,13 +121,27 @@ export function buildScenery(world: World): { ground: Container; overhead: Graph
 
   for (const s of world.spots) {
     if (s.kind !== 'chair') continue;
-    const ahead = Math.cos(s.heading); // chairs face left or right
-    const part = (from: number, to: number, width: number, r: number) =>
-      box(s.x + Math.min(from * ahead, to * ahead), s.y - width / 2, to - from, width, r);
-    part(-0.2, 0.3, 0.56, 0.1).fill('#e9a15b').stroke(LINE);
-    part(-0.34, -0.17, 0.6, 0.06).fill('#c97f3c').stroke(LINE);
-    for (const side of [-0.31, 0.31]) box(s.x + Math.min(-0.2 * ahead, 0.16 * ahead), s.y + side - 0.03, 0.36, 0.06, 0.03).fill(INK);
+    const [ax, ay] = [Math.round(Math.cos(s.heading)), Math.round(Math.sin(s.heading))]; // chairs face along a wall
+    /** A part of the chair, measured ahead of its middle and to the side. */
+    const part = (from: number, to: number, side: number, width: number, r: number) => {
+      const ahead = (from + to) / 2;
+      const [w, h] = ax === 0 ? [width, to - from] : [to - from, width];
+      return box(s.x + ahead * ax - side * ay - w / 2, s.y + ahead * ay + side * ax - h / 2, w, h, r);
+    };
+    part(-0.2, 0.3, 0, 0.56, 0.1).fill('#e9a15b').stroke(LINE);
+    part(-0.34, -0.17, 0, 0.6, 0.06).fill('#c97f3c').stroke(LINE);
+    for (const side of [-0.31, 0.31]) part(-0.2, 0.16, side, 0.06, 0.03).fill(INK);
   }
+  world.tables.forEach(({ x, y }, i) => {
+    box(x - 0.23, y - 0.23, 0.46, 0.46, 0.07).fill('#f4f8fa').stroke(LINE);
+    if (i % 2 === 0) {
+      for (let n = 0; n < 5; n++) disc(x + 0.1 * Math.cos(n * 1.257), y + 0.1 * Math.sin(n * 1.257), 0.09);
+      g.fill('#3f9b63').stroke({ ...LINE, width: 2 });
+    } else {
+      box(x - 0.15, y - 0.13, 0.17, 0.24, 0.02).fill(COLORS.sign).stroke({ ...LINE, width: 2 });
+      disc(x + 0.12, y + 0.07, 0.06).fill('#ffffff').stroke({ ...LINE, width: 2 });
+    }
+  });
 
   // Ropes run between neighbouring lanes of the line, open at the end where people turn.
   const lanes = world.queue.filter((_, i) => i % 2 === 0).map((p, i) => ({ y: p.y, to: world.queue[i * 2 + 1]?.x ?? p.x }));
@@ -161,10 +174,12 @@ export function buildScenery(world: World): { ground: Container; overhead: Graph
 
   // ---------- Overhead ----------
   const over = new Graphics();
+  for (const { x, kind, side } of world.seats) {
+    if (kind === 'window') over.roundRect((x - 0.16) * U, (side === 'left' ? top + 0.04 : bottom - 0.13) * U, 32, 9, 4).fill(COLORS.glass);
+  }
   for (const bin of world.bins) {
     const y = stripY(world, bin);
-    over.roundRect((bin.x - 0.16) * U, (bin.side === 'left' ? top + 0.04 : bottom - 0.13) * U, 32, 9, 4).fill(COLORS.glass);
-    over.roundRect((bin.x - BIN_LENGTH / 2) * U, y * U - 18, BIN_LENGTH * U, 36, 6)
+    over.roundRect((bin.x - bin.length / 2) * U, y * U - 18, bin.length * U, 36, 6)
       .fill({ color: '#dfeaf2', alpha: 0.6 })
       .stroke({ width: 3, color: INK, alpha: 0.75 });
   }

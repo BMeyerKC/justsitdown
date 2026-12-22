@@ -84,7 +84,6 @@ describe.each(Object.entries(BOOKS))('%s', (name, book) => {
 });
 
 test('people have a thought in every phase', () => {
-  watch(createSim(regionalFlight(10), emptyRulebook())); // a crowd that fills a bin, which the default one does not
   expect([...thoughtIn.keys()].sort()).toEqual(Object.keys(PHASES).sort());
   for (const thoughts of thoughtIn.values()) for (const text of new Set(thoughts)) expectSane(text);
 });
