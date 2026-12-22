@@ -97,7 +97,7 @@ it('sets a boarding window for each cabin size', () => {
     return [flight.crowd.length, flight.world.aisles.length, boardingMinutes(flight)];
   })).toEqual([
     [19, 1, 5], [19, 1, 6], [50, 1, 11], [50, 1, 10], [50, 1, 11],
-    [80, 1, 13], [120, 1, 22], [174, 1, 27], [240, 2, 25], [330, 2, 33],
+    [80, 1, 13], [120, 1, 21], [174, 1, 27], [240, 2, 25], [330, 2, 33],
   ]);
 });
 

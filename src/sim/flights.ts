@@ -109,7 +109,7 @@ const coastFlight = (seed = 220) => makeFlight('Airbus A220', {
 }, 340, {
   id: 'coast', name: 'Flight 220 to Seattle', seed,
   brief: 'Two seats on the left, three on the right. Now the middle seats can get in the way, too.',
-  departsAt: 341, moodFloor: 64, starSpareSeconds: 12, starMood: 72,
+  departsAt: 336, moodFloor: 64, starSpareSeconds: 12, starMood: 72,
   maxCards: 5, bagRules: ALL_BAG_RULES,
 }, { couples: 6, folder: 4 });
 
@@ -127,7 +127,7 @@ const atlanticFlight = (seed = 21) => makeFlight('Airbus A330', {
 }, 450, {
   id: 'atlantic', name: 'Flight 330 to Dublin', seed,
   brief: 'Two aisles share one door. Each half of the plane has its own bins. Keep both sides moving.',
-  departsAt: 387, moodFloor: 74, starSpareSeconds: 21, starMood: 76,
+  departsAt: 393, moodFloor: 74, starSpareSeconds: 21, starMood: 75,
   maxCards: 5, bagRules: ALL_BAG_RULES,
 }, { couples: 3, families: 1, frequentFlyer: 12 });
 
@@ -136,7 +136,7 @@ const pacificFlight = (seed = 3) => makeFlight('Boeing 777-300ER', {
 }, 620, {
   id: 'pacific', name: 'Flight 777 to Tokyo', seed,
   brief: 'Board at door 2L. First class turns toward the nose (rows 1–5), economy toward the tail (rows 6–36). You decide who goes first.',
-  departsAt: 506, moodFloor: 68, starSpareSeconds: 21, starMood: 74,
+  departsAt: 518, moodFloor: 68, starSpareSeconds: 21, starMood: 74,
   maxCards: 5, bagRules: ALL_BAG_RULES,
 }, { couples: 2, families: 2, largeBags: 24 });
 
