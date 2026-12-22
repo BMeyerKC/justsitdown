@@ -28,7 +28,7 @@ export const firstFlight = (seed = 267): Flight => commuter({
   name: 'Flight 19 to Duluth',
   brief: 'Nineteen seats and one aisle. Cards decide who boards when, and two are enough.',
   seed,
-  departsAt: 97,
+  departsAt: 98,
   moodFloor: 70,
   starSpareSeconds: 6,
   starMood: 85,
@@ -50,12 +50,12 @@ export const familyFlight = (seed = 157): Flight => commuter({
 }, 100, { sprinter: 0, families: 6, needsTime: 6, frequentFlyer: 0, sneakyBag: 0, obviouslyBigBag: 0, carryOns: 44, largeBags: 32 });
 
 /** The 50-seat flight that most tests use. */
-export const regionalFlight = (seed = 1015): Flight => regional({
+export const regionalFlight = (seed = 11275): Flight => regional({
   id: 'regional',
   name: 'Flight 218 to Omaha',
   brief: 'A bigger plane with bins that fill up. New at this gate: a sizer for large bags, and a rule about whose bin is whose.',
   seed,
-  departsAt: 201,
+  departsAt: 189.5,
   moodFloor: 72,
   starSpareSeconds: 9,
   starMood: 79,

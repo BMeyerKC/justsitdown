@@ -42,6 +42,7 @@ Write the rules for boarding a plane, then watch opinionated passengers follow, 
 - The waiting area mixes seating as real lounges do: a nook along two walls, units of four back to back, and two rows across that face each other, with small tables. In the open corner are a coffee cart, one charging post and a play rug.
 - While they wait, some people buy a coffee, charge a phone or pace on a call, and children run laps. Whoever is having a coffee poured when their group is called finishes that first. Restroom Runners always arrive with a coffee, which gives them away.
 - A board beside the jet bridge names the group being called.
+- When a group is called, about half of the next one gets up and stands around the desk. They set off at once when it is their turn. Families and people who need extra time stay seated.
 - Anyone called to board first walks past the people already in line, who let them in.
 - Children board with their adult, whatever the cards say about the child.
 - Seated passengers get up and stand in the aisle to let someone in.
@@ -120,7 +121,6 @@ Airline tycoon mode.
 
 ## To decide after playing the first version
 
-- Should more people crowd the desk when a group is called?
 - Should the view move to the cabin once everyone has been scanned?
 - Should couples who board apart mind it?
 - Passengers can be opened only with a mouse. Add a keyboard way before sharing the game.
