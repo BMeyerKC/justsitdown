@@ -1,6 +1,6 @@
 # Boarding log: design
 
-Status: waiting for approval.
+Status: approved.
 
 ## Why
 
@@ -61,7 +61,7 @@ A dashboard, player accounts, recognizing returning players, a replay viewer, an
 
 ## Order of work
 
-1. The puzzles pull request (#22) merges first, because it changes the same game flow and adds the flights.
+1. The puzzles pull request (#22), which changes the same game flow, has merged.
 2. The owner turns on Blaze and Firestore. A Firestore database's location cannot be changed later; use `nam5` (United States).
 3. Build and test the function and the game's side.
 4. Deploy the function and Firestore rules by hand before the release that uses them. They change rarely, and the release workflow deploys only Hosting.
