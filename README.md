@@ -18,6 +18,7 @@ npm run dev
 | `npm test` | Runs the tests |
 | `npm run build` | Checks types and builds the game into `dist` |
 | `npm run playtest` | Boards the Omaha flight with many rulebooks and prints how each went. Add `-- monday` or another puzzle to try that one |
+| `npm run boardings` | Opens a page with the newest saved boardings. Only for the owner, see [below](#what-the-game-records) |
 
 ## Find your way around
 
@@ -45,6 +46,8 @@ It saves no names or IP addresses with them. Google, which hosts the game, keeps
 npm ci --prefix functions
 firebase deploy --only functions:justsitdown
 ```
+
+To look at the saved boardings, the owner installs the [gcloud CLI](https://cloud.google.com/sdk/docs/install), runs `gcloud auth login` once, and then `npm run boardings`. Google refuses anyone without access to the Firebase project. The page is a file in the computer's temporary folder and is never put online.
 
 `firestore.rules` applies to the whole Firebase project, not only to this game. Look at the live rules before deploying it.
 

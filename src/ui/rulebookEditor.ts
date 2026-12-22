@@ -1,6 +1,6 @@
 import './rulebookEditor.css';
 import { airlineMinutes } from '../sim/clock.ts';
-import { cardMatches, cardReach, compileRulebook, describeCard, rulebookWarnings } from '../sim/rules.ts';
+import { bagsText, cardMatches, cardReach, compileRulebook, describeCard, rulebookWarnings } from '../sim/rules.ts';
 import { TRAITS } from '../sim/traits.ts';
 import { MAX_GROUPS } from '../sim/tuning.ts';
 import type { BagRules, CardAction, Flight, Recap, RuleCard, Rulebook, Selector } from '../sim/types.ts';
@@ -68,11 +68,6 @@ export function confusionText(confusion: number, total: number): string {
   const level = confusion < 0.05 ? 'A bit to remember' : confusion < 0.1 ? 'Confusing' : 'Very confusing';
   const lost = Math.max(1, Math.round(confusion * total));
   return `${level}. About ${people(lost)} may line up with the wrong group.`;
-}
-
-export function bagsText({ sizer, carryOnLimit, ownRowOnly }: BagRules): string {
-  const rules = [sizer && 'measured', carryOnLimit !== null && `limit ${carryOnLimit}`, ownRowOnly && 'own row only'];
-  return `Bags: ${rules.filter(Boolean).join(', ') || 'no rules set'}`;
 }
 
 export function lastTimeText(last: Recap): string {
