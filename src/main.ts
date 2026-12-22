@@ -1,5 +1,6 @@
 import './ui/theme.css';
 import { version } from '../package.json';
+import { createBoardingLog, postBoarding } from './boardingLog.ts';
 import { createRenderer } from './render/renderer.ts';
 import { createSim, stepSim } from './sim/engine.ts';
 import { puzzles, stressFlight } from './sim/flights.ts';
@@ -58,6 +59,11 @@ let editor: RulebookEditor | null = null;
 const stopwatch = createStopwatch();
 // All made before anything is tuned, so that each knows the original values and changes carry over between flights.
 const dialsOf = new Map(flights.map((f) => [f, createDials(f, stopwatch)]));
+/** Only the built game records boardings. A copy without the server gets an error that nobody sees. */
+const log = import.meta.env.PROD && !stress ? createBoardingLog(version, postBoarding) : null;
+const dialsChanged = () => dialsOf.get(flight)?.changed() ?? false;
+/** Whether a dial was turned at any point in this boarding, even if it was put back. */
+let tuned = false;
 console.info('Behind the scenes: type dials.help()');
 
 function select(id: number | null) {
@@ -118,6 +124,8 @@ function reset(rules = rulebook) {
 function watch() {
   reset();
   mode = 'watching';
+  tuned = dialsChanged();
+  log?.started(flight, rulebook, tuned);
   editor?.hide();
   hud.show();
 }
@@ -137,6 +145,7 @@ function frame(now: number) {
   lastFrame = now;
   if (mode === 'watching' && !paused) {
     owed += dt * speed;
+    tuned ||= dialsChanged();
     while (owed >= TICK) {
       stepSim(sim);
       stopwatch.watch(sim);
@@ -146,6 +155,7 @@ function frame(now: number) {
       mode = 'recap';
       dialsOf.get(flight)?.report(sim);
       const recap = buildRecap(sim);
+      log?.finished(recap, tuned);
       // The editor gives identical cards new ids.
       const rules = JSON.stringify(rulebook, (key, value) => (key === 'id' ? undefined : value));
       if (rules !== lastRules) previous = last;

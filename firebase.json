@@ -4,6 +4,9 @@
     "public": "dist",
     "predeploy": "npm run build",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "rewrites": [
+      { "source": "/api/boardings", "function": { "functionId": "boardings", "region": "us-central1" } }
+    ],
     "headers": [
       {
         "source": "**",
@@ -14,5 +17,7 @@
         "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
       }
     ]
-  }
+  },
+  "functions": [{ "source": "functions", "codebase": "justsitdown", "ignore": ["node_modules", "*.test.js", "*.log"] }],
+  "firestore": { "rules": "firestore.rules" }
 }

@@ -20,6 +20,14 @@ it('turns a dial by its short or full name, and puts it back', () => {
   expect([SECONDS.stowSmall, flight.moodFloor]).toEqual([stowSmall, regionalFlight().moodFloor]);
 });
 
+it('knows whether any dial is turned', () => {
+  expect(dials.changed()).toBe(false);
+  dials.set('GOALS.moodFloor', 10);
+  expect(dials.changed()).toBe(true);
+  dials.reset();
+  expect(dials.changed()).toBe(false);
+});
+
 it('explains a name or value it cannot use, and changes nothing', () => {
   expect(dials.set('stowsmall', 1)).toMatch(/no dial/);
   expect(dials.set('max', 1)).toBe('Which one? CONFUSION.max or RESTROOM_DELAY.max');

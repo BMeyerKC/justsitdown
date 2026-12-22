@@ -28,6 +28,26 @@ npm run dev
 - `src/render`: drawing with PixiJS
 - `src/ui`: the panels around the plane
 
+## What the game records
+
+The live game saves each boarding, to see which rulebooks people invent and whether anyone is playing:
+
+- the flight, the cards and the bag rules
+- how it went: stars, time, mood, the worst jams and the angriest passenger
+- the time, the game version, the player's country and their browser's time zone
+- a random ID that links the boardings of one visit and is gone when the page closes
+
+It saves no names or IP addresses with them. Google, which hosts the game, keeps its own request logs for a short time, and those can include IP addresses. `npm run dev` records nothing.
+
+`functions` holds the Firebase function that checks and saves boardings. A new kind of card or bag rule must be added to `functions/record.js` too, or boardings that use it are not saved. Deploy it before the release that needs it:
+
+```sh
+npm ci --prefix functions
+firebase deploy --only functions:justsitdown
+```
+
+`firestore.rules` applies to the whole Firebase project, not only to this game. Look at the live rules before deploying it.
+
 ## Contribute
 
 Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md).

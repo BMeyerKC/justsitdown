@@ -4,6 +4,7 @@
 .departures > div { width: min(860px, 100%); margin: auto; }
 .departures h1 { margin: 0; font: 400 clamp(38px, 7vw, 68px)/1 var(--display); outline: none; }
 .departures p { margin: 10px 0 20px; font-size: 18px; }
+.departures .departures-note { margin: 16px 0 0; font-size: 14px; }
 .departures ol { display: grid; gap: 4px; margin: 0; padding: 10px; list-style: none; background: #0c162c; border: var(--line); border-radius: 14px; }
 .departures button {
   display: grid;
