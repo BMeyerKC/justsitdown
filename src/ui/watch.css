@@ -84,6 +84,18 @@
 .hud-speeds button:focus-visible { position: relative; z-index: 1; }
 .hud-speeds button[aria-pressed='true'] { background: var(--ink); color: #fff; }
 
+#ui > .hud-flight {
+  position: absolute;
+  top: calc(var(--hud-height) - 2.5px); /* hangs from the bar, over its border */
+  left: 12px;
+  padding: 4px 12px 5px;
+  background: var(--sign);
+  border: var(--line);
+  border-radius: 0 0 var(--radius) var(--radius);
+  font: 700 14px/1.3 var(--font);
+  pointer-events: none;
+}
+
 #ui > .hud-announcement {
   position: absolute;
   top: var(--hud-height);
@@ -120,6 +132,7 @@
 .hud-ticker li:last-child { border-radius: 0 0 6px 6px; }
 /* The recap takes the same corner. */
 #ui:has(> .recap[open]) > .hud-ticker { visibility: hidden; }
+#ui:has(> .recap[open]) > .hud-flight { left: 464px; }
 
 @media (max-width: 1180px) {
   .hud { gap: 10px; }
