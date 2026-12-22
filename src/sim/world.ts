@@ -12,7 +12,7 @@ export interface PlaneConfig {
   lastRowLeftOnly?: boolean;
 }
 
-const PITCH = 1.05;
+export const PITCH = 1.05;
 const SEAT_W = 0.66;
 const AISLE_W = 0.74;
 const DOOR_X = 3.4;

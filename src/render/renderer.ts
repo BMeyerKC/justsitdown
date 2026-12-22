@@ -3,7 +3,7 @@ import { BOOSTS, BUBBLE, SECONDS, TICK, moodLevel } from '../sim/tuning.ts';
 import type { Flight, Look, Passenger, PassengerState, Point, Rect, Seat, Sim } from '../sim/types.ts';
 import { seatOf } from '../sim/world.ts';
 import { COLORS, INK, SHOULDER, U, bakeArt, sprite, type Art, type Part } from './art.ts';
-import { clampCamera, fitCamera, layoutBubbles, pickNearest, steppedOut, tickProgress, timerProgress, turnToward, zoomAt, type Camera } from './layout.ts';
+import { chairPosition, clampCamera, fitCamera, layoutBubbles, pickNearest, rowPosition, steppedOut, tickProgress, timerProgress, turnToward, zoomAt, type Camera } from './layout.ts';
 import { binSlot, buildBoard, buildScenery } from './scenery.ts';
 
 export interface Renderer {
@@ -380,7 +380,7 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
     for (const v of views) {
       const ps = s.passengers[v.p.id];
       for (; v.moodsRead < ps.moodLog.length; v.moodsRead++) if (BOOSTS.includes(ps.moodLog[v.moodsRead].reason)) v.smile = LINGER;
-      const to = { x: ps.x, y: ps.y };
+      const to = ps.gateChair && ps.scannedAt === null ? chairPosition(ps.gateChair, ps) : { x: ps.x, y: ps.y };
       const shown = ps.phase !== 'away';
       if (shown && !v.shown) {
         v.from = v.at = to;
@@ -421,8 +421,12 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
     const stepOut = motion && SECONDS.getUp > 0 ? ran / SECONDS.getUp : 1;
     v.out = Math.max(0, Math.min(1, v.out + (v.standing ? stepOut : -stepOut)));
     const out = v.out * v.out * (3 - 2 * v.out);
-    v.at.x += (v.seat.x + v.standBack - v.at.x) * out;
-    v.at.y += (aisleY - v.at.y) * out;
+    if (out > 0) {
+      v.at = rowPosition(v.seat, aisleY, 1 - out, v.standBack);
+    } else if (ps.phase === 'sitting' || ps.phase === 'seated' || (ps.phase === 'toRestroom' && ps.x === v.seat.x)) {
+      const depth = (v.at.y - aisleY) / (v.seat.y - aisleY);
+      if (depth > 0 && depth <= 1) v.at = rowPosition(v.seat, aisleY, depth);
+    }
     const step = Math.hypot(v.at.x - last.x, v.at.y - last.y);
     v.walked += step;
     if (dt > 0) v.gait += (Math.min(1.6, step / dt / 0.9) - v.gait) * (1 - Math.exp(-dt * 12));
@@ -434,7 +438,8 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
     const seatward = Math.sign(v.seat.y - aisleY) * (Math.PI / 2);
     // Bags go up sideways. Without a sideways heading from the sim, the passenger's own side is the best guess.
     const sideways = Math.abs(Math.sin(ps.heading)) > 0.7 ? ps.heading : seatward;
-    const target = seated ? FACES_NOSE : shuffling ? seatward : stowing ? sideways : ps.heading;
+    const settling = phase === 'sitting' && v.at.y === v.seat.y;
+    const target = seated || settling ? FACES_NOSE : shuffling ? seatward : stowing ? sideways : ps.heading;
     v.heading = turnToward(v.heading, target, 1 - Math.exp(-dt * 14));
 
     const forcing = stowing && v.p.carryOn?.size === 3;

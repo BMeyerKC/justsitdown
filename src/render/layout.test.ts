@@ -1,8 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { clampCamera, fitCamera, layoutBubbles, pickNearest, steppedOut, tickProgress, timerProgress, turnToward, zoomAt } from './layout.ts';
+import { chairPosition, clampCamera, fitCamera, layoutBubbles, pickNearest, rowPosition, steppedOut, tickProgress, timerProgress, turnToward, zoomAt } from './layout.ts';
 import type { Phase, Seat } from '../sim/types.ts';
 
 const world = { width: 23.3, height: 14.4 };
+
+it.each([0, Math.PI / 2, Math.PI, -Math.PI / 2])('approaches gate chairs from the front at heading %i', (heading) => {
+  const start = { x: 3, y: 0 };
+  const chair = { kind: 'chair' as const, x: 0, y: 0, heading, way: [start] };
+  expect(chairPosition(chair, start)).toEqual(start);
+  const near = chairPosition(chair, { x: 0.5, y: 0 });
+  expect(near.x).toBeCloseTo(0.5 * Math.cos(heading));
+  expect(near.y).toBeCloseTo(0.5 * Math.sin(heading));
+});
+
+it.each([-1, 1])('uses the gap before sitting on side %i', (side) => {
+  const seat = { x: 6, y: 4 + side * 2 };
+  expect(rowPosition(seat, 4, 0)).toEqual({ x: 6, y: 4 });
+  expect(rowPosition(seat, 4, 0.5).x).toBeCloseTo(5.475);
+  expect(rowPosition(seat, 4, 0.8).y).toBe(seat.y);
+  expect(rowPosition(seat, 4, 1)).toEqual({ x: 6, y: seat.y });
+});
 
 describe('camera', () => {
   it('fits the whole world inside the free part of the view', () => {
