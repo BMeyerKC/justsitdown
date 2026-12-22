@@ -1,0 +1,293 @@
+// Shared contracts. Vocabulary follows GLOSSARY.md.
+// Units: metres, and "watch seconds" (what the player sits through at 1x speed).
+// The airline clock is only a display conversion, see CLOCK_RATE in tuning.ts.
+
+export interface Point { x: number; y: number }
+export interface Rect { x: number; y: number; w: number; h: number }
+
+// ---------- World ----------
+
+export type SeatKind = 'window' | 'middle' | 'aisle';
+export type Side = 'left' | 'right';
+
+export interface Seat {
+  row: number; // 1-based
+  letter: string;
+  kind: SeatKind;
+  side: Side;
+  x: number;
+  y: number;
+}
+
+export interface Bin {
+  row: number;
+  side: Side;
+  capacity: number; // in bag-size units
+  x: number;
+  y: number;
+}
+
+/** A place to wait in the gate area. */
+export interface Spot extends Point { kind: 'chair' | 'stand' }
+
+export interface World {
+  width: number;
+  height: number;
+  lounge: Rect;
+  entrance: Point;
+  /** Where the front of the line stands to be scanned. Equals queue[0] and route[0]. */
+  gate: Point;
+  desk: Rect;
+  spots: Spot[];
+  /** Centre of the area where hoverers loiter. */
+  hover: Point;
+  /** The line, as a polyline. Index 0 is the front. */
+  queue: Point[];
+  /** gate -> jet bridge -> plane door -> aisle -> restroom, as one polyline. Positions on it are arc lengths `s`. */
+  route: Point[];
+  bridgeWidth: number;
+  /** Arc length on `route` at the plane door, where a gate agent takes bags. */
+  doorS: number;
+  /** Arc length on `route` where the aisle starts. */
+  aisleStartS: number;
+  /** Arc length on `route` of each row; rowS[0] is row 1. */
+  rowS: number[];
+  restroomS: number;
+  restroom: Rect;
+  fuselage: Rect;
+  cabin: Rect;
+  aisleY: number;
+  aisleWidth: number;
+  seats: Seat[];
+  bins: Bin[];
+}
+
+// ---------- Crowd ----------
+
+/** Visible traits can be used by rules. Hidden traits cannot. */
+export type VisibleTrait = 'withKids' | 'frequentFlyer' | 'needsTime';
+export type HiddenTrait = 'folder' | 'hoverer' | 'binHog' | 'sprinter' | 'restroomRunner' | 'sneakyBag';
+export type Trait = VisibleTrait | HiddenTrait;
+
+export interface Look {
+  body: 'slim' | 'average' | 'wide' | 'small'; // small = child
+  skin: number; // 0xRRGGBB
+  hair: number;
+  hairStyle: 'short' | 'long' | 'bun' | 'bald' | 'curly' | 'cap';
+  top: number;
+}
+
+export interface CarryOn {
+  size: 1 | 2 | 3; // 3 never fits in a bin
+  /** True when anyone can see that it is large. A sneaky oversized bag has size 3 and looksBig false. */
+  looksBig: boolean;
+  color: number;
+}
+
+export interface Passenger {
+  id: number; // index in crowd
+  name: string;
+  look: Look;
+  seat: { row: number; letter: string };
+  partyId: number | null;
+  arrivesAt: number; // watch seconds from the start of the sim; 0 = already at the gate
+  walkSpeed: number; // m/s
+  /** Multiplier on stowing time. 1 is typical, higher is slower. */
+  fumble: number;
+  /** 0 (short fuse) to 1 (saint). Scales mood losses. */
+  patience: number;
+  traits: Trait[];
+  carryOn: CarryOn | null;
+  personalItem: boolean;
+}
+
+export interface Flight {
+  id: string;
+  name: string; // e.g. "Flight 218 to Omaha"
+  planeName: string;
+  world: World;
+  crowd: Passenger[];
+  seed: number;
+  boardingOpensAt: number;
+  departsAt: number;
+  /** Average mood (0-100) needed to pass. */
+  moodFloor: number;
+  /** Extra stars: seated by this many watch seconds before departure / average mood at least this. */
+  starSpareSeconds: number;
+  starMood: number;
+  maxCards: number;
+}
+
+// ---------- Rulebook ----------
+
+export type Selector =
+  | { kind: 'everyone' }
+  | { kind: 'rows'; from: number; to: number }
+  | { kind: 'seatKind'; seatKind: SeatKind }
+  | { kind: 'rowParity'; parity: 'odd' | 'even' }
+  | { kind: 'side'; side: Side }
+  | { kind: 'trait'; trait: VisibleTrait }
+  | { kind: 'bag'; bag: 'none' | 'any' | 'big' } // big = looksBig
+  | { kind: 'early' }; // at the gate before boarding opened
+
+export type CardAction =
+  | { kind: 'first' }
+  | { kind: 'group'; group: number } // 1..MAX_GROUPS
+  | { kind: 'last' };
+
+export interface RuleCard {
+  id: string;
+  /** All selectors must match. 1 or 2 of them. */
+  who: Selector[];
+  action: CardAction;
+}
+
+export interface BagRules {
+  /** Put every carry-on in the sizer at the desk. Catches all oversized bags, slows the desk. */
+  sizer: boolean;
+  /** Only this many carry-ons may board; later ones are gate checked. null = no limit. */
+  carryOnLimit: number | null;
+  /** Bags may only go above the passenger's own row. */
+  ownRowOnly: boolean;
+}
+
+export interface Rulebook {
+  /** Top card wins when several match a passenger. */
+  cards: RuleCard[];
+  bags: BagRules;
+}
+
+export interface BoardingGroup {
+  label: string; // "Pre-boarding", "Group 1", "General boarding", "Final call"
+  passengerIds: number[];
+}
+
+export interface BoardingPlan {
+  /** Only non-empty groups, in the order they are called. */
+  groups: BoardingGroup[];
+  /** groupIndexOf[passengerId] -> index into groups */
+  groupIndexOf: number[];
+  /** 0..1 chance that a passenger lines up with the wrong group or has to ask. */
+  confusion: number;
+  /** Watch seconds the agent needs to announce each group. */
+  callSeconds: number;
+}
+
+// ---------- Running sim ----------
+
+export type Phase =
+  | 'away' // not at the gate yet
+  | 'entering'
+  | 'waiting' // settled at a spot
+  | 'hovering'
+  | 'lining' // walking to the line
+  | 'inLine'
+  | 'atDesk'
+  | 'walking' // on the route, heading for own row
+  | 'stowing'
+  | 'folding'
+  | 'findingBin' // walking to another row's bin
+  | 'bagToDoor' // carrying a rejected bag back to the plane door
+  | 'handingBag'
+  | 'toRestroom'
+  | 'inRestroom'
+  | 'shuffling' // waiting for seatmates to let them in
+  | 'sitting' // moving from the aisle into the seat
+  | 'seated';
+
+export type MoodReason =
+  | 'lineJumped' | 'waiting' | 'blocked' | 'confused' | 'bagTaken' | 'bagRejected'
+  | 'squeezed' | 'climbedOver' | 'rushed' | 'seated';
+
+export type JamCause =
+  | 'stowing' | 'folding' | 'forcingBag' | 'findingBin' | 'bagToDoor'
+  | 'restroom' | 'seatShuffle' | 'sittingDown' | 'slowWalking' | 'desk';
+
+export interface PassengerState {
+  id: number;
+  phase: Phase;
+  x: number;
+  y: number;
+  /** Radians, 0 = facing +x. */
+  heading: number;
+  mood: number; // 0-100
+  moodLog: { t: number; delta: number; reason: MoodReason }[];
+  /** Carry-on is visibly with them. */
+  carrying: boolean;
+  /** Where the carry-on ended up. */
+  bag: 'none' | 'withOwner' | 'bin' | 'hold';
+  bagBin: { row: number; side: Side } | null;
+  /** Arc length on world.route once past the desk, else null. */
+  s: number | null;
+  /** Direct blocker right now, or null. */
+  blockedBy: number | null;
+  /** Speech bubble; hide once sim.t > until. */
+  bubble: { text: string; until: number } | null;
+  scannedAt: number | null;
+  seatedAt: number | null;
+}
+
+export type SimEventType =
+  | 'arrived' | 'groupCalled' | 'wrongGroup' | 'scanned' | 'bagChecked' | 'stowed'
+  | 'binFull' | 'bagRejected' | 'folding' | 'restroom' | 'lineJumped' | 'seatShuffle'
+  | 'seated' | 'allSeated' | 'departureMissed';
+
+export interface SimEvent {
+  t: number;
+  type: SimEventType;
+  passengerId: number | null;
+  detail?: string;
+}
+
+/** Delay charged to the passenger at the head of a jam. One record per passenger and cause. */
+export interface Jam {
+  passengerId: number;
+  cause: JamCause;
+  startedAt: number;
+  /** Total seconds other people lost. */
+  personSeconds: number;
+  /** Distinct passengers held up. */
+  victims: number[];
+}
+
+export interface Sim {
+  flight: Flight;
+  rulebook: Rulebook;
+  plan: BoardingPlan;
+  t: number;
+  passengers: PassengerState[]; // index = passenger id
+  /** Used capacity per world.bins index. */
+  binUsed: number[];
+  /** Index into plan.groups of the latest group called, -1 before boarding opens. */
+  calledGroup: number;
+  announcement: { text: string; until: number } | null;
+  seatedCount: number;
+  events: SimEvent[];
+  jams: Jam[];
+  /** Set when everyone is seated or the sim gives up (see GIVE_UP_AFTER). */
+  finishedAt: number | null;
+  /** Private to the engine. Nothing else may read it. */
+  internal: unknown;
+}
+
+// ---------- Recap ----------
+
+export interface Recap {
+  passed: boolean;
+  stars: 0 | 1 | 2 | 3;
+  onTime: boolean;
+  allSeated: boolean;
+  seatedCount: number;
+  total: number;
+  /** Negative when late. Watch seconds. */
+  spareSeconds: number;
+  averageMood: number;
+  moodFloor: number;
+  /** Worst first, at most 3. */
+  jams: { passengerId: number; text: string; personSeconds: number }[];
+  angriest: { passengerId: number; mood: number; text: string };
+  /** One deadpan sentence for the headline. */
+  headline: string;
+  /** One concrete nudge drawn from what happened, never the full answer. */
+  hint: string;
+}

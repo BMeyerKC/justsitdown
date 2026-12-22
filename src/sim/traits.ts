@@ -1,0 +1,15 @@
+import type { HiddenTrait, Trait } from './types.ts';
+
+export const TRAITS: Record<Trait, { label: string; hidden: boolean; blurb: string }> = {
+  withKids: { label: 'Travelling with kids', hidden: false, blurb: 'Moves as a small, slow convoy.' },
+  frequentFlyer: { label: 'Frequent flyer', hidden: false, blurb: 'Quick, tidy, and expects you to have noticed.' },
+  needsTime: { label: 'Needs extra time', hidden: false, blurb: 'Will get there. Not immediately.' },
+  folder: { label: 'The Folder', hidden: true, blurb: 'Carefully folds a coat while the aisle waits.' },
+  hoverer: { label: 'The Hoverer', hidden: true, blurb: 'Stands at the front of the line 25 minutes early.' },
+  binHog: { label: 'The Bin Hog', hidden: true, blurb: 'Uses the first empty bin, not the nearest one.' },
+  sprinter: { label: 'The Sprinter', hidden: true, blurb: 'Arrives at the last second, out of breath.' },
+  restroomRunner: { label: 'The Restroom Runner', hidden: true, blurb: 'Should have gone at the gate.' },
+  sneakyBag: { label: 'The Optimist', hidden: true, blurb: 'Is sure that bag will fit.' },
+};
+
+export const isHidden = (t: Trait): t is HiddenTrait => TRAITS[t].hidden;

@@ -1,0 +1,95 @@
+# Just Sit Down: design
+
+Status: awaiting final OK. Terms are defined in [GLOSSARY.md](../GLOSSARY.md). Technology choices are in [adr](adr).
+
+## The idea
+
+Write the rules for boarding a plane, then watch opinionated passengers follow, bend and break them. The fastest order is often the one that annoys the most people, and that trade-off is the heart of the game.
+
+## How a puzzle plays
+
+1. See the flight: the plane, the departure time, and the crowd or a forecast of it.
+2. Write the rulebook.
+3. Watch the boarding. Click passengers to see their thoughts, visible traits and mood. Pause, fast-forward or restart at any time.
+4. Use a few spot checks on suspicious bags. This is the only live action.
+5. Read the recap, change the rules and try again.
+
+**Winning:** everyone is seated by the departure time and average mood stays above a minimum. That earns one star, with more for a faster time and a happier crowd.
+
+**Clock:** boarding typically opens 30 airline minutes before departure. Start at about 3 real minutes for those 30, then tune by playing. Clock speed and walking speed are separate settings.
+
+## The rulebook
+
+| Section | Choices |
+|---|---|
+| Seating | Assigned, open |
+| Lining up | One line, a line per group, numbered spots, free-for-all |
+| Boarding order | Cards that pair who with what, including priority, zones and take turns |
+| Bags | Size check at the gate, carry-on limits, bags above your own row only |
+
+- Cards are read top to bottom. When two conflict, the higher one wins.
+- Rules can target only what the player can see, never hidden traits.
+- Players paint zones on the seat map. A take turns card sends one passenger from each zone in rotation, so several can stow bags at once.
+- Complicated rulebooks take longer to call and confuse passengers. Early puzzles limit the number of cards.
+- Real airline methods and invented ones are both possible.
+
+## Passengers
+
+- They are solid bodies that block, squeeze past and bump each other.
+- Some traits are visible and some are hidden. Hidden ones show small tells.
+- Line-jumps cost mood, less so when the reason is obvious.
+- Split parties try a seat swap. They may wait for a good moment, and the answer depends on the other passenger's traits, their mood and the seat offered.
+- In open seating, passengers choose seats by personality.
+
+| Character | Habit |
+|---|---|
+| The Folder | Carefully folds a coat while the aisle waits |
+| The Hoverer | Stands at the front of the line 25 minutes early |
+| The Wrong Row | Sits confidently in someone else's seat |
+| The Bin Hog | Puts a row 25 bag above row 3 |
+| The Forgetter | Sits, then needs something from the bin |
+| The Sprinter | Arrives at the last second, out of breath |
+| The Sleeper | Dozes off at the gate and misses their group |
+| The Talker | Chats to everyone and blocks the aisle |
+| The Restroom Runner | Needs the restroom mid-boarding and pushes against the flow |
+
+## Bags
+
+- Each passenger may bring one personal item and one carry-on. Most bring a carry-on.
+- Bins fill up. A bag that does not fit goes back against the flow of people.
+- An oversized bag caught at the gate slows the line and annoys its owner, but keeps the aisle clear. Some passengers hide one.
+
+## Place and look
+
+- One gate area: seats, desk, line and jet bridge. No shops, restrooms or security in the terminal.
+- 2D from above, in the spirit of Prison Architect. Bright, chunky and deadpan, with short speech bubbles and mumbled announcements.
+- Passengers get random body types and colors. Jokes are about habits, never bodies, disability or background.
+
+## Planes
+
+Seat counts are approximate, and names will be invented winks at the real planes.
+
+1. Tiny commuter, 19 seats: learn the rule cards
+2. Regional jet, 50 seats: bins fill up
+3. Single-aisle jet, 150 seats: middle seats, parties and swaps
+4. DC-10 style, 270 seats: two aisles
+5. Double-decker, 400 or more seats: stairs and several doors
+
+Early puzzles have a fixed crowd and replay identically. Later ones show a forecast and test the rulebook on several crowds.
+
+## First playable version
+
+It answers one question: is it fun to watch, and does changing a rule visibly change what happens?
+
+- **In:** one 50-seat regional jet, a fixed crowd, the gate line, boarding order cards, gate bag checks, bins that fill up, mood, the clock and the recap
+- **Characters:** the Folder, the Hoverer, the Bin Hog, the Sprinter and the Restroom Runner
+- **Art:** simple shapes
+- **Extra test:** 400 passengers at once in the browser
+
+## Later
+
+Zones, open seating, seat swaps, spot checks, the other planes, the remaining characters, free play, sound and saved progress.
+
+## On hold
+
+Airline tycoon mode.

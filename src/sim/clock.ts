@@ -1,0 +1,14 @@
+import type { Flight } from './types.ts';
+import { CLOCK_RATE } from './tuning.ts';
+
+/** Airline minutes and seconds until departure, e.g. "T-24:30", or "T+01:10" once late. */
+export function countdown(flight: Flight, t: number): string {
+  const airline = Math.round((flight.departsAt - t) * CLOCK_RATE);
+  const abs = Math.abs(airline);
+  const mm = String(Math.floor(abs / 60)).padStart(2, '0');
+  const ss = String(abs % 60).padStart(2, '0');
+  return `T${airline < 0 ? '+' : '-'}${mm}:${ss}`;
+}
+
+/** Watch seconds as airline minutes, for text such as "held up 14 people for 6 minutes". */
+export const airlineMinutes = (watchSeconds: number): number => (watchSeconds * CLOCK_RATE) / 60;
