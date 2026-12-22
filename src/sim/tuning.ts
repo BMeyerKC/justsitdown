@@ -57,7 +57,7 @@ export const BUBBLE = { seconds: 2.5, atOnce: 5, complaintsBelow: 2, perPassenge
 
 export const MOOD = {
   start: 78,
-  lineJumped: -4, // per jump
+  lineJumped: -2, // per jump
   lineJumpedExcused: -0.3, // passed by someone with an obvious reason
   waitingPerSecond: -0.04, // at the gate after boarding opens
   blockedPerSecond: -0.35, // stuck on the route
@@ -79,7 +79,7 @@ export const BOOSTS: readonly MoodReason[] = ['fairTurn', 'lookedAfter', 'clearR
 /** Being stuck for longer than this many points of mood spoils a clear run. */
 export const CLEAR_RUN_LOSS = 0.5;
 /** People only mind being passed by someone who came this many seconds after them, and only up to a total loss. */
-export const LINE_JUMP = { noticedAfter: 10, maxLoss: 25 } as const;
+export const LINE_JUMP = { noticedAfter: 10, maxLoss: 8 } as const;
 
 export type MoodLevel = 'content' | 'coping' | 'annoyed' | 'furious';
 export const moodLevel = (mood: number): MoodLevel =>
