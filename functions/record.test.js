@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { createBoardingLog } from '../src/boardingLog.ts';
+import { createSim, runToEnd } from '../src/sim/engine.ts';
+import { puzzles } from '../src/sim/flights.ts';
+import { buildRecap } from '../src/sim/recap.ts';
 import { parseRecord } from './record.js';
 
 const start = () => ({
@@ -60,4 +64,20 @@ describe('parseRecord rejects', () => {
     ['a number that is not finite', { ...start(), seed: Infinity }],
     ['an empty result', { ...start(), result: null }],
   ])('%s', (_, body) => expect(parseRecord(body)).toBeNull());
+});
+
+it('accepts what the game sends for every puzzle, even with a blank row number', () => {
+  const sent = [];
+  const log = createBoardingLog('0.3.0', (body) => void sent.push(JSON.parse(body)));
+  for (const build of puzzles) {
+    const flight = build();
+    const rulebook = { cards: [{ id: '1', who: [{ kind: 'rows', from: NaN, to: 5 }], action: { kind: 'first' } }], bags: { sizer: true, carryOnLimit: 20, ownRowOnly: true } };
+    const sim = createSim(flight, rulebook);
+    log.started(flight, rulebook, false);
+    runToEnd(sim);
+    log.finished(buildRecap(sim), false);
+  }
+  expect(sent).toHaveLength(puzzles.length * 2);
+  for (const body of sent) expect(parseRecord(body)).toEqual(body);
+  expect(Math.max(...sent.map((body) => JSON.stringify(body).length))).toBeLessThan(4096); // well under the function's limit
 });

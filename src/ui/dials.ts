@@ -193,6 +193,10 @@ export function createDials(flight: Flight, stopwatch: ReturnType<typeof createS
       for (const { values, key, original } of all) values[key] = original;
       return 'All dials are back to their original values.';
     },
+    /** Whether any dial is away from its original value. */
+    changed() {
+      return all.some(({ values, key, original }) => values[key] !== original);
+    },
     steps() {
       console.table(stopwatch.table());
     },
