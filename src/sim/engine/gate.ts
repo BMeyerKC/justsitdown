@@ -280,6 +280,13 @@ function walk(sim: Sim, w: Internal, crowdAt: Map<number, number[]>, i: number, 
   const uy = there ? 0 : dy / d;
   // Between two facing rows there is no room to dodge.
   const { desk, spots } = sim.flight.world;
+  // Keep the chair through the reverse trip to its last waypoint, even after releasing the spot.
+  if (st.phase === 'entering') {
+    const spot = spots[m.spot];
+    st.gateChair = !passing && spot?.kind === 'chair' ? spot : undefined;
+  } else if (st.gateChair && m.way[0] !== st.gateChair.way.at(-1)) {
+    st.gateChair = undefined;
+  }
   const amongChairs = st.phase === 'entering' ? m.spot >= 0 && m.way.length < spots[m.spot].way.length : passing && m.way[0].y < roundDesk(sim).y;
   let side = 0;
   if (d > 0.9 && !amongChairs) {

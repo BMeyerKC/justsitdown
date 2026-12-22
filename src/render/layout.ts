@@ -1,5 +1,39 @@
 // Pure helpers for the renderer: camera, interpolation, stepping out of a row, picking and bubble placement.
-import type { PassengerState, Phase, Point, Rect, Seat } from '../sim/types.ts';
+import { PITCH } from '../sim/world.ts';
+import type { PassengerState, Phase, Point, Rect, Seat, Spot } from '../sim/types.ts';
+
+/** Bend the last leg through the space in front of the chair without changing queue timing. */
+export function chairPosition(chair: Spot, at: Point): Point {
+  const start = chair.way.at(-1);
+  const distance = Math.hypot(at.x - chair.x, at.y - chair.y);
+  const length = start ? Math.hypot(start.x - chair.x, start.y - chair.y) : 1.5;
+  if (distance >= length) return { x: at.x, y: at.y };
+  const reach = Math.min(0.7, length / 2);
+  const front = { x: chair.x + reach * Math.cos(chair.heading), y: chair.y + reach * Math.sin(chair.heading) };
+  if (distance <= reach) {
+    return { x: chair.x + (front.x - chair.x) * distance / reach, y: chair.y + (front.y - chair.y) * distance / reach };
+  }
+  // Use the actual walking direction since the crowd can round the previous corner.
+  const scale = length / distance;
+  const t = (distance - reach) / (length - reach);
+  return {
+    x: front.x + (chair.x + (at.x - chair.x) * scale - front.x) * t,
+    y: front.y + (chair.y + (at.y - chair.y) * scale - front.y) * t,
+  };
+}
+
+/** Map the existing sit timer onto the gap in front of the row, then back into the seat. */
+export function rowPosition(seat: Point, aisleY: number, progress: number, standBack = 0): Point {
+  const front = seat.x - PITCH / 2; // halfway between rows
+  const aisleX = seat.x + standBack;
+  const approach = Math.min(1, progress / 0.2);
+  const across = Math.max(0, Math.min(1, (progress - 0.2) / 0.6));
+  const sit = Math.max(0, (progress - 0.8) / 0.2);
+  return {
+    x: aisleX + (front - aisleX) * approach + (seat.x - front) * sit,
+    y: aisleY + (seat.y - aisleY) * across,
+  };
+}
 
 /** screen = world * scale + (x, y) */
 export interface Camera { x: number; y: number; scale: number }

@@ -154,7 +154,10 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
     st.y = y;
     st.heading = hoverSlot >= 0 ? Math.PI / 2 : world.spots[spot].heading;
     minds[p.id].way = []; // already there
-    if (hoverSlot < 0) st.phase = 'waiting';
+    if (hoverSlot < 0) {
+      st.phase = 'waiting';
+      if (world.spots[spot].kind === 'chair') st.gateChair = world.spots[spot];
+    }
   }
   return sim;
 }

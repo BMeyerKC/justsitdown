@@ -244,6 +244,8 @@ export type JamCause =
   | 'desk'; // tagging a bag or sending someone back; plain scans and the sizer are nobody's fault
 
 export interface PassengerState {
+  /** Chair whose final approach is being animated, in either direction. */
+  gateChair?: Spot;
   id: number;
   phase: Phase;
   /** Current or most recent timed action, in simulation seconds. */
