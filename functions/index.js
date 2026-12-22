@@ -1,0 +1,14 @@
+import { initializeApp } from 'firebase-admin/app';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
+import { onRequest } from 'firebase-functions/https';
+import { createHandler } from './handler.js';
+import { saveBoarding } from './store.js';
+
+initializeApp();
+const db = getFirestore();
+
+// Few instances, so that a flood of requests cannot run up the bill.
+export const boardings = onRequest(
+  { region: 'us-central1', maxInstances: 2 },
+  createHandler((record, country) => saveBoarding(db, record, country, FieldValue.serverTimestamp())),
+);
