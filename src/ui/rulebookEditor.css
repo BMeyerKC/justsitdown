@@ -174,4 +174,5 @@
 .rb-summary b { font-family: var(--mono); }
 .rb-summary ul li { padding: 5px 10px; background: #fff3cc; border-left: 6px solid var(--vest); }
 .rb-summary ul li + li { margin-top: 4px; }
+.rb .rb-summary .rb-link { padding: 0; font: inherit; }
 .rb-start { font: 400 20px/1 var(--display); padding: 15px; margin-top: 2px; }

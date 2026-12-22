@@ -1,6 +1,6 @@
 // Everything that never moves, drawn once per flight. World metres in, art units out.
 import { Container, Graphics, Text } from 'pixi.js';
-import type { Bin, Point, Sim, World } from '../sim/types.ts';
+import type { Bin, Point, Rect, Sim, World } from '../sim/types.ts';
 import { COLORS, INK, U } from './art.ts';
 
 const WALL = { width: 6, color: INK, join: 'round' } as const;
@@ -12,7 +12,7 @@ export function binSlot(bin: Bin, used: number, size: number): Point {
   return { x: bin.x + (Math.min(used + size / 2, bin.capacity - size / 2) - bin.capacity / 2) * unit, y: bin.stripY };
 }
 
-export function buildScenery(world: World): { ground: Container; overhead: Graphics; labels: Container } {
+export function buildScenery(world: World): { ground: Container; overhead: Graphics; fitLabels(scale: number): void } {
   const g = new Graphics();
   const box = (x: number, y: number, w: number, h: number, r = 0) => g.roundRect(x * U, y * U, w * U, h * U, r * U);
   const disc = (x: number, y: number, r: number) => g.circle(x * U, y * U, r * U);
@@ -254,8 +254,7 @@ export function buildScenery(world: World): { ground: Container; overhead: Graph
   }
 
   // ---------- Labels ----------
-  const ground = new Container({ children: [g] });
-  const labels = new Container();
+  const ground: Container = new Container({ children: [g] });
   const label = (parent: Container, text: string, x: number, y: number, fontSize: number) => {
     const t = new Text({
       text,
@@ -265,17 +264,21 @@ export function buildScenery(world: World): { ground: Container; overhead: Graph
     });
     t.scale.y = -1; // counter the vertical flip of the map
     t.position.set(x * U, y * U);
-    parent.addChild(t);
+    return parent.addChild(t);
   };
-  world.rowS.forEach((_, i) => {
+  const rowNumbers = world.rowS.flatMap((_, i) => {
     const seat = world.seats.find((s) => s.row === i + 1);
-    if (seat) label(labels, String(i + 1), seat.x, bottom + 0.24, 26);
+    if (!seat) return [];
+    // The wing passes behind some numbers, so each has its own piece of apron.
+    const node = new Container({ children: [new Graphics().roundRect(-17, -13, 34, 26, 6).fill(COLORS.apron)] });
+    label(node, String(i + 1), 0, 0, 26);
+    node.x = seat.x * U;
+    ground.addChild(node);
+    return { row: i + 1, x: seat.x, node };
   });
-  for (const seat of world.seats) {
-    if (seat.row === 1 || seat.row === world.firstClassRows + 1) {
-      label(labels, seat.letter, seat.x - (seat.aisle.direction === -1 ? 0.8 : 0.5), seat.y, 24);
-    }
-  }
+  const letters = world.seats
+    .filter((seat) => seat.row === 1 || seat.row === world.firstClassRows + 1)
+    .map((seat) => ({ seat, node: label(ground, seat.letter, 0, seat.y, 24) }));
   if (world.firstClassRows) {
     // Signs stay legible at the overview zoom, clear of the moving passengers.
     const sign = (x: number, y: number, w: number, text: string, color: string) => {
@@ -283,43 +286,66 @@ export function buildScenery(world: World): { ground: Container; overhead: Graph
       label(ground, text, x, y, 52);
     };
     sign(doorX - 7.1, bridgeY, 4.5, '← FIRST', '#82dfbf');
-    sign(doorX + 9.2, bridgeY, 5.6, 'ECONOMY →', '#b6d4ff');
+    sign(doorX + 15, bridgeY, 5.6, 'ECONOMY →', '#b6d4ff');
     sign(doorX, mid, 1.35, '2L', COLORS.sign);
   }
 
-  return { ground, overhead: over, labels };
+  const rowPitch = Math.min(...rowNumbers.slice(1).map(({ x }, i) => x - rowNumbers[i].x));
+  const seatPitch = Math.min(...letters.flatMap((a) => letters.filter((b) => b.seat.row === a.seat.row && b.seat.y > a.seat.y).map((b) => b.seat.y - a.seat.y)));
+  /** Keeps row numbers and seat letters readable at `scale` px per metre, and leaves out those without room. */
+  function fitLabels(scale: number) {
+    const grow = Math.max(1, LABEL_PX / (0.26 * scale));
+    for (const { row, node } of rowNumbers) {
+      node.visible = rowPitch * scale >= LABEL_PX * 2 || row === 1 || row % 5 === 0;
+      node.scale.set(grow);
+      node.y = (bottom + 0.1 + 0.14 * grow) * U;
+    }
+    for (const { seat, node } of letters) {
+      node.visible = seatPitch * scale >= LABEL_PX;
+      node.scale.set(grow, -grow);
+      node.x = (seat.x - (seat.aisle.direction === -1 ? 0.8 : 0.5) - 0.1 * (grow - 1)) * U;
+    }
+  }
+
+  return { ground, overhead: over, fitLabels };
 }
 
-const BOARD = { w: 4.6, h: 1.65, pad: 0.16 };
+const LABEL_PX = 11;
+/** Planes longer than this are drawn so small that the board needs bigger text. */
+const LONG_WORLD = 35;
 
 /** The display beside the jet bridge, outside where nobody walks, that names the group being called. */
-export function buildBoard(world: World): { view: Container; show(plan: Sim['plan'], called: number): void } {
-  const { w, h, pad } = BOARD;
+export function buildBoard(world: World): { view: Container; area: Rect; show(plan: Sim['plan'], called: number): void } {
+  const long = world.width > LONG_WORLD;
+  const { w, h, pad, bar } = long ? { w: 10, h: 1.65, pad: 0.2, bar: 0.68 } : { w: 4.6, h: 1.65, pad: 0.16, bar: 0.42 };
   const { gate, lounge, bridgeWidth } = world;
   const frame = new Graphics()
     .roundRect(0, 0, w * U, h * U, 0.12 * U).fill(INK).stroke({ ...WALL, color: COLORS.metal })
-    .roundRect(0.08 * U, 0.08 * U, (w - 0.16) * U, 0.42 * U, 0.06 * U).fill(COLORS.sign);
+    .roundRect(0.08 * U, 0.08 * U, (w - 0.16) * U, bar * U, 0.06 * U).fill(COLORS.sign);
   const text = (fontFamily: string, fontWeight: '400' | '700', size: number, fill: string, x: number, y: number, anchorX = 0) => {
     const t = new Text({ text: '', anchor: { x: anchorX, y: 0.5 }, resolution: 3, style: { fontFamily: [fontFamily, 'monospace'], fontWeight, fontSize: size * U, fill } });
     t.position.set(x * U, y * U);
     return t;
   };
   const title = text('Bowlby One', '400', 0.32, INK, pad, 0.29);
-  const status = text('B612', '700', 0.26, INK, w - pad, 0.29, 1);
-  const group = text('B612 Mono', '700', 0.4, '#ffc72c', w / 2, 0.86, 0.5);
-  const next = text('B612 Mono', '700', 0.25, '#ffffff', w / 2, 1.35, 0.5);
-  title.text = 'GATE 4';
+  const status = long ? text('B612', '700', 0.5, INK, pad, 0.42) : text('B612', '700', 0.26, INK, w - pad, 0.29, 1);
+  const group = text('B612 Mono', '700', long ? 0.75 : 0.4, '#ffc72c', w / 2, long ? 1.18 : 0.86, 0.5);
+  const next = long ? text('B612', '700', 0.5, INK, w - pad, 0.42, 1) : text('B612 Mono', '700', 0.25, '#ffffff', w / 2, 1.35, 0.5);
+  title.text = long ? '' : 'GATE 4';
   const view = new Container({ children: [frame, title, status, group, next] });
   view.scale.y = -1;
   const boardX = Math.max(gate.x, world.route[2].x) + bridgeWidth / 2 + 0.3;
-  view.position.set(boardX * U, (lounge.y + lounge.h + 0.22 + h) * U);
+  const boardTop = lounge.y + lounge.h + 0.22 + h;
+  view.position.set(boardX * U, boardTop * U);
   return {
     view,
+    area: { x: boardX, y: boardTop, w, h },
     show({ groups }, called) {
       status.text = called < 0 ? 'Opens soon' : 'Now boarding';
       group.text = called < 0 ? 'PLEASE WAIT' : groups[called].label.toUpperCase();
       const after = groups[called + 1];
-      next.text = after ? `Next: ${after.label}` : 'Last group';
+      // With one group there is no order to show yet. On the rules screen there is always one, whatever the cards say.
+      next.text = after && groups.length > 1 ? `Next: ${after.label}` : called < 0 ? '' : 'Last group';
     },
   };
 }

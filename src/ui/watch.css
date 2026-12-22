@@ -114,11 +114,17 @@
 /* For screen readers only. */
 .hud-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
+/* The flight's name and the announcements hang from the bar. Keep the plane below them. */
+#app:has(.hud:not([hidden])) #stage { --hud-height: 88px; }
+/* The event log has a strip below the map, where it covers nobody. */
+#app:has(.hud-ticker:not([hidden])):not(:has(.recap[open])) #stage { bottom: 60px; }
 #ui > .hud-ticker {
   position: absolute;
-  left: 12px;
-  bottom: 12px;
-  width: 230px;
+  inset: auto 12px 8px;
+  display: flex;
+  gap: 1px;
+  border-radius: 6px;
+  overflow: hidden;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -126,25 +132,10 @@
   line-height: 1.35;
   pointer-events: none;
 }
-.hud-ticker li { padding: 4px 10px; background: var(--ink); color: #d5dfec; }
+.hud-ticker li { flex: 1; display: flex; align-items: center; min-height: 44px; padding: 4px 10px; background: var(--ink); color: #d5dfec; }
 .hud-ticker li:empty { display: none; }
-.hud-ticker li:first-child { border-radius: 6px 6px 0 0; }
-.hud-ticker li:last-child { border-radius: 0 0 6px 6px; }
-/* Long cabins reach the left edge. Give the event log a strip below the plane. */
-#app:has(.hud-ticker.wide:not([hidden])):not(:has(.recap[open])) #stage { bottom: 60px; }
-#ui > .hud-ticker.wide:not([hidden]) {
-  display: flex;
-  gap: 1px;
-  width: auto;
-  right: 12px;
-  bottom: 8px;
-  border-radius: 6px;
-  overflow: hidden;
-}
-.hud-ticker.wide li { flex: 1; display: flex; align-items: center; min-height: 44px; border-radius: 0; }
-.hud-ticker.wide li:empty { display: none; }
 @media (max-width: 1000px) {
-  .hud-ticker.wide li:has(+ li:not(:empty) + li:not(:empty)) { display: none; }
+  .hud-ticker li:has(+ li:not(:empty) + li:not(:empty)) { display: none; }
 }
 /* The recap takes the same corner. */
 #ui:has(> .recap[open]) > .hud-ticker { visibility: hidden; }
@@ -265,7 +256,7 @@
 .recap-numbers { display: grid; grid-template-columns: 1.15fr 1.15fr 1fr; margin: 12px 0 0; padding: 0; list-style: none; border: 2px solid var(--ink); border-radius: 6px; }
 .recap-numbers li { display: grid; align-content: start; padding: 8px 10px; }
 .recap-numbers li + li { border-left: 2px dashed var(--ink); }
-.recap-numbers b { font: 700 20px/1.2 var(--mono); }
+.recap-numbers b { font: 700 20px/1.2 var(--font); }
 .recap-numbers li:last-child b { font-size: 17px; white-space: nowrap; }
 .recap-numbers span { font-size: 13px; line-height: 1.3; }
 .recap-numbers em { justify-self: start; margin: 4px 0; font-size: 13px; font-style: normal; font-weight: 700; color: #1f6b41; }

@@ -11,6 +11,13 @@ const people = (n: number): string => count(n, 'person', 'people');
 const minutes = (watchSeconds: number): string =>
   count(Math.max(1, Math.round(airlineMinutes(watchSeconds))), 'minute');
 
+/** As exact as the clock beside it. */
+function minutesAndSeconds(watchSeconds: number): string {
+  const airline = Math.max(1, Math.round(watchSeconds * CLOCK_RATE));
+  const parts = [[Math.floor(airline / 60), 'minute'], [airline % 60, 'second']] as const;
+  return parts.filter(([n]) => n > 0).map(([n, unit]) => count(n, unit)).join(' and ');
+}
+
 const ONES = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth',
   'eleventh', 'twelfth', 'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth'];
 const TENS = ['', '', 'twent', 'thirt', 'fort', 'fift', 'sixt', 'sevent', 'eight', 'ninet'];
@@ -157,8 +164,8 @@ function headlineFor(sim: Sim, o: Outcome): string {
   }
   if (!o.onTime) {
     return pick([
-      `Everyone sat down, ${minutes(-o.spareSeconds)} after the plane was meant to leave.`,
-      `The plane left ${minutes(-o.spareSeconds)} late and everyone knows why.`,
+      `Everyone sat down, ${minutesAndSeconds(-o.spareSeconds)} after the plane was meant to leave.`,
+      `The plane left ${minutesAndSeconds(-o.spareSeconds)} late and everyone knows why.`,
       worst ? `The plane left late, and ${worst} would like to move on.` : 'The plane left late, for no single reason.',
     ]);
   }

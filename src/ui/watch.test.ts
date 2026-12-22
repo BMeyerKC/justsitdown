@@ -10,9 +10,9 @@ const state = (over: Partial<PassengerState> = {}) =>
   ({ id: 0, phase: 'waiting', bag: 'withOwner', bagBin: null, moodLog: [], ...over }) as unknown as PassengerState;
 const simWith = (p: Passenger) => ({ flight: { crowd: [p] } }) as unknown as Sim;
 
-it('turns the clock over at five airline minutes and at departure', () => {
-  const flight = { departsAt: 180 } as Flight;
-  expect([0, 104, 105, 180, 180.05].map((t) => clockState(flight, t))).toEqual(['normal', 'normal', 'final', 'final', 'late']);
+it('turns the clock over in the last fifth of the boarding and at departure', () => {
+  const flight = { boardingOpensAt: 30, departsAt: 180 } as Flight;
+  expect([0, 149, 150, 180, 180.05].map((t) => clockState(flight, t))).toEqual(['normal', 'normal', 'final', 'final', 'late']);
 });
 
 describe('ticker', () => {
@@ -78,24 +78,24 @@ describe('recap results', () => {
     ({ passed: true, onTime: true, spareSeconds: 45, starSpareSeconds: 30, averageMood: 80, starMood: 75, moodFloor: 55, seatedCount: 50, total: 50, allSeated: true, ...over }) as Recap;
   const stars = (over: Partial<Recap>) => results(recap(over)).map((r) => r.star);
 
-  it('never calls a late flight zero minutes late', () => {
+  it('never calls a late flight 0:00 late', () => {
     expect(results(recap({ passed: false, onTime: false, spareSeconds: -0.05, averageMood: 54.9 }))).toEqual([
-      { value: '0.1 min', label: 'late', ok: false, star: 'Star at 2 min: not yet' },
+      { value: '0:01', label: 'late', ok: false, star: 'Star at 2:00: not yet' },
       { value: '54', label: 'average mood, needs 55', ok: false, star: 'Star at 75: not yet' },
       { value: '50 / 50', label: 'seated', ok: true },
     ]);
   });
   it('says whether each extra star was won', () => {
-    expect(stars({})).toEqual(['Star at 2 min: won', 'Star at 75: won', undefined]);
-    expect(stars({ spareSeconds: 5, averageMood: 74.9 })).toEqual(['Star at 2 min: not yet', 'Star at 75: not yet', undefined]);
-    expect(stars({ passed: false, averageMood: 50 })[0]).toBe('Star at 2 min: only counts with a pass');
+    expect(stars({})).toEqual(['Star at 2:00: won', 'Star at 75: won', undefined]);
+    expect(stars({ spareSeconds: 5, averageMood: 74.9 })).toEqual(['Star at 2:00: not yet', 'Star at 75: not yet', undefined]);
+    expect(stars({ passed: false, averageMood: 50 })[0]).toBe('Star at 2:00: only counts with a pass');
     expect(stars({ passed: false, onTime: false, spareSeconds: -3 })[1]).toBe('Star at 75: only counts with a pass');
   });
   it('does not round a near miss up to the star target', () => {
-    expect(results(recap({ spareSeconds: 29.95 }))[0]).toMatchObject({ value: '1.9 min', star: 'Star at 2 min: not yet' });
+    expect(results(recap({ spareSeconds: 29.95 }))[0]).toMatchObject({ value: '1:59', star: 'Star at 2:00: not yet' });
   });
   it('compares with the previous result', () => {
     const before = results(recap(), recap({ spareSeconds: -7.5, averageMood: 70.4 })).map((r) => r.before);
-    expect(before).toEqual(['Last time 0.5 min late', 'Last time 70', undefined]);
+    expect(before).toEqual(['Last time 0:30 late', 'Last time 70', undefined]);
   });
 });

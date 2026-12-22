@@ -1,4 +1,4 @@
-import { airlineMinutes } from '../sim/clock.ts';
+import { duration } from '../sim/clock.ts';
 import type { Recap } from '../sim/types.ts';
 import { el, svg } from './dom.ts';
 import { createFace } from './hud.ts';
@@ -19,13 +19,11 @@ export const starRow = (won: number): (Node | string)[] => [
   el('span', '', `${won} of 3 stars`),
 ];
 
-const tenths = (watchSeconds: number): number => Math.round(airlineMinutes(watchSeconds) * 10) / 10;
-
 function timing({ spareSeconds, starSpareSeconds }: Recap): { value: string; label: string } {
-  // Rounding must not turn a near miss into "0 min late", or into a star that was not won.
-  if (spareSeconds < 0) return { value: `${Math.max(0.1, tenths(-spareSeconds))} min`, label: 'late' };
-  const nearMiss = spareSeconds < starSpareSeconds && tenths(spareSeconds) >= tenths(starSpareSeconds);
-  return { value: `${nearMiss ? Math.floor(airlineMinutes(spareSeconds) * 10) / 10 : tenths(spareSeconds)} min`, label: 'to spare' };
+  // Rounding must not turn a near miss into "0:00 late", or into a star that was not won.
+  if (spareSeconds < 0) return { value: duration(-spareSeconds, (s) => Math.max(1, Math.round(s))), label: 'late' };
+  const nearMiss = spareSeconds < starSpareSeconds && duration(spareSeconds) === duration(starSpareSeconds);
+  return { value: duration(spareSeconds, nearMiss ? Math.floor : Math.round), label: 'to spare' };
 }
 
 /** The three things that decide a pass, each with its own verdict. Time and mood can also win an extra star. */
@@ -40,7 +38,7 @@ export function results(
     {
       ...timing(r),
       ok: r.onTime,
-      star: star(`${tenths(r.starSpareSeconds)} min`, r.spareSeconds >= r.starSpareSeconds),
+      star: star(duration(r.starSpareSeconds), r.spareSeconds >= r.starSpareSeconds),
       before: before ? `Last time ${before.value} ${before.label}` : undefined,
     },
     {

@@ -65,6 +65,15 @@ export function clampCamera(cam: Camera, world: { width: number; height: number 
   };
 }
 
+/** How far to move the view so that `p` is on screen and not behind the card on the right. */
+export function panToShow(p: Point, view: Rect, card?: Rect, margin = 40): Point {
+  const right = card && p.y < card.y + card.h + margin ? card.x : view.x + view.w;
+  return {
+    x: Math.max(view.x + margin, Math.min(right - margin, p.x)) - p.x,
+    y: Math.max(view.y + margin, Math.min(view.y + view.h - margin, p.y)) - p.y,
+  };
+}
+
 /** How far to go from the last position we saw to the current one, when `ticks` sim steps lie between them. */
 export function tickProgress(alpha: number, ticks: number): number {
   return Math.max(0, 1 - (1 - alpha) / Math.max(1, ticks));
