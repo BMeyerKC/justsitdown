@@ -1,6 +1,6 @@
 import { makeRng } from '../rng.ts';
 import { BODY_SPEED, BUBBLE, MOOD, TICK } from '../tuning.ts';
-import type { Boost, JamCause, MoodReason, PassengerState, Seat, Sim, SimEventType, Trait } from '../types.ts';
+import type { Boost, JamCause, MoodReason, PassengerState, Point, Seat, Sim, SimEventType, Trait } from '../types.ts';
 import { say, type Line } from '../voice.ts';
 
 export const EPS = 1e-6;
@@ -26,6 +26,8 @@ export interface Mind {
   wronged: boolean;
   spotRoll: number;
   spot: number;
+  /** Where to pass first on the way to or from a chair. */
+  via: Point | null;
   hoverSlot: number;
   /** Distance from the front along world.queue. */
   qs: number;

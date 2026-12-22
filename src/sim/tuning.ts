@@ -1,4 +1,5 @@
 // Every number that shapes the feel of the game. Change these by playing, not by theory.
+// The objects below can also be changed live from the browser console, see ui/dials.ts.
 
 import type { Boost, MoodReason } from './types.ts';
 
@@ -86,11 +87,12 @@ export const moodLevel = (mood: number): MoodLevel =>
 
 /** Chance per extra boarding group and per card that someone gets it wrong. */
 export const CONFUSION = { perGroup: 0.025, perCard: 0.01, freeGroups: 2, freeCards: 2, max: 0.35 } as const;
-/** Seconds to announce one group. Groups beyond CONFUSION.freeGroups make every announcement longer. */
-export const CALL_SECONDS = { base: 1.5, perExtraGroup: 0.4 } as const;
-/** The next group is called when this many of the earlier ones are left to scan. */
-export const CALL_NEXT_AT = 8;
-/** Longest time someone takes to get up after their group is called. */
-export const RISE_DELAY_MAX = 4;
+/** Groups beyond CONFUSION.freeGroups make every announcement longer. */
+export const CALL = {
+  base: 1.5, // seconds to announce one group
+  perExtraGroup: 0.4,
+  nextAt: 8, // the next group is called when this many of the earlier ones are left to scan
+  riseDelayMax: 4, // longest time someone takes to get up after their group is called
+} as const;
 /** Chance that a hoverer answers an earlier group's call, whatever the rulebook. */
 export const HOVERER_JUMP_CHANCE = 1 / 3;

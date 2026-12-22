@@ -2,8 +2,8 @@ import type { Flight } from './types.ts';
 import { makeCrowd } from './crowd.ts';
 import { makeWorld } from './world.ts';
 
-/** The first playable flight: a 50-seat regional jet with a fixed crowd. The default seed was picked out of 1000 because rules rank clearly on it. */
-export function regionalFlight(seed = 459): Flight {
+/** The first playable flight: a 50-seat regional jet with a fixed crowd. The default seed was picked out of thousands because rules rank clearly on it. */
+export function regionalFlight(seed = 2211): Flight {
   const world = makeWorld({ rows: 13, left: ['A', 'B'], right: ['C', 'D'], lastRowLeftOnly: true });
   const boardingOpensAt = 18;
   const departsAt = boardingOpensAt + 180; // 30 airline minutes
@@ -15,7 +15,7 @@ export function regionalFlight(seed = 459): Flight {
     crowd: makeCrowd(world, seed, boardingOpensAt, departsAt),
     seed,
     boardingOpensAt,
-    departsAt: departsAt - 11, // arrivals stay tied to the round 30 minutes
+    departsAt: departsAt + 10, // arrivals stay tied to the round 30 minutes
     // Boarding with no rules just misses. Each star needs a better plan, see scripts/playtest.ts.
     moodFloor: 65,
     starSpareSeconds: 12,

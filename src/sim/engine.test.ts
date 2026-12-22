@@ -255,7 +255,7 @@ describe('bags', () => {
 
 test('a jam is blamed on the folder, not on the people queued behind', () => {
   const people = [
-    { seat: '1A', traits: ['folder', 'hoverer'] satisfies Passenger['traits'] },
+    { seat: '1A', walkSpeed: 1.6, carryOn: bag(2), traits: ['folder', 'hoverer'] satisfies Passenger['traits'] }, // first in line
     ...['4A', '4B', '4C', '4D', '3A', '3B', '3C', '3D'].map((seat) => ({ seat })),
   ];
   const sim = createSim(tinyFlight(people), emptyRulebook());
@@ -299,12 +299,15 @@ test('boarding ahead of someone who waited longer annoys them, less so with an o
 });
 
 test('someone who answers the wrong call is sent back and still boards', () => {
-  const seats = ['1A', '1B', '2A', '2B', '3A', '3B', '4A', '4B'];
+  // Enough people in the first group to keep the second one waiting for its call.
+  const people = [1, 2, 3, 4].flatMap((row) => ['A', 'B', 'C', 'D'].map((letter) => (
+    { seat: `${row}${letter}`, traits: row === 4 ? ['hoverer' as const] : [] })));
+  const order = rules([{ who: [{ kind: 'rows', from: 1, to: 3 }], action: { kind: 'first' } }]);
   let sentBack = 0;
   for (let seed = 1; seed <= 8; seed++) {
-    const sim = runWatched(createSim(tinyFlight(seats.map((seat) => ({ seat, traits: ['hoverer'] })), seed), rowFirst(1)));
+    const sim = runWatched(createSim(tinyFlight(people, seed), order));
     sentBack += count(sim, 'wrongGroup');
-    expect(sim.seatedCount).toBe(8);
+    expect(sim.seatedCount).toBe(people.length);
   }
   expect(sentBack).toBeGreaterThan(0);
 });
@@ -389,4 +392,19 @@ describe('boosts', () => {
     expect(stows([{ seat: '4A', carryOn: bag(2), traits: ['binHog'] }])).toBe(0);
     expect(stows([{ seat: '1A' }])).toBe(0);
   });
+});
+
+test('people walk around the chairs and the desk, not over them', () => {
+  const { desk, spots } = regionalFlight().world;
+  const chairs = spots.filter((s) => s.kind === 'chair');
+  const backs = chairs.map((c) => ({ x: c.x - 0.36 * Math.cos(c.heading), y: c.y }));
+  let climbed = 0;
+  runWatched(createSim(regionalFlight(), byRows([10, 7, 4, 1])), ({ passengers }) => {
+    for (const { phase, x, y } of passengers) {
+      if (phase !== 'entering' && phase !== 'lining') continue;
+      if (backs.some((b) => Math.abs(b.x - x) < 0.1 && Math.abs(b.y - y) < 0.3)) climbed++;
+      if (x > desk.x && x < desk.x + desk.w && y > desk.y && y < desk.y + desk.h) climbed++;
+    }
+  });
+  expect(climbed).toBe(0);
 });

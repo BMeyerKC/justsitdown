@@ -3,7 +3,7 @@ import { findPlace, hoverPoint, stepGate } from './engine/gate.ts';
 import { emit, type Internal, type Mind } from './engine/state.ts';
 import { makeRng } from './rng.ts';
 import { adultOf, compileRulebook } from './rules.ts';
-import { GIVE_UP_AFTER, HOVERER_JUMP_CHANCE, MOOD, RESTROOM_DELAY, RISE_DELAY_MAX, TICK } from './tuning.ts';
+import { GIVE_UP_AFTER, HOVERER_JUMP_CHANCE, MOOD, RESTROOM_DELAY, CALL, TICK } from './tuning.ts';
 import type { Flight, Rulebook, Sim } from './types.ts';
 import { seatOf } from './world.ts';
 
@@ -28,13 +28,14 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
       speed: Math.min(...family.map((q) => q.walkSpeed)),
       adult,
       jumpAt: jumps ? Math.floor(rolls.jumpTo * group) : -1,
-      riseDelay: hoverer ? 0 : RISE_DELAY_MAX * rolls.rise,
+      riseDelay: hoverer ? 0 : CALL.riseDelayMax * rolls.rise,
       riseAt: null,
       late: false,
       cut: false,
       wronged: false,
       spotRoll: rolls.spot,
       spot: -1,
+      via: null,
       hoverSlot: hoverer ? hoverers++ : -1,
       qs: 0,
       desk: 'scan',
@@ -126,7 +127,8 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
     const { x, y } = hoverSlot >= 0 ? hoverPoint(sim, hoverSlot) : world.spots[spot];
     st.x = x;
     st.y = y;
-    st.heading = Math.PI / 2;
+    st.heading = hoverSlot >= 0 ? Math.PI / 2 : world.spots[spot].heading;
+    minds[p.id].via = null; // already there
     if (hoverSlot < 0) st.phase = 'waiting';
   }
   return sim;

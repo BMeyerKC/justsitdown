@@ -1,6 +1,6 @@
 // Everything before the jet bridge: waiting, calls, the line and the desk.
 import { pointAt } from '../geometry.ts';
-import { ARRIVED_AT_LINE, BODY_GAP, CALL_NEXT_AT, CUT_IN, ELBOW_ROOM, LINE_JUMP, MOOD, RUN_FACTOR, SECONDS, TICK } from '../tuning.ts';
+import { ARRIVED_AT_LINE, BODY_GAP, CALL, CUT_IN, ELBOW_ROOM, LINE_JUMP, MOOD, RUN_FACTOR, SECONDS, TICK } from '../tuning.ts';
 import type { Point, Sim } from '../types.ts';
 import { announce } from '../voice.ts';
 import { charge, cheer, emit, EPS, feel, has, type Internal, moveBody, roll, speak } from './state.ts';
@@ -28,7 +28,7 @@ export function stepGate(sim: Sim, w: Internal): void {
         if (roll(sim, w) < 0.25 * TICK) speak(sim, w, st.id, 'hovering');
       } else if (st.phase === 'entering' && walk(sim, w, crowdAt, st.id, flight.world.spots[m.spot])) {
         st.phase = 'waiting';
-        st.heading = Math.PI / 2;
+        st.heading = flight.world.spots[m.spot].heading;
       }
     }
     if (st.phase === 'lining') lining.push(st.id);
@@ -82,6 +82,7 @@ export function findPlace(sim: Sim, w: Internal, i: number): void {
     m.spot = options[Math.floor(m.spotRoll * options.length)];
   }
   w.spotTaken[m.spot] = true;
+  m.via = spots[m.spot].via;
 }
 
 /** Hoverers clump beside the head of the line and creep closer until boarding opens. */
@@ -97,7 +98,13 @@ export function hoverPoint(sim: Sim, slot: number): Point {
 function joinCall(sim: Sim, w: Internal, i: number): void {
   const m = w.minds[i];
   m.riseAt = null;
-  if (m.spot >= 0) w.spotTaken[m.spot] = false;
+  if (m.spot >= 0) {
+    w.spotTaken[m.spot] = false;
+    m.via = m.via ? null : sim.flight.world.spots[m.spot].via; // no need to go in just to come out again
+  } else if (sim.passengers[i].phase === 'hovering') {
+    const { desk } = sim.flight.world;
+    m.via = { x: desk.x + desk.w / 2, y: desk.y - 1 }; // round the desk, not over it
+  }
   m.spot = -1;
   sim.passengers[i].phase = 'lining';
 }
@@ -109,7 +116,7 @@ function stepCalls(sim: Sim, w: Internal): void {
   for (const st of sim.passengers) {
     const m = w.minds[st.id];
     if (m.group >= next || st.phase === 'away' || st.scannedAt !== null) continue;
-    if (m.riseAt !== null || (st.phase === 'lining' && !m.late) || ++left > CALL_NEXT_AT) return;
+    if (m.riseAt !== null || (st.phase === 'lining' && !m.late) || ++left > CALL.nextAt) return;
   }
   const { label } = sim.plan.groups[next];
   sim.calledGroup = next;
@@ -146,6 +153,9 @@ function pace(sim: Sim, w: Internal, i: number): number {
 /** Walks straight at the target, side-stepping bodies in the way. Never loses forward progress, so it always arrives. */
 function walk(sim: Sim, w: Internal, crowdAt: Map<number, number[]>, i: number, to: Point): boolean {
   const st = sim.passengers[i];
+  const m = w.minds[i];
+  if (m.via && Math.hypot(m.via.x - st.x, m.via.y - st.y) < 0.4) m.via = null;
+  if (m.via) to = m.via;
   const dx = to.x - st.x;
   const dy = to.y - st.y;
   const d = Math.hypot(dx, dy);
@@ -176,7 +186,8 @@ function walk(sim: Sim, w: Internal, crowdAt: Map<number, number[]>, i: number, 
   side = Math.sign(side);
   const forward = side === 0 ? 1 : 0.8;
   st.x += (ux * forward - uy * 0.6 * side) * step;
-  st.y += (uy * forward + ux * 0.6 * side) * step;
+  const y = st.y + (uy * forward + ux * 0.6 * side) * step;
+  st.y = m.via ? Math.max(y, Math.min(st.y, m.via.y)) : y; // side-stepping never pushes anyone up into the chairs
   return false;
 }
 

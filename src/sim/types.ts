@@ -28,7 +28,13 @@ export interface Bin {
 }
 
 /** A place to wait in the gate area. */
-export interface Spot extends Point { kind: 'chair' | 'stand' }
+export interface Spot extends Point {
+  kind: 'chair' | 'stand';
+  /** Which way someone here faces, in radians. */
+  heading: number;
+  /** Where the gap between the chairs opens onto the walkway. People pass here on their way in and out. */
+  via: Point | null;
+}
 
 export interface World {
   width: number;

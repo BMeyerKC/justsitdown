@@ -1,6 +1,6 @@
 // Everything that never moves, drawn once per flight. World metres in, art units out.
 import { Container, Graphics, Text } from 'pixi.js';
-import type { Bin, Point, World } from '../sim/types.ts';
+import type { Bin, Point, Sim, World } from '../sim/types.ts';
 import { COLORS, INK, U } from './art.ts';
 
 const WALL = { width: 6, color: INK, join: 'round' } as const;
@@ -122,8 +122,12 @@ export function buildScenery(world: World): { ground: Container; overhead: Graph
 
   for (const s of world.spots) {
     if (s.kind !== 'chair') continue;
-    box(s.x - 0.3, s.y - 0.24, 0.6, 0.52, 0.1).fill('#e9a15b').stroke(LINE);
-    box(s.x - 0.32, s.y - 0.34, 0.64, 0.16, 0.07).fill('#c97f3c').stroke(LINE);
+    const ahead = Math.cos(s.heading); // chairs face left or right
+    const part = (from: number, to: number, width: number, r: number) =>
+      box(s.x + Math.min(from * ahead, to * ahead), s.y - width / 2, to - from, width, r);
+    part(-0.2, 0.3, 0.56, 0.1).fill('#e9a15b').stroke(LINE);
+    part(-0.34, -0.17, 0.6, 0.06).fill('#c97f3c').stroke(LINE);
+    for (const side of [-0.31, 0.31]) box(s.x + Math.min(-0.2 * ahead, 0.16 * ahead), s.y + side - 0.03, 0.36, 0.06, 0.03).fill(INK);
   }
 
   // Ropes run between neighbouring lanes of the line, open at the end where people turn.
@@ -143,8 +147,6 @@ export function buildScenery(world: World): { ground: Container; overhead: Graph
   box(desk.x, desk.y, desk.w, desk.h, 0.12).fill(COLORS.sign).stroke(WALL);
   box(desk.x + 0.12, desk.y + 0.14, 0.2, desk.h - 0.28, 0.04).fill(INK);
   box(desk.x + 0.62, desk.y + 0.16, 0.36, 0.26, 0.03).fill('#ffffff').stroke({ ...LINE, width: 2.5 });
-  const sign = { x: desk.x - 3.5, y: desk.y - 0.1, w: 2.7, h: 0.85 };
-  box(sign.x, sign.y, sign.w, sign.h, 0.12).fill(COLORS.sign).stroke(WALL);
 
   // ---------- Jet bridge ----------
   // Drawn over both walls, which cuts the two doorways.
@@ -170,17 +172,16 @@ export function buildScenery(world: World): { ground: Container; overhead: Graph
   // ---------- Labels ----------
   const ground = new Container({ children: [g] });
   const labels = new Container();
-  const label = (parent: Container, text: string, x: number, y: number, fontSize: number, fontFamily = 'B612') => {
+  const label = (parent: Container, text: string, x: number, y: number, fontSize: number) => {
     const t = new Text({
       text,
       anchor: 0.5,
       resolution: 3,
-      style: { fontFamily: [fontFamily, 'sans-serif'], fontWeight: fontFamily === 'B612' ? '700' : '400', fontSize, fill: INK },
+      style: { fontFamily: ['B612', 'sans-serif'], fontWeight: '700', fontSize, fill: INK },
     });
     t.position.set(x * U, y * U);
     parent.addChild(t);
   };
-  label(ground, 'GATE 4', sign.x + sign.w / 2, sign.y + sign.h / 2, 50, 'Bowlby One');
   world.rowS.forEach((_, i) => {
     const seat = world.seats.find((s) => s.row === i + 1);
     if (seat) label(labels, String(i + 1), seat.x, bottom + 0.24, 26);
@@ -188,4 +189,36 @@ export function buildScenery(world: World): { ground: Container; overhead: Graph
   for (const seat of world.seats) if (seat.row === 1) label(labels, seat.letter, seat.x - 0.5, seat.y, 24);
 
   return { ground, overhead: over, labels };
+}
+
+const BOARD = { w: 4.6, h: 1.65, pad: 0.16 };
+
+/** The display beside the jet bridge, outside where nobody walks, that names the group being called. */
+export function buildBoard(world: World): { view: Container; show(plan: Sim['plan'], called: number): void } {
+  const { w, h, pad } = BOARD;
+  const { gate, lounge, bridgeWidth } = world;
+  const frame = new Graphics()
+    .roundRect(0, 0, w * U, h * U, 0.12 * U).fill(INK).stroke({ ...WALL, color: COLORS.metal })
+    .roundRect(0.08 * U, 0.08 * U, (w - 0.16) * U, 0.42 * U, 0.06 * U).fill(COLORS.sign);
+  const text = (fontFamily: string, fontWeight: '400' | '700', size: number, fill: string, x: number, y: number, anchorX = 0) => {
+    const t = new Text({ text: '', anchor: { x: anchorX, y: 0.5 }, resolution: 3, style: { fontFamily: [fontFamily, 'monospace'], fontWeight, fontSize: size * U, fill } });
+    t.position.set(x * U, y * U);
+    return t;
+  };
+  const title = text('Bowlby One', '400', 0.32, INK, pad, 0.29);
+  const status = text('B612', '700', 0.26, INK, w - pad, 0.29, 1);
+  const group = text('B612 Mono', '700', 0.4, '#ffc72c', w / 2, 0.86, 0.5);
+  const next = text('B612 Mono', '700', 0.25, '#ffffff', w / 2, 1.35, 0.5);
+  title.text = 'GATE 4';
+  const view = new Container({ children: [frame, title, status, group, next] });
+  view.position.set((gate.x + bridgeWidth / 2 + 0.3) * U, (lounge.y + lounge.h + 0.22) * U);
+  return {
+    view,
+    show({ groups }, called) {
+      status.text = called < 0 ? 'Opens soon' : 'Now boarding';
+      group.text = called < 0 ? 'PLEASE WAIT' : groups[called].label.toUpperCase();
+      const after = groups[called + 1];
+      next.text = after ? `Next: ${after.label}` : 'Last group';
+    },
+  };
 }

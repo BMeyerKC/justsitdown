@@ -4,7 +4,7 @@ import type { Flight, Look, Passenger, PassengerState, Point, Rect, Seat, Sim } 
 import { seatOf } from '../sim/world.ts';
 import { COLORS, INK, SHOULDER, U, bakeArt, sprite, type Art, type Part } from './art.ts';
 import { clampCamera, fitCamera, layoutBubbles, pickNearest, steppedOut, tickProgress, turnToward, zoomAt, type Camera } from './layout.ts';
-import { binSlot, buildScenery } from './scenery.ts';
+import { binSlot, buildBoard, buildScenery } from './scenery.ts';
 
 export interface Renderer {
   setSim(sim: Sim): void;
@@ -153,7 +153,7 @@ function makeTag(label: string, resolution: number): Container {
 export async function createRenderer(host: HTMLElement, onPick: (passengerId: number | null) => void): Promise<Renderer> {
   const deviceResolution = () => Math.min(2, Math.max(1, window.devicePixelRatio));
   // Canvas text does not wait for web fonts by itself. A missing font only costs looks, so failures are ignored.
-  await Promise.allSettled([document.fonts.load('700 14px B612'), document.fonts.load('400 50px "Bowlby One"')]);
+  await Promise.allSettled([document.fonts.load('700 14px B612'), document.fonts.load('700 14px "B612 Mono"'), document.fonts.load('400 50px "Bowlby One"')]);
   const pixi = await autoDetectRenderer({
     width: Math.max(1, host.clientWidth),
     height: Math.max(1, host.clientHeight),
@@ -200,6 +200,7 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
   let views: View[] = [];
   let seats = new Map<string, Sprite>();
   let labels = new Container();
+  let board: ReturnType<typeof buildBoard> | null = null;
   const bubbles = new Map<number, Bubble>();
   let selected: number | null = null;
   let highlighted: number[] | null = null;
@@ -307,8 +308,9 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
     lamp.scale.set(0.9);
     sizer.position.set((desk.x + desk.w - 0.3) * U, (desk.y - 0.3) * U);
     agent.root.position.set((desk.x - 0.2) * U, (desk.y + desk.h / 2) * U);
-    overheadLayer.removeChildren().forEach((c) => c.destroy());
-    overheadLayer.addChild(scenery.overhead);
+    overheadLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
+    board = buildBoard(next.world);
+    overheadLayer.addChild(scenery.overhead, board.view);
     canvas.setAttribute('aria-label', `${next.name}: the gate area and the plane, seen from above. ${next.crowd.length} passengers.`);
   }
 
@@ -360,6 +362,7 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
   function readTick(s: Sim) {
     ticks = Math.max(1, Math.round((s.t - lastTick) / TICK));
     lastTick = s.t;
+    board?.show(s.plan, s.calledGroup);
     const waiting = new Map<number, number>();
     for (const { blockedBy } of s.passengers) if (blockedBy !== null) waiting.set(blockedBy, (waiting.get(blockedBy) ?? 0) + 1);
     const risers = steppedOut(s.passengers, views.map((v) => v.seat), s.flight.world.aisleY);
@@ -513,6 +516,13 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
         v.bagAt = { x: v.bagAt.x + (x - v.bagAt.x) * ease, y: v.bagAt.y + (y - v.bagAt.y) * ease };
         bag.rotation = v.heading + Math.PI + shake * 0.14;
         bag.scale.set(1.15);
+      } else if (phase === 'waiting') {
+        // Parked in front of them, where nobody behind has to climb over it.
+        const x = v.at.x + Math.cos(v.heading) * 0.5;
+        const y = v.at.y + Math.sin(v.heading) * 0.5;
+        v.bagAt = { x: v.bagAt.x + (x - v.bagAt.x) * ease, y: v.bagAt.y + (y - v.bagAt.y) * ease };
+        bag.rotation = v.heading + Math.PI;
+        bag.scale.set(sneaky ? 1.14 : 1);
       } else {
         // Towed: it only moves once the arm is stretched.
         const dx = v.at.x - v.bagAt.x;

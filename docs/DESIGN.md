@@ -39,6 +39,7 @@ Write the rules for boarding a plane, then watch opinionated passengers follow, 
 - Some traits are visible and some are hidden. Hidden ones show small tells.
 - Line-jumps cost mood, less so when the reason is obvious. People only resent being passed by another boarding group, so that resentment always comes from the rules.
 - Mood can also rise, and the rules decide when: a fair turn for people who came early, being called ahead of the crowd for those with an obvious reason, a clear run to the seat, and a bag that goes straight in above the owner's row. A quick smile shows it.
+- The waiting area has units of four chairs, back to back, each side facing the next across a gap, as in real lounges. A board beside the jet bridge names the group being called.
 - Anyone called to board first walks past the people already in line, who let them in.
 - Children board with their adult, whatever the cards say about the child.
 - Seated passengers get up and stand in the aisle to let someone in.

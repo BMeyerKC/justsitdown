@@ -6,6 +6,7 @@ import { buildRecap } from './sim/recap.ts';
 import { emptyRulebook } from './sim/rules.ts';
 import { TICK } from './sim/tuning.ts';
 import type { Recap, Rulebook, Sim } from './sim/types.ts';
+import { createDials, createStopwatch } from './ui/dials.ts';
 import { el } from './ui/dom.ts';
 import { createHud } from './ui/hud.ts';
 import { createInspector } from './ui/inspector.ts';
@@ -55,6 +56,11 @@ const editor = createRulebookEditor(ui, {
   onPreview: (ids) => renderer.highlightPassengerSeats(ids),
 });
 
+const stopwatch = createStopwatch();
+const dials = createDials(flight, stopwatch);
+Object.assign(window, { dials });
+console.info('Behind the scenes: type dials.help()');
+
 function select(id: number | null) {
   selected = id;
   renderer.select(id);
@@ -93,10 +99,12 @@ function frame(now: number) {
     owed += dt * speed;
     while (owed >= TICK) {
       stepSim(sim);
+      stopwatch.watch(sim);
       owed -= TICK;
     }
     if (sim.finishedAt !== null) {
       mode = 'recap';
+      dials.report(sim);
       const recap = buildRecap(sim);
       // The editor gives identical cards new ids.
       const rules = JSON.stringify(rulebook, (key, value) => (key === 'id' ? undefined : value));

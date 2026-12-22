@@ -19,13 +19,47 @@ const DOOR_X = 3.4;
 const FIRST_ROW_X = 5.6;
 const QUEUE_STEP = 0.85;
 const GATE_X = 9.2;
-const CHAIR_ROW = 1.35;
-const STAND_ROW = 0.7;
+// Gate seating as in real lounges: units of four, back to back, each side facing the next unit across a gap.
+const UNIT = 4;
+const CHAIR_PITCH = 0.62;
+const BACK_TO_BACK = 0.72;
+const FACING = 2.6;
+const WALKWAY = 1.2;
+const STAND_PITCH = 0.75;
 
 export function seatOf(world: World, p: Passenger): Seat {
   const seat = world.seats.find((s) => s.row === p.seat.row && s.letter === p.seat.letter);
   if (!seat) throw new Error(`${p.name} has no seat ${p.seat.row}${p.seat.letter} on this plane`);
   return seat;
+}
+
+/** A place for everyone: chairs for four in five, and room to stand beside or below them. */
+function makeSpots(total: number, width: number): Spot[] {
+  const left = 1.7;
+  const right = width - 1.7;
+  const rowDepth = UNIT * CHAIR_PITCH + WALKWAY;
+  // Columns come in facing pairs, so that every chair looks across a gap at another one.
+  const pairs = Math.round((total * 0.8) / (2 * UNIT));
+  const pairsPerRow = Math.floor((right - left + BACK_TO_BACK) / (FACING + BACK_TO_BACK));
+  const spots: Spot[] = [];
+  for (let k = 0; k < pairs; k++) {
+    const x = left + (k % pairsPerRow) * (FACING + BACK_TO_BACK);
+    const top = 0.95 + Math.floor(k / pairsPerRow) * rowDepth;
+    const via = { x: x + FACING / 2, y: top + UNIT * CHAIR_PITCH + 0.3 };
+    for (let n = 0; n < UNIT; n++) {
+      const y = top + n * CHAIR_PITCH;
+      spots.push({ kind: 'chair', x, y, heading: 0, via }, { kind: 'chair', x: x + FACING, y, heading: Math.PI, via });
+    }
+  }
+  let y = 0.95 + Math.floor((pairs - 1) / pairsPerRow) * rowDepth;
+  let from = left + (((pairs - 1) % pairsPerRow) + 1) * (FACING + BACK_TO_BACK) + 0.6;
+  const besideUntil = y + UNIT * CHAIR_PITCH - 0.3;
+  while (spots.length < total) {
+    if (y > besideUntil) from = left;
+    for (let x = from; x <= right && spots.length < total; x += STAND_PITCH) spots.push({ kind: 'stand', x, y, heading: Math.PI / 2, via: null });
+    y += STAND_PITCH;
+  }
+  return spots;
 }
 
 /** Lounge on top, plane along the bottom with its nose to the left, jet bridge between them. */
@@ -35,14 +69,12 @@ export function makeWorld(cfg: PlaneConfig): World {
   const cabinEnd = FIRST_ROW_X + (cfg.rows - 1) * PITCH + 0.9;
   const width = cabinEnd + 4.2;
 
-  // The lounge, top to bottom: chairs, room to stand, then the lanes of the line. A big crowd makes it deeper.
-  const chairTarget = Math.round(seatTotal * 0.85);
-  const perRow = Math.floor((width - 3) / 0.75);
-  const standY = 1.7 + Math.ceil(chairTarget / perRow) * CHAIR_ROW;
-  const standBottom = standY + (Math.ceil((seatTotal - chairTarget) / perRow) - 1) * STAND_ROW;
+  // The lounge, top to bottom: chairs, a walkway, then the lanes of the line. A big crowd makes it deeper.
+  const spots = makeSpots(seatTotal, width);
+  const spotsBottom = Math.max(...spots.map((s) => s.y));
   const right = width - 1.2;
   const lanes = Math.ceil((seatTotal * BODY_GAP) / (right - GATE_X + QUEUE_STEP));
-  const gate: Point = { x: GATE_X, y: Math.max(6.6, standBottom + 0.5 + (lanes - 1) * QUEUE_STEP) };
+  const gate: Point = { x: GATE_X, y: Math.max(6.6, spotsBottom + 2 + (lanes - 1) * QUEUE_STEP) };
   const bridgeY = gate.y + 1.55;
 
   const wallH = 0.35;
@@ -87,15 +119,6 @@ export function makeWorld(cfg: PlaneConfig): World {
     if (pathLength(queue) < needed) queue.push({ x: queue[queue.length - 1].x, y: last.y - QUEUE_STEP });
   }
 
-  const spots: Spot[] = [];
-  for (let i = 0; i < seatTotal; i++) {
-    const chair = i < chairTarget;
-    const n = chair ? i : i - chairTarget;
-    const col = n % perRow;
-    const r = Math.floor(n / perRow);
-    spots.push({ kind: chair ? 'chair' : 'stand', x: 1.4 + col * 0.75, y: chair ? 1.1 + r * CHAIR_ROW : standY + r * STAND_ROW });
-  }
-
   return {
     width,
     height: fuselage.y + fuselage.h + 0.6,
@@ -104,7 +127,7 @@ export function makeWorld(cfg: PlaneConfig): World {
     gate,
     desk: { x: gate.x - 1.9, y: gate.y - 0.45, w: 1.2, h: 0.7 },
     spots,
-    hover: { x: gate.x - 0.2, y: gate.y - 1.5 },
+    hover: { x: gate.x - 2.4, y: gate.y - 0.35 }, // left of the desk, clear of the board above it
     queue,
     route,
     bridgeWidth: 1.3,
