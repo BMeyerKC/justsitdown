@@ -25,6 +25,7 @@ const BOOKS: Record<string, Rulebook> = {
   },
   'windows first, sizer': inGroups([{ kind: 'seatKind', seatKind: 'window' }], { sizer: true }),
   'windows first': inGroups([{ kind: 'seatKind', seatKind: 'window' }]),
+  'windows first, limit 25': inGroups([{ kind: 'seatKind', seatKind: 'window' }], { carryOnLimit: 25 }), // quick and unpopular
   'early arrivals first, sizer, limit 30': { cards: [early], bags: { sizer: true, carryOnLimit: 30, ownRowOnly: false } },
   'sizer only': { cards: [], bags: { ...emptyRulebook().bags, sizer: true } },
   'families and extra time first': { cards: [first('withKids'), first('needsTime')], bags: emptyRulebook().bags },

@@ -34,7 +34,7 @@ export const CLEAR_OF_AISLE = 0.08;
 
 export const SECONDS = {
   scan: 0.6,
-  sizer: 1, // added per carry-on when the sizer is on
+  sizer: 1, // added per large carry-on when the sizer is on
   gateCheckTag: 3.5, // tagging a bag at the desk
   stowSmall: 2.4, // stowing times are multiplied by fumble
   stowLarge: 3,

@@ -77,7 +77,7 @@ export interface Look {
 
 export interface CarryOn {
   size: 1 | 2 | 3; // 3 never fits in a bin
-  /** True when anyone can see that it is large. A sneaky oversized bag has size 3 and looksBig false. */
+  /** True when anyone can see that it is too large. A sneaky oversized bag has size 3 and looksBig false. */
   looksBig: boolean;
   color: number;
 }
@@ -141,7 +141,7 @@ export interface RuleCard {
 }
 
 export interface BagRules {
-  /** Put every carry-on in the sizer at the desk. Catches all oversized bags, slows the desk. */
+  /** Put every carry-on that looks large in the sizer at the desk. Catches all oversized bags, slows the desk. Small bags pass. */
   sizer: boolean;
   /** Only this many carry-ons may board; later ones are gate checked. null = no limit. */
   carryOnLimit: number | null;

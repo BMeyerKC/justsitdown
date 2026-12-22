@@ -209,6 +209,18 @@ describe('bags', () => {
 
   const sneaky = [{ seat: '3A', carryOn: bag(3), traits: ['sneakyBag' as const] }, { seat: '4A', carryOn: bag(1) }];
 
+  test('the sizer takes time only for bags that look large', () => {
+    const deskSeconds = (size: CarryOn['size'], sizer: boolean) => {
+      let ticks = 0;
+      runWatched(createSim(tinyFlight([{ seat: '1A', carryOn: bag(size) }]), rules([], { sizer })), (s) => {
+        if (s.passengers[0].phase === 'atDesk' && s.passengers[0].carrying) ticks++;
+      });
+      return ticks * TICK;
+    };
+    expect(deskSeconds(1, true)).toBeCloseTo(deskSeconds(1, false));
+    for (const size of [2, 3] as const) expect(deskSeconds(size, true) - deskSeconds(size, false)).toBeCloseTo(SECONDS.sizer);
+  });
+
   test('the sizer catches an oversized bag at the desk', () => {
     const sim = runWatched(createSim(tinyFlight(sneaky), rules([], { sizer: true })));
     expect(sim.events.filter((e) => e.type === 'bagChecked').map((e) => e.passengerId)).toEqual([0]);

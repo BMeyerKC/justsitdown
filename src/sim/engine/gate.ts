@@ -303,7 +303,9 @@ function stepDesk(sim: Sim, w: Internal): void {
     if (m.qs > EPS || Math.hypot(st.x - gate.x, st.y - gate.y) > 0.3) return;
     st.phase = 'atDesk';
     m.desk = m.group > sim.calledGroup ? 'refuse' : 'scan';
-    m.until = t + SECONDS.scan + (m.desk === 'scan' && bag && rulebook.bags.sizer ? SECONDS.sizer : 0);
+    // Small bags pass at a glance. A sneaky bag still looks large, just not too large.
+    const measured = m.desk === 'scan' && rulebook.bags.sizer && bag !== null && bag.size > 1;
+    m.until = t + SECONDS.scan + (measured ? SECONDS.sizer : 0);
     return;
   }
   if (t < m.until) {

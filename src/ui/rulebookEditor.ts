@@ -488,22 +488,21 @@ export function createRulebookEditor(
   const spare = Math.round(airlineMinutes(flight.starSpareSeconds) * 10) / 10;
   const opens = Math.round(airlineMinutes(flight.departsAt - flight.boardingOpensAt));
   const lastTime = el('p', { className: 'rb-last-time', hidden: true });
+  const sign = el(
+    'header',
+    { className: 'rb-sign', hidden: true },
+    title,
+    el('p', {}, el('b', {}, flight.name), el('br'), `${flight.planeName}, ${people(total)}`, el('br'), `Boarding opens about ${opens} minutes before departure.`),
+    el(
+      'p',
+      {},
+      `Get everyone seated before departure, with an average mood of at least ${flight.moodFloor} out of 100. ` +
+        `Extra stars: ${spare} minutes to spare, and mood ${flight.starMood}.`,
+    ),
+  );
   const scroller = el(
     'div',
     { className: 'rb-scroll' },
-    el(
-      'header',
-      {},
-      title,
-      el('p', { className: 'rb-flight' }, el('b', {}, flight.name), el('span', {}, `${flight.planeName}, ${people(total)}`)),
-      el(
-        'p',
-        {},
-        `Get everyone seated before departure, with an average mood of at least ${flight.moodFloor} out of 100. ` +
-          `Extra stars: ${spare} minutes to spare, and mood ${flight.starMood}.`,
-      ),
-      el('p', {}, `Boarding opens about ${opens} minutes before departure.`),
-    ),
     lastTime,
     el('div', { className: 'rb-heading' }, el('h2', {}, 'Boarding order'), count),
     examples,
@@ -514,8 +513,8 @@ export function createRulebookEditor(
     el('div', { className: 'rb-heading' }, el('h2', {}, 'Bags')),
     bagSwitch(
       'rb-sizer',
-      'Measure every carry-on',
-      'The sizer catches every oversized bag at the desk, but each carry-on takes about three times as long to scan.',
+      'Measure bags that look large',
+      'The sizer catches every oversized bag at the desk. Small bags go straight through, but large ones take about three times as long to scan.',
       book.bags.sizer,
       (on) => (book.bags.sizer = on),
     ),
@@ -555,25 +554,29 @@ export function createRulebookEditor(
     update();
   });
 
-  root.append(panel);
+  root.append(sign, panel);
   update();
 
   const stage = document.getElementById('stage');
+  // The sign stands where the HUD goes later, so the renderer keeps clear of it the same way.
+  new ResizeObserver(() => {
+    if (!sign.hidden) stage?.style.setProperty('--hud-height', `${sign.offsetHeight}px`);
+  }).observe(sign);
   return {
     show(last = null) {
-      panel.hidden = false;
+      sign.hidden = panel.hidden = false;
       lastTime.hidden = !last;
       if (last) {
         lastTime.replaceChildren(el('b', {}, lastTimeText(last)), ` ${last.hint}`);
-        // Past the flight's introduction, which they have read by now.
-        scroller.scrollTop += lastTime.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 14;
+        scroller.scrollTop = 0;
       }
       stage?.style.setProperty('--stage-inset-left', `${panel.offsetWidth}px`);
       title.focus({ preventScroll: true });
     },
     hide() {
-      panel.hidden = true;
+      sign.hidden = panel.hidden = true;
       stage?.style.removeProperty('--stage-inset-left');
+      stage?.style.removeProperty('--hud-height');
       hovered = focused = null;
       preview();
     },

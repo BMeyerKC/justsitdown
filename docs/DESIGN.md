@@ -61,6 +61,7 @@ Write the rules for boarding a plane, then watch opinionated passengers follow, 
 - Each passenger may bring one personal item and one carry-on. Most bring a carry-on.
 - Small bags are quick to stow and large ones only a little slower. A small and a large bag share a bin with no trouble. Two large bags also fit in one, but the second takes a bit longer.
 - Bins fill up. A bag that does not fit goes back against the flow of people.
+- At the gate, only bags that look large are measured. Small ones go straight through.
 - An oversized bag caught at the gate slows the line and annoys its owner, but keeps the aisle clear. Some passengers hide one.
 
 ## Place and look
