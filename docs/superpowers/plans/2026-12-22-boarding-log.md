@@ -125,7 +125,7 @@ Steps marked **Owner** need the owner's account or decision.
 
 - [ ] **Step 1: Test locally** with the Hosting, Functions and Firestore emulators and a production build. Start one boarding and finish it, and start another and restart it. Expected: one record with a result and one without. If the emulators cannot run here, say so and do this check in Step 5.
 - [ ] **Step 2: Owner:** turn on Blaze, set a budget alert, and create the default Firestore database in `nam5`.
-- [ ] **Step 3: Owner approves, then** deploy with `firebase deploy --only functions:justsitdown,firestore:rules`.
+- [ ] **Step 3: Owner approves, then** look at the live Firestore rules, which the whole project shares, and deploy with `firebase deploy --only functions:justsitdown,firestore:rules`.
 - [ ] **Step 4: Test the country.** Post a valid record through a Hosting preview channel and read `country`. If it is null, remove country from the function, the note, the README and the spec.
 - [ ] **Step 5: Play one boarding** on the preview channel and find it in Firestore. Delete the test records with the owner's OK.
 - [ ] **Step 6: Check Google's request logs** for IP addresses. If present, propose a log exclusion to the owner.

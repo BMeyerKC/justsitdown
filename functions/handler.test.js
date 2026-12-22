@@ -48,6 +48,13 @@ describe('the handler', () => {
   });
 });
 
+it('leaves a trace of a refused record, without its contents', async () => {
+  const log = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  await send(createHandler(vi.fn()), { body: { ...start, ip: '1.2.3.4' } });
+  expect(log.mock.calls).toEqual([['Refused a boarding that functions/record.js does not know']]);
+  log.mockRestore();
+});
+
 describe('saving', () => {
   /** The few parts of Firestore that saving uses. */
   function fakeDb() {

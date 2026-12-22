@@ -15,7 +15,7 @@ export function createBoardingLog(version: string, send: (body: string) => void)
     cards: cards.map(({ who, action }) => ({ who, action })),
     bags,
     dialsChanged,
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? '', // some browsers do not know it
   });
 
   return {

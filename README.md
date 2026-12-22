@@ -43,8 +43,10 @@ It saves no names or IP addresses. `npm run dev` records nothing.
 
 ```sh
 npm ci --prefix functions
-firebase deploy --only functions:justsitdown,firestore:rules
+firebase deploy --only functions:justsitdown
 ```
+
+`firestore.rules` applies to the whole Firebase project, not only to this game. Look at the live rules before deploying it.
 
 ## Contribute
 

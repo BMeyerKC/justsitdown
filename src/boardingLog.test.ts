@@ -51,6 +51,13 @@ it('remembers a dial that was changed at the start or by the end', () => {
   expect(sent.map((r) => r.dialsChanged)).toEqual([true, true, false, true]);
 });
 
+it('still sends a boarding when the browser does not know its time zone', () => {
+  vi.stubGlobal('Intl', { DateTimeFormat: () => ({ resolvedOptions: () => ({}) }) });
+  const { sent, log } = setup();
+  log.started(flight, rulebook, false);
+  expect(sent[0].timeZone).toBe('');
+});
+
 it('never disturbs play', () => {
   const failing = createBoardingLog('0.3.0', () => {
     throw new Error('blocked');
