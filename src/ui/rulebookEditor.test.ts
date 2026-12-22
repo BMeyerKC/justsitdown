@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { makeCrowd } from '../sim/crowd.ts';
 import { puzzles } from '../sim/flights.ts';
-import { emptyRulebook, rulebookWarnings } from '../sim/rules.ts';
+import { bagsText, emptyRulebook, rulebookWarnings } from '../sim/rules.ts';
 import type { Flight, Recap, RuleCard, Selector } from '../sim/types.ts';
 import { makeWorld } from '../sim/world.ts';
-import { bagsText, clampInt, confusionText, exampleCards, lastTimeText, nextCard } from './rulebookEditor.ts';
+import { clampInt, confusionText, exampleCards, lastTimeText, nextCard } from './rulebookEditor.ts';
 
 const flightWith = (left: string[], rows = 13) => {
   const world = makeWorld({ rows, left, right: ['X', 'Y'] });

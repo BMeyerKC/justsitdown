@@ -1,5 +1,5 @@
 import { CALL, CONFUSION, MAX_GROUPS } from './tuning.ts';
-import type { BoardingGroup, BoardingPlan, Flight, Passenger, RuleCard, Rulebook, Selector } from './types.ts';
+import type { BagRules, BoardingGroup, BoardingPlan, Flight, Passenger, RuleCard, Rulebook, Selector } from './types.ts';
 import { seatOf } from './world.ts';
 
 export function emptyRulebook(): Rulebook {
@@ -194,9 +194,14 @@ function describeWho(who: Selector[]): string {
 }
 
 /** One sentence without a full stop, e.g. "Window seats in rows 7-13 board in Group 2". */
-export function describeCard({ who, action }: RuleCard): string {
+export function describeCard({ who, action }: Omit<RuleCard, 'id'>): string {
   const subject = describeWho(who);
   const verb = subject === 'everyone' || subject.startsWith('row ') ? 'boards' : 'board';
   const when = action.kind === 'group' ? `in Group ${groupNumber(action.group)}` : action.kind;
   return `${subject[0].toUpperCase()}${subject.slice(1)} ${verb} ${when}`;
+}
+
+export function bagsText({ sizer, carryOnLimit, ownRowOnly }: BagRules): string {
+  const rules = [sizer && 'measured', carryOnLimit !== null && `limit ${carryOnLimit}`, ownRowOnly && 'own row only'];
+  return `Bags: ${rules.filter(Boolean).join(', ') || 'no rules set'}`;
 }
