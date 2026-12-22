@@ -43,7 +43,7 @@ describe('regional flight', () => {
     for (const p of f.crowd) {
       const { entrance, gate, rowS } = f.world;
       const metres = Math.hypot(entrance.x - gate.x, entrance.y - gate.y) + rowS[p.seat.row - 1];
-      const chores = SECONDS.scan + SECONDS.sizer + SECONDS.shufflePerSeatmate + SECONDS.stow * p.fumble + SECONDS.personalItem + SECONDS.sitDown;
+      const chores = SECONDS.scan + SECONDS.sizer + SECONDS.shufflePerSeatmate + SECONDS.stowLarge * p.fumble + SECONDS.personalItem + SECONDS.sitDown;
       expect(p.arrivesAt + metres / p.walkSpeed + chores).toBeLessThan(f.departsAt - f.starSpareSeconds);
     }
   });

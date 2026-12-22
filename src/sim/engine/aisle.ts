@@ -4,7 +4,7 @@
 // The backward lane holds only people walking to a goal, plus whoever is handing over a bag, so it always drains.
 // The forward lane is held up only by timers, by the restroom (a timer), or by those waits for the backward lane.
 import { pointAt } from '../geometry.ts';
-import { BODY_GAP, CLEAR_OF_AISLE, MOOD, SECONDS, SIDE_BY_SIDE, SIDE_STEP, SQUEEZE_SPEED, STOW_FACTOR, TICK } from '../tuning.ts';
+import { BODY_GAP, CLEAR_OF_AISLE, MOOD, SECONDS, SIDE_BY_SIDE, SIDE_STEP, SQUEEZE_SPEED, TICK } from '../tuning.ts';
 import type { JamCause, Sim } from '../types.ts';
 import { charge, emit, EPS, feel, type Internal, type Mind, moveBody, roll, speak } from './state.ts';
 
@@ -227,10 +227,21 @@ function dealWithBag(sim: Sim, w: Internal, i: number): void {
   rejectBag(sim, w, i);
 }
 
+/** Two large bags fit in one bin, but the second takes some persuading. */
+function isTightFit(sim: Sim, w: Internal, i: number): boolean {
+  const large = (id: number) => sim.flight.crowd[id].carryOn?.size === 2;
+  const { bin } = w.minds[i];
+  const { row, side } = sim.flight.world.bins[bin];
+  return large(i) && sim.passengers.some(({ id, bagBin }) =>
+    id !== i && large(id) && (w.minds[id].bin === bin || (bagBin?.row === row && bagBin.side === side)));
+}
+
 function startStowing(sim: Sim, w: Internal, i: number): void {
   const m = w.minds[i];
   const p = sim.flight.crowd[i];
-  let seconds = SECONDS.stow * p.fumble * STOW_FACTOR[p.carryOn!.size as 1 | 2];
+  let seconds = p.carryOn!.size === 1 ? SECONDS.stowSmall : SECONDS.stowLarge;
+  if (isTightFit(sim, w, i)) seconds += SECONDS.tightFit;
+  seconds *= p.fumble;
   if (m.personal && Math.abs(at(sim, i) - ownRowS(sim, i)) <= EPS) {
     m.personal = false;
     seconds += SECONDS.personalItem;

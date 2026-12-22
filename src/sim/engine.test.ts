@@ -4,7 +4,7 @@ import type { Internal } from './engine/state.ts';
 import { makeCrowd } from './crowd.ts';
 import { regionalFlight, stressFlight } from './flights.ts';
 import { emptyRulebook } from './rules.ts';
-import { BODY_GAP, LINE_JUMP, TICK } from './tuning.ts';
+import { BODY_GAP, LINE_JUMP, SECONDS, TICK } from './tuning.ts';
 import type { BagRules, CarryOn, Flight, Passenger, RuleCard, Rulebook, Sim } from './types.ts';
 import { makeWorld } from './world.ts';
 
@@ -130,8 +130,30 @@ test('people squeeze past each other in opposite directions', () => {
 describe('bags', () => {
   const fullRow = ['1A', '1B', '1C', '1D'].map((seat) => ({ seat, carryOn: bag(2) }));
 
+  const crampedFlight = () => {
+    const flight = tinyFlight(fullRow);
+    for (const bin of flight.world.bins) bin.capacity = 2;
+    return flight;
+  };
+  const stowSeconds = (seat: string, people: Parameters<typeof tinyFlight>[0]) => {
+    const flight = tinyFlight(people);
+    const id = flight.crowd.findIndex((p) => `${p.seat.row}${p.seat.letter}` === seat);
+    let ticks = 0;
+    const sim = runWatched(createSim(flight, emptyRulebook()), (s) => { if (s.passengers[id].phase === 'stowing') ticks++; });
+    expect(sim.passengers[id].bagBin?.row).toBe(flight.crowd[id].seat.row);
+    return ticks * TICK;
+  };
+
+  test('only a large bag beside another large bag takes extra time', () => {
+    const second = (mine: 1 | 2, theirs: 1 | 2) =>
+      stowSeconds('1B', [{ seat: '1A', carryOn: bag(theirs) }, { seat: '1B', carryOn: bag(mine) }]);
+    expect(second(1, 1)).toBeCloseTo(second(1, 2));
+    expect(second(2, 1)).toBeGreaterThan(second(1, 1));
+    expect(second(2, 2) - second(2, 1)).toBeCloseTo(SECONDS.tightFit);
+  });
+
   test('when the own row is full, a bag goes to the nearest row with space', () => {
-    const sim = runWatched(createSim(tinyFlight(fullRow), emptyRulebook()));
+    const sim = runWatched(createSim(crampedFlight(), emptyRulebook()));
     expect(sim.seatedCount).toBe(4);
     expect(sim.passengers.every((p) => p.bag === 'bin')).toBe(true);
     expect(sim.passengers.map((p) => p.bagBin!.row).sort()).toEqual([1, 1, 2, 2]);
@@ -139,7 +161,7 @@ describe('bags', () => {
   });
 
   test('with own row only, those bags are carried back to the door instead', () => {
-    const sim = runWatched(createSim(tinyFlight(fullRow), rules([], { ownRowOnly: true })));
+    const sim = runWatched(createSim(crampedFlight(), rules([], { ownRowOnly: true })));
     expect(sim.seatedCount).toBe(4);
     expect(sim.passengers.filter((p) => p.bag === 'hold')).toHaveLength(2);
     expect(count(sim, 'bagRejected')).toBe(2);

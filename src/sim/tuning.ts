@@ -8,7 +8,8 @@ export const CLOCK_RATE = 10;
 export const GIVE_UP_AFTER = 90;
 
 export const MAX_GROUPS = 6;
-export const BIN_CAPACITY = 3;
+/** In bag-size units: two large bags, one large and two small, or four small. */
+export const BIN_CAPACITY = 4;
 
 /** Personal space along a line or aisle, centre to centre, in metres. */
 export const BODY_GAP = 0.62;
@@ -33,7 +34,9 @@ export const SECONDS = {
   scan: 0.6,
   sizer: 0.9, // added per carry-on when the sizer is on
   gateCheckTag: 3.5, // tagging a bag at the desk
-  stow: 3.1, // times fumble and a bag-size factor
+  stowSmall: 2.4, // stowing times are multiplied by fumble
+  stowLarge: 3,
+  tightFit: 1.2, // added when a large bag goes in beside another large one
   personalItem: 0.8,
   fold: 6,
   forceBag: 5, // trying to jam in a bag that will not fit
@@ -43,8 +46,6 @@ export const SECONDS = {
   sitDown: 0.9,
   complainAfter: 5, // of standing still on the route
 } as const;
-/** Multiplies stowing time, by bag size. */
-export const STOW_FACTOR = { 1: 0.8, 2: 1.2 } as const;
 /** Seconds a restroom runner lasts after sitting down. */
 export const RESTROOM_DELAY = { min: 3, max: 20 } as const;
 export const BUBBLE = { seconds: 2.5, atOnce: 5, perPassenger: 6 } as const;
