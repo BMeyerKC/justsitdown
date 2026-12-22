@@ -143,6 +143,29 @@ export function buildScenery(world: World): { ground: Container; overhead: Graph
     }
   });
 
+  if (world.services) {
+    const { coffee, charger, play } = world.services;
+    // A play rug: a track to run on, around a small plane.
+    box(play.x - 1.35, play.y - 0.95, 2.7, 1.9, 0.18).fill('#7cc48a').stroke(LINE);
+    g.ellipse(play.x * U, play.y * U, 0.85 * U, 0.6 * U).stroke({ width: 30, color: '#5b6b7f' });
+    for (let n = 0; n < 16; n += 1) disc(play.x + 0.85 * Math.cos(n * 0.3927), play.y + 0.6 * Math.sin(n * 0.3927), 0.035);
+    g.fill('#ffffff');
+    box(play.x - 0.32, play.y - 0.07, 0.64, 0.14, 0.07).fill('#ffffff').stroke({ ...LINE, width: 2 });
+    box(play.x - 0.06, play.y - 0.26, 0.14, 0.52, 0.05).fill('#ffffff').stroke({ ...LINE, width: 2 });
+
+    // The coffee cart, with a striped awning on the wall side.
+    box(coffee.x - 0.75, 0.5, 1.5, 0.62, 0.08).fill('#8a5a3c').stroke(LINE);
+    for (let n = 0; n < 6; n++) box(coffee.x - 0.75 + n * 0.25, 0.42, 0.25, 0.3).fill(n % 2 ? '#ffffff' : '#d8472b');
+    box(coffee.x - 0.75, 0.42, 1.5, 0.3, 0.04).stroke(LINE);
+    box(coffee.x - 0.55, 0.78, 0.34, 0.24, 0.03).fill('#c4d0d8').stroke({ ...LINE, width: 2 });
+    for (const x of [0.05, 0.27, 0.49]) disc(coffee.x + x, 0.92, 0.08).fill('#ffffff').stroke({ ...LINE, width: 2 });
+
+    // The charging post. There is only the one.
+    box(charger.x - 0.17, charger.y - 0.5, 0.34, 0.34, 0.06).fill(COLORS.sign).stroke(LINE);
+    poly([charger.x + 0.03, charger.y - 0.45], [charger.x - 0.08, charger.y - 0.31], [charger.x, charger.y - 0.31],
+      [charger.x - 0.03, charger.y - 0.2], [charger.x + 0.08, charger.y - 0.35], [charger.x, charger.y - 0.35]).fill(INK);
+  }
+
   // Ropes run between neighbouring lanes of the line, open at the end where people turn.
   const lanes = world.queue.filter((_, i) => i % 2 === 0).map((p, i) => ({ y: p.y, to: world.queue[i * 2 + 1]?.x ?? p.x }));
   const laneRight = Math.max(...world.queue.map((p) => p.x));

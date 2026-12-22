@@ -5,8 +5,8 @@ import { announce, say, thoughtOf, type Line } from './voice.ts';
 const LINES: Line[] = ['hovering', 'queueing', 'lineJumped', 'confused', 'blocked', 'blockedByBag', 'blockedByCoat',
   'blockedByShuffle', 'blockedByReturn', 'folding', 'stowing', 'tightFit', 'forcingBag', 'bagRejected',
   'bagTaken', 'binFull', 'binHog', 'restroom', 'squeeze', 'letMeIn', 'sprinting', 'seated', 'watching',
-  'fairTurn', 'lookedAfter', 'clearRun', 'easyStow'];
-const PHASES: Phase[] = ['away', 'entering', 'waiting', 'hovering', 'lining', 'inLine', 'atDesk', 'walking', 'stowing', 'folding',
+  'coffee', 'charge', 'call', 'laps', 'minding', 'fairTurn', 'lookedAfter', 'clearRun', 'easyStow'];
+const PHASES: Phase[] = ['away', 'entering', 'waiting', 'roaming', 'hovering', 'lining', 'inLine', 'atDesk', 'walking', 'stowing', 'folding',
   'findingBin', 'bagToDoor', 'handingBag', 'toRestroom', 'inRestroom', 'shuffling', 'sitting', 'seated'];
 const TRAITS: Trait[] = ['withKids', 'frequentFlyer', 'needsTime', 'folder', 'hoverer', 'binHog', 'sprinter', 'restroomRunner', 'sneakyBag'];
 

@@ -31,27 +31,29 @@ interface Figure {
   head: Container;
   hands: [Sprite, Sprite];
   coat: Sprite | null;
-  phone: Sprite | null;
+  phone: Sprite;
+  cup: Sprite;
   sweat: Sprite[];
   scale: number;
   reach: number;
 }
 
-function makeFigure(art: Art, look: Look, props: { coat?: boolean; phone?: boolean; sweat?: boolean } = {}): Figure {
+function makeFigure(art: Art, look: Look, props: { coat?: boolean; sweat?: boolean } = {}): Figure {
   const head = new Container({ scale: 0.86 });
   head.addChild(sprite(art.head, look.skin));
   if (look.hairStyle !== 'bald') head.addChild(sprite(art[look.hairStyle], look.hair));
   const hands: [Sprite, Sprite] = [sprite(art.hand, look.skin), sprite(art.hand, look.skin)];
   const coat = props.coat ? sprite(art.coat, 0xd9b27c) : null;
-  const phone = props.phone ? sprite(art.phone) : null;
+  const phone = sprite(art.phone);
+  const cup = sprite(art.cup);
+  phone.visible = cup.visible = false;
   const body = new Container();
   body.addChild(sprite(art[look.body], look.top));
   if (coat) body.addChild(coat);
-  if (phone) body.addChild(phone);
-  body.addChild(...hands, head);
+  body.addChild(phone, ...hands, cup, head);
   const sweat = props.sweat ? [sprite(art.sweat), sprite(art.sweat), sprite(art.sweat)] : [];
   const root = new Container({ children: [body, ...sweat] });
-  return { root, body, head, hands, coat, phone, sweat, scale: look.body === 'small' ? 0.74 : 1, reach: SHOULDER[look.body] };
+  return { root, body, head, hands, coat, phone, cup, sweat, scale: look.body === 'small' ? 0.74 : 1, reach: SHOULDER[look.body] };
 }
 
 interface View extends Figure {
@@ -321,7 +323,6 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
     views = next.crowd.map((p) => {
       const figure = makeFigure(art, p.look, {
         coat: p.traits.includes('folder'),
-        phone: p.id % 3 !== 0,
         sweat: p.traits.includes('sprinter'),
       });
       const bag = p.carryOn ? sprite(art.bag1, p.carryOn.color) : null;
@@ -435,6 +436,7 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
     const shake = stowing ? Math.sin(now * 34) * (forcing ? 1 : 0.4) * motion : 0;
     const stride = Math.sin(v.walked * 9);
     const gait = v.gait * motion;
+    const { outing } = ps;
     const idle = phase === 'waiting' || phase === 'hovering' || phase === 'inLine';
 
     v.root.position.set(v.at.x * U, v.at.y * U);
@@ -452,7 +454,8 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
     v.hands[0].visible = v.hands[1].visible = !seated || v.out > 0;
     const folding = phase === 'folding';
     if (v.coat) v.coat.visible = folding;
-    if (v.phone) v.phone.visible = idle;
+    const reading = (idle && v.p.id % 3 !== 0 && !ps.cup) || (outing === 'charge' && gait < 0.3);
+    v.phone.visible = reading || outing === 'call';
     if (folding && v.coat) {
       // The coat opens right out, closes again, and is then given a second try.
       const open = motion ? 0.5 - 0.5 * Math.cos(now * 2.4) : 1;
@@ -461,12 +464,23 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
       holdHands(v, 24, 8 + 22 * open);
     } else if (stowing || shuffling || phase === 'handingBag' || phase === 'bagToDoor') {
       holdHands(v, 23 + shake * 4, 13);
-    } else if (idle && v.phone) {
+    } else if (reading) {
       v.phone.position.set(26, 0);
       holdHands(v, 24, 8);
     } else {
       v.hands[0].position.set(3 + stride * 13 * gait, -v.reach);
       v.hands[1].position.set(3 - stride * 13 * gait, v.reach);
+      if (outing === 'call') {
+        // Held to the ear, while the other hand does the talking.
+        v.phone.position.set(4, 19);
+        v.hands[1].position.set(4, 22);
+        v.hands[0].position.set(16 + 7 * Math.sin(now * 5 + v.p.id) * motion, -v.reach);
+      }
+    }
+    v.cup.visible = ps.cup && !seated && !stowing && !folding && !shuffling && phase !== 'handingBag' && phase !== 'bagToDoor';
+    if (v.cup.visible) {
+      v.hands[1].position.set(20, 12);
+      v.cup.position.set(25, 12);
     }
 
     v.sweat.forEach((drop, i) => {

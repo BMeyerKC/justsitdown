@@ -35,7 +35,7 @@ const BOOKS: Record<string, Rulebook> = {
 };
 
 const PHASES: Record<Phase, true> = {
-  away: true, entering: true, waiting: true, hovering: true, lining: true, inLine: true, atDesk: true, walking: true, stowing: true,
+  away: true, entering: true, waiting: true, roaming: true, hovering: true, lining: true, inLine: true, atDesk: true, walking: true, stowing: true,
   folding: true, findingBin: true, bagToDoor: true, handingBag: true, toRestroom: true, inRestroom: true, shuffling: true, sitting: true, seated: true,
 };
 

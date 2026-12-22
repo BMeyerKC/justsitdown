@@ -6,9 +6,49 @@ export type Line =
   | 'hovering' | 'queueing' | 'lineJumped' | 'confused' | 'folding' | 'stowing' | 'tightFit' | 'forcingBag'
   | 'blocked' | 'blockedByBag' | 'blockedByCoat' | 'blockedByShuffle' | 'blockedByReturn'
   | 'bagRejected' | 'bagTaken' | 'binFull' | 'binHog' | 'restroom' | 'squeeze' | 'letMeIn'
-  | 'sprinting' | 'seated' | 'watching' | Boost;
+  | 'sprinting' | 'seated' | 'watching' | 'coffee' | 'charge' | 'call' | 'laps' | 'minding' | Boost;
 
 const LINES: Record<Line, string[]> = {
+  coffee: [
+    'The large. Obviously.',
+    'This was eleven dollars.',
+    "It's hot. It's too hot.",
+    'Now I can cope.',
+    'They spelled my name wrong.',
+    'One more for the road. Sky.',
+  ],
+  charge: [
+    'Four percent. Just in time.',
+    'This one works! It works.',
+    'Nobody unplug that.',
+    'My boarding pass is in there.',
+    'I live here now.',
+    'Is this your cable?',
+  ],
+  call: [
+    'No, YOU hang up.',
+    "I'm at the airport. AIRPORT.",
+    'Yes. No. Yes. No.',
+    "Let's circle back. I am, too.",
+    "You're breaking up. Hello?",
+    "I can't talk, I'm on a call.",
+  ],
+  laps: [
+    "I'm a plane!",
+    'Neeeeeoooow!',
+    'Again! Again!',
+    'You are the runway!',
+    'Are we there yet?',
+    "Can't catch me!",
+  ],
+  minding: [
+    'Walking feet, please!',
+    'Get it all out now.',
+    'Not on the furniture!',
+    'Five more laps. Then we sit.',
+    'They slept great, thank you.',
+    'We are being a quiet plane.',
+  ],
   fairTurn: [
     'First here, first on. Lovely.',
     'I was early, and it counted.',
@@ -310,6 +350,12 @@ const BY_PHASE: Record<Phase, string[]> = {
     'If I look at the desk often enough, they will call us.',
     'I have checked my boarding pass twice and it still says the same thing.',
     'I will get up when it is my turn, or slightly before.',
+  ],
+  roaming: [
+    'I am only up for a minute, so nobody take my chair.',
+    'They will not call my group while I am over here, or they definitely will.',
+    'I am stretching my legs before somebody folds them for me.',
+    'I can see the desk from here, so I am basically in line.',
   ],
   hovering: [
     'I am not in line, I am simply standing where the line will be.',

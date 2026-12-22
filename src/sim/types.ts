@@ -49,6 +49,19 @@ export interface World {
   spots: Spot[];
   /** Small tables between the chairs. */
   tables: Point[];
+  /** Things to do in the open part of the lounge, or null where there is no room for them. */
+  services: {
+    /** Where the front customer stands. Others line up to the right. */
+    coffee: Point;
+    /** Users stand on either side. */
+    charger: Point;
+    /** Children run in circles around this. */
+    play: Point;
+    /** Between these two points people pace on the phone. */
+    pacing: [Point, Point];
+    /** The way from the chairs to the coffee, the charger and the play rug. */
+    corner: Point;
+  } | null;
   /** Centre of the area where hoverers loiter. */
   hover: Point;
   /** The line, as a polyline. Index 0 is the front. */
@@ -187,6 +200,7 @@ export type Phase =
   | 'away' // not at the gate yet
   | 'entering'
   | 'waiting' // settled at a spot
+  | 'roaming' // up from their spot for an outing
   | 'hovering'
   | 'lining' // walking to the line
   | 'inLine'
@@ -215,6 +229,9 @@ export type MoodReason =
   | 'lineJumped' | 'waiting' | 'blocked' | 'confused' | 'bagTaken' | 'bagRejected'
   | 'squeezed' | 'climbedOver' | 'rushed' | 'seated';
 
+/** What people get up for while they wait. */
+export type Outing = 'coffee' | 'charge' | 'call' | 'laps';
+
 export type JamCause =
   | 'stowing' | 'folding' | 'forcingBag' | 'findingBin' | 'bagToDoor'
   | 'restroom'
@@ -240,6 +257,10 @@ export interface PassengerState {
   s: number | null;
   /** The person at the head of the jam holding them up on the route, or null. Waiting in the line or for a seatmate does not count. */
   blockedBy: number | null;
+  /** What they are up to while roaming, else null. */
+  outing: Outing | null;
+  /** Has a coffee in hand. */
+  cup: boolean;
   /** Speech bubble; hide once sim.t > until. */
   bubble: { text: string; until: number } | null;
   scannedAt: number | null;

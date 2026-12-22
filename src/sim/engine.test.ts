@@ -428,11 +428,30 @@ test.each([undefined, 5, 9, 18, 35, 40])('people walk around the chairs and the 
   for (const book of [byRows([10, 7, 4, 1]), emptyRulebook()]) {
     runWatched(createSim(regionalFlight(seed), book), ({ passengers }) => {
       for (const { phase, x, y } of passengers) {
-        if (phase !== 'entering' && phase !== 'lining') continue;
+        if (phase !== 'entering' && phase !== 'lining' && phase !== 'roaming') continue;
         if (onBack(x, y)) climbed++;
         if (x > desk.x && x < desk.x + desk.w && y > desk.y && y < desk.y + desk.h) climbed++;
       }
     });
   }
   expect(climbed).toBe(0);
+});
+
+test('people do things while they wait, and still make their flight', () => {
+  const seen = new Set<string>();
+  for (const seed of [3, 7, 11]) {
+    const sim = createSim(regionalFlight(seed), byRows([10, 7, 4, 1]));
+    const cups = sim.passengers.filter((p) => p.cup).map((p) => p.id);
+    expect(cups).toEqual(sim.flight.crowd.filter((p) => p.traits.includes('restroomRunner')).map((p) => p.id));
+    runWatched(sim, ({ passengers }) => {
+      for (const { phase, outing } of passengers) {
+        expect(outing !== null).toBe(phase === 'roaming');
+        if (outing) seen.add(outing);
+      }
+      expect(passengers.filter((p) => p.outing === 'charge').length).toBeLessThanOrEqual(2);
+    });
+    expect(sim.seatedCount).toBe(50);
+    expect(sim.passengers.filter((p) => p.cup).length).toBeGreaterThan(cups.length);
+  }
+  expect([...seen].sort()).toEqual(['call', 'charge', 'coffee', 'laps']);
 });

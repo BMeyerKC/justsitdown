@@ -94,5 +94,15 @@ export const CALL = {
   nextAt: 8, // the next group is called when this many of the earlier ones are left to scan
   riseDelayMax: 4, // longest time someone takes to get up after their group is called
 } as const;
+/** What people do while they wait. Children always run. */
+export const OUTINGS = {
+  coffeeChance: 0.25,
+  chargeChance: 0.1,
+  callChance: 0.15,
+  startWithin: 8, // seconds after getting to the gate
+  coffee: 2.5, // seconds to pour one
+  charge: 20,
+  call: 14,
+} as const;
 /** Chance that a hoverer answers an earlier group's call, whatever the rulebook. */
 export const HOVERER_JUMP_CHANCE = 1 / 3;

@@ -3,9 +3,18 @@ import { findPlace, hoverPoint, stepGate } from './engine/gate.ts';
 import { emit, type Internal, type Mind } from './engine/state.ts';
 import { makeRng } from './rng.ts';
 import { adultOf, compileRulebook } from './rules.ts';
-import { GIVE_UP_AFTER, HOVERER_JUMP_CHANCE, MOOD, RESTROOM_DELAY, CALL, TICK } from './tuning.ts';
-import type { Flight, Rulebook, Sim } from './types.ts';
+import { GIVE_UP_AFTER, HOVERER_JUMP_CHANCE, MOOD, OUTINGS, RESTROOM_DELAY, CALL, TICK } from './tuning.ts';
+import type { Flight, Outing, Passenger, Rulebook, Sim } from './types.ts';
 import { seatOf } from './world.ts';
+
+function habitOf(p: Passenger, adult: number | null, roll: number): Outing | null {
+  if (adult !== null) return 'laps';
+  if (p.traits.some((t) => t === 'needsTime' || t === 'restroomRunner' || t === 'hoverer')) return null;
+  const { coffeeChance, chargeChance, callChance } = OUTINGS;
+  if (roll < coffeeChance) return 'coffee';
+  if (roll < coffeeChance + chargeChance) return 'charge';
+  return roll < coffeeChance + chargeChance + callChance ? 'call' : null;
+}
 
 export function createSim(flight: Flight, rulebook: Rulebook): Sim {
   const { world, crowd } = flight;
@@ -16,7 +25,7 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
 
   const minds = crowd.map((p, i): Mind => {
     // Always the same draws per passenger, so a rule change never changes who people are.
-    const rolls = { jump: rng.next(), jumpTo: rng.next(), rise: rng.next(), spot: rng.next(), first: rng.next(), delay: rng.next() };
+    const rolls = { jump: rng.next(), jumpTo: rng.next(), rise: rng.next(), spot: rng.next(), first: rng.next(), delay: rng.next(), habit: rng.next(), out: rng.next() };
     const hoverer = p.traits.includes('hoverer');
     const adult = adults[i];
     const group = plan.groupIndexOf[i];
@@ -37,6 +46,9 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
       spot: -1,
       way: [],
       hoverSlot: hoverer ? hoverers++ : -1,
+      habit: world.services && habitOf(p, adult, rolls.habit),
+      outAt: p.arrivesAt + rolls.out * OUTINGS.startWithin,
+      leg: 0,
       qs: 0,
       desk: 'scan',
       until: 0,
@@ -72,6 +84,9 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
     binAt: [],
     spotTaken: world.spots.map(() => false),
     line: [],
+    coffeeLine: [],
+    charging: [-1, -1],
+    pacers: 0,
     cutAt: -1,
     cutRoom: 0,
     callDoneAt: 0,
@@ -107,6 +122,8 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
       bagBin: null,
       s: null,
       blockedBy: null,
+      outing: null,
+      cup: p.traits.includes('restroomRunner'), // a clue for whoever pays attention
       bubble: null,
       scannedAt: null,
       seatedAt: null,
