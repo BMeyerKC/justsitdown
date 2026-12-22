@@ -16,6 +16,7 @@
   --vest: #e8481f;
   --go: #2e8b57;
   --line: 2.5px solid var(--ink);
+  --hud-height: 60px; /* the renderer keeps this strip free */
   --radius: 10px;
   --drop: 0 4px 0 var(--ink);
   --font: 'B612', system-ui, sans-serif;

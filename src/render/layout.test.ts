@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import { clampCamera, fitCamera, jamHeads, layoutBubbles, pickNearest, tickProgress, turnToward, zoomAt } from './layout.ts';
+
+const world = { width: 23.3, height: 14.4 };
+
+describe('camera', () => {
+  it('fits the whole world inside the free part of the view', () => {
+    const view = { x: 460, y: 60, w: 1140, h: 840 };
+    const cam = fitCamera(world, view);
+    expect(cam.x).toBeGreaterThanOrEqual(view.x - 1e-6);
+    expect(cam.y).toBeGreaterThanOrEqual(view.y - 1e-6);
+    expect(cam.x + world.width * cam.scale).toBeLessThanOrEqual(1600 + 1e-6);
+    expect(cam.y + world.height * cam.scale).toBeLessThanOrEqual(900 + 1e-6);
+    expect(cam.scale).toBeCloseTo(1140 / 23.3);
+  });
+
+  it('keeps the world point under the cursor while zooming, within limits', () => {
+    const cam = { x: 100, y: 50, scale: 60 };
+    const cursor = { x: 700, y: 400 };
+    const next = zoomAt(cam, cursor, 1.5, 10, 240);
+    expect(next.scale).toBe(90);
+    expect((cursor.x - next.x) / next.scale).toBeCloseTo((cursor.x - cam.x) / cam.scale);
+    expect((cursor.y - next.y) / next.scale).toBeCloseTo((cursor.y - cam.y) / cam.scale);
+    expect(zoomAt(cam, cursor, 100, 10, 240).scale).toBe(240);
+  });
+
+  it('cannot be dragged out of sight', () => {
+    const view = { x: 0, y: 0, w: 1600, h: 900 };
+    const away = clampCamera({ x: -99999, y: 99999, scale: 60 }, world, view);
+    expect(away.x + world.width * 60).toBeCloseTo(120);
+    expect(away.y).toBeCloseTo(780);
+  });
+});
+
+describe('interpolation', () => {
+  it('stays inside the last tick when several ticks ran in one frame', () => {
+    expect(tickProgress(0.25, 1)).toBe(0.25);
+    expect(tickProgress(0, 4)).toBe(0.75);
+    expect(tickProgress(1, 4)).toBe(1);
+  });
+
+  it('turns the short way round', () => {
+    expect(turnToward(3, -3, 1)).toBeCloseTo(3 + (2 * Math.PI - 6));
+  });
+});
+
+describe('jamHeads', () => {
+  const chain = (...blockedBy: (number | null)[]) => [...jamHeads(blockedBy.map((b, id) => ({ id, blockedBy: b })))];
+  it('finds the one person everyone waits for', () => expect(chain(null, 0, 1, 2, null)).toEqual([0]));
+  it('finds separate jams', () => expect(chain(null, 0, null, 2).sort()).toEqual([0, 2]));
+  it('ends when people block each other', () => {
+    expect(chain(1, 0)).toEqual([0]);
+    expect(chain(null, 3, 1, 2, 3)).toEqual([1]);
+  });
+});
+
+it('picks the closest passenger within reach', () => {
+  const people = [{ id: 3, x: 10, y: 0 }, { id: 8, x: 4, y: 0 }];
+  expect(pickNearest(people, { x: 0, y: 0 }, 14)).toBe(8);
+  expect(pickNearest(people, { x: 100, y: 0 }, 14)).toBeNull();
+});
+
+describe('layoutBubbles', () => {
+  const view = { x: 0, y: 0, w: 800, h: 600 };
+  const box = (x: number, y: number, slot = -1) => ({ x, y, w: 150, h: 36, slot });
+
+  it('keeps bubbles on screen', () => {
+    for (const p of layoutBubbles([box(5, 5), box(795, 595), box(-50, 300)], view)) {
+      expect(p.x).toBeGreaterThanOrEqual(0);
+      expect(p.x + 150).toBeLessThanOrEqual(800);
+      expect(p.y).toBeGreaterThanOrEqual(0);
+      expect(p.y + 36).toBeLessThanOrEqual(600);
+    }
+  });
+
+  it('does not overlap bubbles of people standing together', () => {
+    const spots = layoutBubbles([0, 1, 2, 3, 4].map((i) => box(400 + i * 30, 400)), view);
+    spots.forEach((a, i) => spots.slice(i + 1).forEach((b) => {
+      expect(Math.abs(a.x - b.x) >= 150 || Math.abs(a.y - b.y) >= 36).toBe(true);
+    }));
+  });
+
+  it('keeps its slot while that still works', () => {
+    expect(layoutBubbles([box(400, 400, 4)], view)[0].slot).toBe(4);
+  });
+});

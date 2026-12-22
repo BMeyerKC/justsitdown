@@ -1,4 +1,10 @@
-import type { Sim } from '../sim/types.ts';
+import { Container, Graphics, GraphicsContext, Text, autoDetectRenderer, type Sprite } from 'pixi.js';
+import { TICK, moodLevel } from '../sim/tuning.ts';
+import type { Flight, Look, Passenger, PassengerState, Point, Sim } from '../sim/types.ts';
+import { seatOf } from '../sim/world.ts';
+import { COLORS, INK, SHOULDER, U, bakeArt, sprite, type Art, type Part } from './art.ts';
+import { clampCamera, fitCamera, jamHeads, layoutBubbles, pickNearest, tickProgress, turnToward, zoomAt, type Camera } from './layout.ts';
+import { binSlot, buildScenery } from './scenery.ts';
 
 export interface Renderer {
   setSim(sim: Sim): void;
@@ -11,6 +17,577 @@ export interface Renderer {
   destroy(): void;
 }
 
-export async function createRenderer(_host: HTMLElement, _onPick: (passengerId: number | null) => void): Promise<Renderer> {
-  throw new Error('not built');
+const MAX_ZOOM = 240; // px per metre
+const LABEL_ZOOM = 34; // below this row numbers are too small to read
+const PIN_SIZE = 40; // px
+const FACES_NOSE = Math.PI;
+
+interface Figure {
+  /** Position only. */
+  root: Container;
+  /** Turned toward the heading. */
+  body: Container;
+  head: Container;
+  hands: [Sprite, Sprite];
+  coat: Sprite | null;
+  phone: Sprite | null;
+  sweat: Sprite[];
+  scale: number;
+  reach: number;
+}
+
+function makeFigure(art: Art, look: Look, props: { coat?: boolean; phone?: boolean; sweat?: boolean } = {}): Figure {
+  const head = new Container({ scale: 0.86 });
+  head.addChild(sprite(art.head, look.skin));
+  if (look.hairStyle !== 'bald') head.addChild(sprite(art[look.hairStyle], look.hair));
+  const hands: [Sprite, Sprite] = [sprite(art.hand, look.skin), sprite(art.hand, look.skin)];
+  const coat = props.coat ? sprite(art.coat, 0xd9b27c) : null;
+  const phone = props.phone ? sprite(art.phone) : null;
+  const body = new Container();
+  body.addChild(sprite(art[look.body], look.top));
+  if (coat) body.addChild(coat);
+  if (phone) body.addChild(phone);
+  body.addChild(...hands, head);
+  const sweat = props.sweat ? [sprite(art.sweat), sprite(art.sweat), sprite(art.sweat)] : [];
+  const root = new Container({ children: [body, ...sweat] });
+  return { root, body, head, hands, coat, phone, sweat, scale: look.body === 'small' ? 0.74 : 1, reach: SHOULDER[look.body] };
+}
+
+interface View extends Figure {
+  p: Passenger;
+  seatY: number;
+  /** Sim positions at the last two ticks we saw, and what is drawn between them. */
+  from: Point;
+  to: Point;
+  at: Point;
+  shown: boolean;
+  heading: number;
+  /** Metres walked, drives the steps. */
+  walked: number;
+  /** 0 standing, 1 walking, more when running. */
+  gait: number;
+  bag: Sprite | null;
+  bagAt: Point;
+  bagSlot: Point | null;
+  /** The bag has been held up to a bin, so its true size is out. */
+  unmasked: boolean;
+  jamSince: number | null;
+  badge: Sprite;
+  pin: Sprite;
+}
+
+interface Bubble {
+  root: Container;
+  tails: [Graphics, Graphics];
+  text: string;
+  w: number;
+  h: number;
+  slot: number;
+  /** Top left on screen, null until first placed. */
+  at: Point | null;
+}
+
+// A bubble is one ink shape under one white shape, so the tail joins the box without a line across it.
+const tailInk = new GraphicsContext().poly([0, -11, 100, 0, 0, 11]).fill(INK);
+const tailWhite = new GraphicsContext().poly([0, -7, 100, 0, 0, 7]).fill('#ffffff');
+
+function makeBubble(text: string, resolution: number): Bubble {
+  const label = new Text({
+    text,
+    resolution,
+    style: { fontFamily: ['B612', 'sans-serif'], fontWeight: '700', fontSize: 14, lineHeight: 18, fill: INK, wordWrap: true, wordWrapWidth: 200 },
+  });
+  const w = Math.ceil(label.width) + 22;
+  const h = Math.ceil(label.height) + 14;
+  label.position.set(11, 7);
+  const tails: [Graphics, Graphics] = [new Graphics(tailInk), new Graphics(tailWhite)];
+  const root = new Container({
+    children: [
+      tails[0],
+      new Graphics().roundRect(0, 0, w, h, 12).fill(INK),
+      tails[1],
+      new Graphics().roundRect(3, 3, w - 6, h - 6, 9).fill('#ffffff'),
+      label,
+    ],
+  });
+  return { root, tails, text, w, h, slot: -1, at: null };
+}
+
+export async function createRenderer(host: HTMLElement, onPick: (passengerId: number | null) => void): Promise<Renderer> {
+  const deviceResolution = () => Math.min(2, Math.max(1, window.devicePixelRatio));
+  // Canvas text does not wait for web fonts by itself. A missing font only costs looks, so failures are ignored.
+  await Promise.allSettled([document.fonts.load('700 14px B612'), document.fonts.load('400 50px "Bowlby One"')]);
+  const pixi = await autoDetectRenderer({
+    width: Math.max(1, host.clientWidth),
+    height: Math.max(1, host.clientHeight),
+    resolution: deviceResolution(),
+    autoDensity: true,
+    antialias: true,
+    backgroundColor: COLORS.sky,
+    // Clicks are matched to passengers below, which allows a forgiving hit area.
+    eventFeatures: { move: false, globalMove: false, click: false, wheel: false },
+    accessibilityOptions: { activateOnTab: false },
+  });
+  const canvas = pixi.canvas;
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', 'The gate area and the plane, seen from above.');
+  host.append(canvas);
+  const art = bakeArt();
+  const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
+
+  // ---------- Layers ----------
+  const stage = new Container();
+  const world = new Container({ isRenderGroup: true });
+  const screen = new Container({ isRenderGroup: true });
+  stage.addChild(world, screen);
+  const layer = (parent: Container) => parent.addChild(new Container());
+  const groundLayer = layer(world);
+  const propLayer = layer(world);
+  const seatLayer = layer(world);
+  const floorBags = layer(world);
+  const figures = layer(world);
+  const overheadLayer = layer(world);
+  const upperBags = layer(world);
+  const marks = layer(screen);
+  const bubbleLayer = layer(screen);
+  bubbleLayer.sortableChildren = true;
+
+  const ring = sprite(art.ring);
+  const lamp = sprite(art.lampFree);
+  const sizer = sprite(art.sizer);
+  propLayer.addChild(lamp, sizer);
+  const agent = makeFigure(art, { body: 'average', skin: 0xc68a5e, hair: 0x3b2a20, hairStyle: 'bun', top: 0x3f62a8 });
+
+  let sim: Sim | null = null;
+  let flight: Flight | null = null;
+  let views: View[] = [];
+  let seats = new Map<string, Sprite>();
+  let labels = new Container();
+  const bubbles = new Map<number, Bubble>();
+  let selected: number | null = null;
+  let highlighted: number[] | null = null;
+
+  let lastTick = 0;
+  let ticks = 1;
+  /** Bag units already drawn in each bin. */
+  let binDrawn: number[] = [];
+
+  // ---------- Camera ----------
+  let camera: Camera = { x: 0, y: 0, scale: 60 };
+  let fitScale = 60;
+  let inset = { left: 0, top: 0 };
+  let needsFit = true;
+  /** What the panels cover. The HUD's strip counts even while it is hidden, so the view does not jump when it appears. */
+  const readInset = () => {
+    const style = getComputedStyle(host);
+    const px = (name: string) => parseFloat(style.getPropertyValue(name)) || 0;
+    return { left: px('--stage-inset-left'), top: px('--hud-height') };
+  };
+  const freeArea = (pad: number) => ({
+    x: inset.left + pad,
+    y: inset.top + pad,
+    w: Math.max(1, pixi.screen.width - inset.left - pad * 2),
+    h: Math.max(1, pixi.screen.height - inset.top - pad * 2),
+  });
+  const setCamera = (next: Camera) => {
+    if (flight) camera = clampCamera(next, flight.world, freeArea(0));
+  };
+  const resizeObserver = new ResizeObserver(() => {
+    pixi.resize(Math.max(1, host.clientWidth), Math.max(1, host.clientHeight), deviceResolution());
+    needsFit = true;
+  });
+  resizeObserver.observe(host);
+
+  // ---------- Input ----------
+  let drag: { x: number; y: number; moved: boolean } | null = null;
+  const local = (e: MouseEvent): Point => {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  const toScreen = (p: Point): Point => ({ x: camera.x + p.x * camera.scale, y: camera.y + p.y * camera.scale });
+  const passengerAt = (p: Point) =>
+    pickNearest(
+      views.filter((v) => v.shown).map((v) => ({ id: v.p.id, ...toScreen(v.at) })),
+      p,
+      Math.max(14, 0.32 * camera.scale),
+    );
+  const idleCursor = (p: Point) => (canvas.style.cursor = passengerAt(p) === null ? 'grab' : 'pointer');
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    drag = { x: e.clientX, y: e.clientY, moved: false };
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!drag) return idleCursor(local(e));
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+    drag = { x: e.clientX, y: e.clientY, moved: true };
+    canvas.style.cursor = 'grabbing';
+    setCamera({ ...camera, x: camera.x + dx, y: camera.y + dy });
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    if (e.button !== 0 || !drag) return;
+    if (!drag.moved) onPick(passengerAt(local(e)));
+    drag = null;
+    idleCursor(local(e));
+  });
+  canvas.addEventListener('pointercancel', () => (drag = null));
+  canvas.addEventListener('dblclick', () => (needsFit = true));
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      const pixels = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? e.deltaY * 33 : e.deltaY;
+      setCamera(zoomAt(camera, local(e), Math.exp(-pixels * 0.0015), fitScale * 0.8, Math.max(MAX_ZOOM, fitScale)));
+    },
+    { passive: false },
+  );
+
+  // ---------- Building ----------
+  function buildFlight(next: Flight) {
+    flight = next;
+    needsFit = true;
+    for (const l of [groundLayer, seatLayer]) l.removeChildren().forEach((c) => c.destroy({ children: true }));
+    const scenery = buildScenery(next.world);
+    labels = scenery.labels;
+    groundLayer.addChild(scenery.ground, labels);
+
+    seats = new Map(
+      next.world.seats.map((seat) => {
+        const s = sprite(art.seat);
+        s.position.set(seat.x * U, seat.y * U);
+        seatLayer.addChild(s);
+        return [`${seat.row}${seat.letter}`, s];
+      }),
+    );
+
+    const { restroom, desk } = next.world;
+    lamp.position.set((restroom.x + restroom.w - 0.18) * U, (restroom.y + 0.18) * U);
+    lamp.scale.set(0.9);
+    sizer.position.set((desk.x + desk.w - 0.3) * U, (desk.y - 0.3) * U);
+    agent.root.position.set((desk.x - 0.2) * U, (desk.y + desk.h / 2) * U);
+    overheadLayer.removeChildren().forEach((c) => c.destroy());
+    overheadLayer.addChild(scenery.overhead);
+    canvas.setAttribute('aria-label', `${next.name}: the gate area and the plane, seen from above. ${next.crowd.length} passengers.`);
+  }
+
+  function buildPassengers(next: Flight) {
+    for (const v of views) for (const c of [v.root, v.bag, v.badge, v.pin]) c?.destroy({ children: true });
+    figures.removeChildren();
+    figures.addChild(ring, agent.root);
+    views = next.crowd.map((p) => {
+      const figure = makeFigure(art, p.look, {
+        coat: p.traits.includes('folder'),
+        phone: p.id % 3 !== 0,
+        sweat: p.traits.includes('sprinter'),
+      });
+      const bag = p.carryOn ? sprite(art.bag1, p.carryOn.color) : null;
+      const badge = sprite(art.content);
+      const pin = sprite(art.pin);
+      pin.anchor.set(0.5, 0.94);
+      badge.visible = pin.visible = figure.root.visible = false;
+      figures.addChild(figure.root);
+      if (bag) {
+        bag.visible = false;
+        floorBags.addChild(bag);
+      }
+      marks.addChild(badge, pin);
+      return {
+        ...figure, p, bag, badge, pin,
+        seatY: seatOf(next.world, p).y,
+        from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, at: { x: 0, y: 0 }, shown: false,
+        heading: 0, walked: 0, gait: 0, bagAt: { x: 0, y: 0 }, bagSlot: null, unmasked: false, jamSince: null,
+      };
+    });
+  }
+
+  function paintSeats() {
+    if (!flight) return;
+    const key = (id: number) => `${flight!.crowd[id].seat.row}${flight!.crowd[id].seat.letter}`;
+    const lit = new Set((highlighted ?? (selected === null ? [] : [selected])).map(key));
+    for (const [k, s] of seats) {
+      s.tint = lit.has(k) ? COLORS.sign : COLORS.seat;
+      s.alpha = highlighted && !lit.has(k) ? 0.35 : 1;
+    }
+  }
+
+  // ---------- Per tick ----------
+  function readTick(s: Sim) {
+    ticks = Math.max(1, Math.round((s.t - lastTick) / TICK));
+    lastTick = s.t;
+    const heads = jamHeads(s.passengers);
+    for (const v of views) {
+      const ps = s.passengers[v.p.id];
+      const to = { x: ps.x, y: ps.y };
+      const shown = ps.phase !== 'away';
+      if (shown && !v.shown) {
+        v.from = v.at = to;
+        v.heading = ps.heading;
+        v.bagAt = { x: to.x - Math.cos(ps.heading) * 0.35, y: to.y - Math.sin(ps.heading) * 0.35 };
+        if (v.bag) v.bag.rotation = ps.heading;
+      } else {
+        v.from = v.to;
+      }
+      v.to = to;
+      v.shown = shown;
+      // Someone at the front of the line is waiting for their group, not holding anyone up.
+      const causing = heads.has(ps.id) && ps.phase !== 'inLine' && ps.phase !== 'seated';
+      v.jamSince = causing ? (v.jamSince ?? s.t) : null;
+    }
+    lamp.texture = s.passengers.some((ps) => ps.phase === 'inRestroom') ? art.lampBusy : art.lampFree;
+    holdHands(agent, s.passengers.some((ps) => ps.phase === 'atDesk') ? 26 : 6, 10);
+  }
+
+  /** Hands `x` ahead of the body and `spread` to each side. */
+  function holdHands(f: Figure, x: number, spread: number) {
+    f.hands[0].position.set(x, -spread);
+    f.hands[1].position.set(x, spread);
+  }
+
+  // ---------- Per frame ----------
+  function drawPassenger(v: View, ps: PassengerState, dt: number, now: number, progress: number, motion: number) {
+    const last = v.at;
+    v.at = { x: v.from.x + (v.to.x - v.from.x) * progress, y: v.from.y + (v.to.y - v.from.y) * progress };
+    const step = Math.hypot(v.at.x - last.x, v.at.y - last.y);
+    v.walked += step;
+    if (dt > 0) v.gait += (Math.min(1.6, step / dt / 0.9) - v.gait) * (1 - Math.exp(-dt * 12));
+
+    const { phase } = ps;
+    const seated = phase === 'seated';
+    const stowing = phase === 'stowing';
+    // Bags go up sideways. Without a sideways heading from the sim, the passenger's own side is the best guess.
+    const sideways = Math.abs(Math.sin(ps.heading)) > 0.7 ? ps.heading : Math.sign(v.seatY - flight!.world.aisleY) * (Math.PI / 2);
+    const target = seated ? FACES_NOSE : stowing ? sideways : ps.heading;
+    v.heading = turnToward(v.heading, target, 1 - Math.exp(-dt * 14));
+
+    const forcing = stowing && v.p.carryOn?.size === 3;
+    const shake = stowing ? Math.sin(now * 34) * (forcing ? 1 : 0.4) * motion : 0;
+    const stride = Math.sin(v.walked * 9);
+    const gait = v.gait * motion;
+    const idle = phase === 'waiting' || phase === 'hovering' || phase === 'inLine';
+
+    v.root.position.set(v.at.x * U, v.at.y * U);
+    v.root.alpha = phase === 'inRestroom' ? 0.35 : 1;
+    v.body.rotation = v.heading + stride * 0.09 * gait + shake * 0.08;
+    v.body.scale.set(v.scale * (seated ? 0.88 : 1 + Math.abs(stride) * 0.06 * gait));
+    v.head.rotation = idle ? Math.sin(now * 0.7 + v.p.id * 2.1) * 0.35 * motion : 0;
+
+    v.hands[0].visible = v.hands[1].visible = !seated;
+    const folding = phase === 'folding';
+    if (v.coat) v.coat.visible = folding;
+    if (v.phone) v.phone.visible = idle;
+    if (folding && v.coat) {
+      // The coat opens right out, closes again, and is then given a second try.
+      const open = motion ? 0.5 - 0.5 * Math.cos(now * 2.4) : 1;
+      v.coat.position.set(32, 0);
+      v.coat.scale.set(0.7 + 0.3 * open, 0.3 + 0.7 * open);
+      holdHands(v, 24, 8 + 22 * open);
+    } else if (stowing || phase === 'handingBag' || phase === 'bagToDoor') {
+      holdHands(v, 23 + shake * 4, 13);
+    } else if (idle && v.phone) {
+      v.phone.position.set(26, 0);
+      holdHands(v, 24, 8);
+    } else {
+      v.hands[0].position.set(3 + stride * 13 * gait, -v.reach);
+      v.hands[1].position.set(3 - stride * 13 * gait, v.reach);
+    }
+
+    v.sweat.forEach((drop, i) => {
+      drop.visible = !seated;
+      const life = motion ? (now * 1.5 + i / 3) % 1 : 0.3;
+      const x = [-1, 1, -0.4][i];
+      drop.position.set(x * (20 + 16 * life), -20 - 14 * life);
+      drop.rotation = x * 0.7;
+      drop.scale.set(0.8);
+      drop.alpha = 1 - life * life;
+    });
+
+    if (v.bag) drawBag(v, v.bag, ps, dt, shake);
+  }
+
+  function drawBag(v: View, bag: Sprite, ps: PassengerState, dt: number, shake: number) {
+    const ease = 1 - Math.exp(-dt * 12);
+    const { size, looksBig } = v.p.carryOn!;
+    const { phase } = ps;
+    const raised = phase === 'stowing' || phase === 'handingBag' || phase === 'bagToDoor';
+    if (ps.bag === 'bin' && ps.bagBin) {
+      if (!v.bagSlot) {
+        const { bins } = flight!.world;
+        const i = bins.findIndex((b) => b.row === ps.bagBin!.row && b.side === ps.bagBin!.side);
+        v.bagSlot = binSlot(flight!.world, bins[i], binDrawn[i], size);
+        binDrawn[i] += size;
+        upperBags.addChild(bag);
+      }
+      v.bagAt = { x: v.bagAt.x + (v.bagSlot.x - v.bagAt.x) * ease, y: v.bagAt.y + (v.bagSlot.y - v.bagAt.y) * ease };
+      bag.rotation = turnToward(bag.rotation, ps.bagBin.side === 'left' ? Math.PI / 2 : -Math.PI / 2, ease); // handle to the aisle
+      bag.scale.set(bag.scale.x + (1 - bag.scale.x) * ease);
+      bag.alpha = 1;
+    } else if (!ps.carrying) {
+      bag.alpha = Math.max(0, bag.alpha - dt * 3);
+    } else {
+      bag.alpha = v.root.alpha;
+      const parent = raised ? upperBags : floorBags;
+      if (bag.parent !== parent) parent.addChild(bag);
+      // An oversized bag that nobody spotted passes for a normal one, a little too full, until it meets the bin.
+      if (raised) v.unmasked = true;
+      const sneaky = size === 3 && !looksBig && !v.unmasked;
+      bag.texture = art[sneaky ? 'bag2' : (`bag${size}` as Part)];
+      if (raised) {
+        const ahead = 0.4 + shake * 0.04;
+        const x = v.at.x + Math.cos(v.heading) * ahead;
+        const y = v.at.y + Math.sin(v.heading) * ahead;
+        v.bagAt = { x: v.bagAt.x + (x - v.bagAt.x) * ease, y: v.bagAt.y + (y - v.bagAt.y) * ease };
+        bag.rotation = v.heading + Math.PI + shake * 0.14;
+        bag.scale.set(1.15);
+      } else {
+        // Towed: it only moves once the arm is stretched.
+        const dx = v.at.x - v.bagAt.x;
+        const dy = v.at.y - v.bagAt.y;
+        const d = Math.hypot(dx, dy);
+        const arm = size === 1 ? 0.24 : 0.38;
+        if (d > arm) {
+          v.bagAt = { x: v.at.x - (dx / d) * arm, y: v.at.y - (dy / d) * arm };
+          bag.rotation = turnToward(bag.rotation, Math.atan2(dy, dx), ease);
+        }
+        bag.scale.set(sneaky ? 1.14 : 1);
+      }
+    }
+    bag.visible = bag.alpha > 0;
+    bag.position.set(v.bagAt.x * U, v.bagAt.y * U);
+  }
+
+  function drawMarks(v: View, ps: PassengerState, now: number, motion: number) {
+    const at = toScreen(v.at);
+    const chosen = selected === ps.id;
+    const level = moodLevel(ps.mood);
+    v.badge.visible = v.shown && (chosen || level === 'annoyed' || level === 'furious');
+    if (v.badge.visible) {
+      v.badge.texture = art[level];
+      // The sheet cell is about 85 units wide.
+      v.badge.scale.set(Math.max(13, 0.24 * camera.scale) / 80);
+      v.badge.position.set(at.x + 0.26 * camera.scale, at.y - 0.24 * camera.scale);
+    }
+    // A normal scan at the desk also stops the line for a moment, so only slow ones there count.
+    v.pin.visible = v.shown && v.jamSince !== null && now - v.jamSince > (ps.phase === 'atDesk' ? 2 : 0.4);
+    if (v.pin.visible) {
+      v.pin.scale.set(PIN_SIZE / 80);
+      // Clear of the head, and of a bag held up toward the top of the screen.
+      const lift = v.bag?.parent === upperBags && v.bagAt.y < v.at.y - 0.2 ? 0.62 : 0.2;
+      v.pin.position.set(at.x, at.y - lift * camera.scale - Math.abs(Math.sin(now * 5)) * 5 * motion);
+    }
+  }
+
+  function drawBubbles(s: Sim, dt: number, now: number) {
+    const drop = (id: number) => {
+      bubbles.get(id)?.root.destroy({ children: true });
+      bubbles.delete(id);
+    };
+    const active = (id: number) => {
+      const b = s.passengers[id].bubble;
+      return b && now <= b.until && views[id].shown ? b.text : null;
+    };
+    for (const [id, b] of bubbles) if (active(id) !== b.text) drop(id);
+    const add = (id: number) => {
+      const text = active(id);
+      if (text === null || bubbles.has(id)) return;
+      const b = makeBubble(text, pixi.resolution);
+      bubbles.set(id, b);
+      bubbleLayer.addChild(b.root);
+    };
+    for (const v of views) add(v.p.id);
+
+    const shown = [...bubbles];
+    const mouths = shown.map(([id]) => {
+      const p = toScreen(views[id].at);
+      const lift = views[id].pin.visible ? PIN_SIZE + 0.1 * camera.scale : 0.2 * camera.scale;
+      return { x: p.x, y: p.y - lift };
+    });
+    const spots = layoutBubbles(shown.map(([, b], i) => ({ ...mouths[i], w: b.w, h: b.h, slot: b.slot })), freeArea(8));
+    const ease = motionQuery.matches ? 1 : 1 - Math.exp(-dt * 16);
+    shown.forEach(([, b], i) => {
+      const spot = spots[i];
+      b.slot = spot.slot;
+      b.root.zIndex = -spot.slot; // long tails pass behind the bubbles below
+      b.at = b.at ? { x: b.at.x + (spot.x - b.at.x) * ease, y: b.at.y + (spot.y - b.at.y) * ease } : spot;
+      b.root.position.set(b.at.x, b.at.y);
+      // The tail starts inside the box, at the point nearest the speaker, and stops just short of them.
+      const from = {
+        x: Math.max(22, Math.min(b.w - 22, mouths[i].x - b.at.x)),
+        y: Math.max(12, Math.min(b.h - 12, mouths[i].y - b.at.y)),
+      };
+      const dx = mouths[i].x - b.at.x - from.x;
+      const dy = mouths[i].y - b.at.y - from.y;
+      const length = Math.hypot(dx, dy);
+      b.tails.forEach((tail, n) => {
+        tail.position.set(from.x, from.y);
+        tail.rotation = Math.atan2(dy, dx);
+        tail.scale.x = Math.max(0.01, length - n * 9) / 100;
+      });
+    });
+  }
+
+  return {
+    setSim(next) {
+      sim = next;
+      if (next.flight !== flight) buildFlight(next.flight);
+      buildPassengers(next.flight);
+      sizer.visible = next.rulebook.bags.sizer;
+      binDrawn = next.flight.world.bins.map(() => 0);
+      for (const b of bubbles.values()) b.root.destroy({ children: true });
+      bubbles.clear();
+      paintSeats();
+      readTick(next);
+    },
+
+    render(dt, alpha) {
+      if (sim && flight) {
+        const nextInset = readInset();
+        if (nextInset.left !== inset.left || nextInset.top !== inset.top || needsFit) {
+          inset = nextInset;
+          needsFit = false;
+          camera = fitCamera(flight.world, freeArea(8));
+          fitScale = camera.scale;
+        }
+        if (sim.t !== lastTick) readTick(sim);
+        const now = sim.t - (1 - alpha) * TICK;
+        const progress = tickProgress(alpha, ticks);
+        const motion = motionQuery.matches ? 0 : 1;
+
+        world.position.set(camera.x, camera.y);
+        world.scale.set(camera.scale / U);
+        labels.visible = camera.scale > LABEL_ZOOM;
+        for (const v of views) {
+          const ps = sim.passengers[v.p.id];
+          v.root.visible = v.shown;
+          if (v.shown) drawPassenger(v, ps, dt, now, progress, motion);
+          drawMarks(v, ps, now, motion);
+        }
+        ring.visible = selected !== null && views[selected].shown;
+        if (selected !== null) {
+          ring.position.copyFrom(views[selected].root.position);
+          ring.scale.set(Math.max(1.1, (16 / camera.scale) * (U / 34)));
+        }
+        drawBubbles(sim, dt, now);
+      }
+      pixi.render(stage);
+    },
+
+    select(id) {
+      selected = id;
+      paintSeats();
+    },
+
+    highlightPassengerSeats(ids) {
+      highlighted = ids;
+      paintSeats();
+    },
+
+    destroy() {
+      resizeObserver.disconnect();
+      stage.destroy({ children: true });
+      art.head.source.destroy();
+      pixi.destroy({ removeView: true });
+    },
+  };
 }

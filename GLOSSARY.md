@@ -98,7 +98,7 @@ How a passenger currently feels about their boarding.
 _Avoid_: Happiness, satisfaction, patience
 
 **Line-jump**:
-Boarding ahead of a passenger who reached the gate earlier. It costs the passed passenger mood, less so when the reason is obvious.
+Boarding ahead of a passenger who reached the gate noticeably earlier. It costs the passed passenger mood, less so when the reason is obvious.
 _Avoid_: Cutting, overtaking
 
 **Party**:

@@ -1,4 +1,4 @@
-import type { Bin, Point, Seat, SeatKind, Side, Spot, World } from './types.ts';
+import type { Bin, Passenger, Point, Seat, SeatKind, Side, Spot, World } from './types.ts';
 import { pathLength } from './geometry.ts';
 import { BIN_CAPACITY, BODY_GAP } from './tuning.ts';
 
@@ -17,9 +17,16 @@ const SEAT_W = 0.66;
 const AISLE_W = 0.74;
 const DOOR_X = 3.4;
 const FIRST_ROW_X = 5.6;
-const LOUNGE_H = 7.2;
-const BRIDGE_Y = 8.15;
 const QUEUE_STEP = 0.85;
+const GATE_X = 9.2;
+const CHAIR_ROW = 1.35;
+const STAND_ROW = 0.7;
+
+export function seatOf(world: World, p: Passenger): Seat {
+  const seat = world.seats.find((s) => s.row === p.seat.row && s.letter === p.seat.letter);
+  if (!seat) throw new Error(`${p.name} has no seat ${p.seat.row}${p.seat.letter} on this plane`);
+  return seat;
+}
 
 /** Lounge on top, plane along the bottom with its nose to the left, jet bridge between them. */
 export function makeWorld(cfg: PlaneConfig): World {
@@ -27,10 +34,19 @@ export function makeWorld(cfg: PlaneConfig): World {
   const cabinH = (cfg.left.length + cfg.right.length) * SEAT_W + AISLE_W;
   const cabinEnd = FIRST_ROW_X + (cfg.rows - 1) * PITCH + 0.9;
   const width = cabinEnd + 4.2;
-  const gate: Point = { x: 9.2, y: 6.6 };
+
+  // The lounge, top to bottom: chairs, room to stand, then the lanes of the line. A big crowd makes it deeper.
+  const chairTarget = Math.round(seatTotal * 0.85);
+  const perRow = Math.floor((width - 3) / 0.75);
+  const standY = 1.7 + Math.ceil(chairTarget / perRow) * CHAIR_ROW;
+  const standBottom = standY + (Math.ceil((seatTotal - chairTarget) / perRow) - 1) * STAND_ROW;
+  const right = width - 1.2;
+  const lanes = Math.ceil((seatTotal * BODY_GAP) / (right - GATE_X + QUEUE_STEP));
+  const gate: Point = { x: GATE_X, y: Math.max(6.6, standBottom + 0.5 + (lanes - 1) * QUEUE_STEP) };
+  const bridgeY = gate.y + 1.55;
 
   const wallH = 0.35;
-  const fuselage = { x: 0.4, y: 9.75, w: width - 0.8, h: cabinH + wallH * 2 };
+  const fuselage = { x: 0.4, y: gate.y + 3.15, w: width - 0.8, h: cabinH + wallH * 2 };
   const cabin = { x: 2.4, y: fuselage.y + wallH, w: cabinEnd - 2.4 + 1.7, h: cabinH };
   // "left" is the window side nearest the lounge, since the nose points to -x and y grows downwards.
   const aisleY = cabin.y + cfg.left.length * SEAT_W + AISLE_W / 2;
@@ -55,15 +71,14 @@ export function makeWorld(cfg: PlaneConfig): World {
 
   const route: Point[] = [
     gate,
-    { x: gate.x, y: BRIDGE_Y },
-    { x: DOOR_X, y: BRIDGE_Y },
+    { x: gate.x, y: bridgeY },
+    { x: DOOR_X, y: bridgeY },
     { x: DOOR_X, y: aisleY },
     { x: cabinEnd + 0.9, y: aisleY },
   ];
   const aisleStartS = pathLength(route.slice(0, 4));
 
   // The line runs right from the gate, then snakes upwards.
-  const right = width - 1.2;
   const queue: Point[] = [gate];
   const needed = seatTotal * BODY_GAP;
   for (let i = 0; pathLength(queue) < needed; i++) {
@@ -72,22 +87,19 @@ export function makeWorld(cfg: PlaneConfig): World {
     if (pathLength(queue) < needed) queue.push({ x: queue[queue.length - 1].x, y: last.y - QUEUE_STEP });
   }
 
-  // Chairs fill the top of the lounge; people without one stand in between.
   const spots: Spot[] = [];
-  const chairTarget = Math.round(seatTotal * 0.85);
-  const perRow = Math.floor((width - 3) / 0.75);
   for (let i = 0; i < seatTotal; i++) {
     const chair = i < chairTarget;
     const n = chair ? i : i - chairTarget;
     const col = n % perRow;
     const r = Math.floor(n / perRow);
-    spots.push({ kind: chair ? 'chair' : 'stand', x: 1.4 + col * 0.75, y: chair ? 1.1 + r * 1.35 : 4.4 + r * 0.7 });
+    spots.push({ kind: chair ? 'chair' : 'stand', x: 1.4 + col * 0.75, y: chair ? 1.1 + r * CHAIR_ROW : standY + r * STAND_ROW });
   }
 
   return {
     width,
     height: fuselage.y + fuselage.h + 0.6,
-    lounge: { x: 0.4, y: 0.4, w: width - 0.8, h: LOUNGE_H - 0.4 },
+    lounge: { x: 0.4, y: 0.4, w: width - 0.8, h: gate.y + 0.2 },
     entrance: { x: width - 0.8, y: 4.3 },
     gate,
     desk: { x: gate.x - 1.9, y: gate.y - 0.45, w: 1.2, h: 0.7 },
@@ -96,7 +108,7 @@ export function makeWorld(cfg: PlaneConfig): World {
     queue,
     route,
     bridgeWidth: 1.3,
-    doorS: pathLength(route.slice(0, 3)) + (fuselage.y - BRIDGE_Y),
+    doorS: pathLength(route.slice(0, 3)) + (fuselage.y - bridgeY),
     aisleStartS,
     rowS: Array.from({ length: cfg.rows }, (_, i) => aisleStartS + (FIRST_ROW_X + i * PITCH - DOOR_X)),
     restroomS: pathLength(route),

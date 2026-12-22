@@ -1,0 +1,191 @@
+// Everything that never moves, drawn once per flight. World metres in, art units out.
+import { Container, Graphics, Text } from 'pixi.js';
+import type { Bin, Point, World } from '../sim/types.ts';
+import { COLORS, INK, U } from './art.ts';
+
+const WALL = { width: 6, color: INK, join: 'round' } as const;
+const LINE = { width: 4, color: INK, join: 'round', cap: 'round' } as const;
+const BIN_LENGTH = 0.98;
+
+/** Centre of the overhead strip on the bin's side: it sits on the wall, clear of the heads below. */
+const stripY = (world: World, bin: Bin) => {
+  const { cabin } = world;
+  return bin.side === 'left' ? cabin.y - 0.02 : cabin.y + cabin.h + 0.02;
+};
+
+/** Where a bag of `size` lies in its bin when `used` units were filled before it. */
+export function binSlot(world: World, bin: Bin, used: number, size: number): Point {
+  const unit = (BIN_LENGTH - 0.06) / bin.capacity;
+  return { x: bin.x + (Math.min(used + size / 2, bin.capacity - size / 2) - bin.capacity / 2) * unit, y: stripY(world, bin) };
+}
+
+export function buildScenery(world: World): { ground: Container; overhead: Graphics; labels: Container } {
+  const g = new Graphics();
+  const box = (x: number, y: number, w: number, h: number, r = 0) => g.roundRect(x * U, y * U, w * U, h * U, r * U);
+  const disc = (x: number, y: number, r: number) => g.circle(x * U, y * U, r * U);
+  const poly = (...points: [number, number][]) => g.poly(points.flatMap(([x, y]) => [x * U, y * U]));
+  const path = (points: Point[]) => {
+    points.forEach((p, i) => (i ? g.lineTo(p.x * U, p.y * U) : g.moveTo(p.x * U, p.y * U)));
+    return g;
+  };
+
+  const { width, height, fuselage: hull, cabin, lounge, restroom, desk, gate, aisleY, bridgeWidth } = world;
+  const top = hull.y;
+  const bottom = hull.y + hull.h;
+  const mid = hull.y + hull.h / 2;
+  const right = hull.x + hull.w;
+  const cabinRight = cabin.x + cabin.w;
+  const loungeBottom = lounge.y + lounge.h;
+
+  // ---------- Apron ----------
+  const clouds: [number, number][] = [
+    [1.1, top - 1.35], [width - 2.4, top - 1.35], [-3.2, 12.6], [-3.4, 3.5], [width + 3, 2.2], [width + 3.6, 10.4],
+    [width * 0.3, -1.7], [width * 0.75, -2], [width * 0.22, height + 1.7], [width * 0.8, height + 2],
+  ];
+  for (const [x, y] of clouds) {
+    box(x - 0.95, y - 0.1, 1.9, 0.5, 0.25);
+    disc(x - 0.35, y - 0.12, 0.38);
+    disc(x + 0.3, y - 0.05, 0.28);
+    g.fill({ color: '#ffffff', alpha: 0.8 });
+  }
+  for (let x = hull.x - 1.4; x > -9; x -= 1.4) box(x, mid - 0.07, 0.8, 0.14);
+  g.fill(COLORS.sign);
+
+  // ---------- Plane, outside ----------
+  const root = cabin.x + cabin.w * 0.42;
+  for (const [edge, out] of [[top, -1], [bottom, 1]]) {
+    poly([root, edge - out * 0.3], [root + 2.5, edge + out * 1.55], [root + 4, edge + out * 1.55], [root + 4.5, edge - out * 0.3]);
+    g.fill(COLORS.metal).stroke(WALL);
+    poly([root + 2.2, edge + out * 1.3], [root + 2.5, edge + out * 1.6], [root + 4, edge + out * 1.6], [root + 4.05, edge + out * 1.3]);
+    g.fill(COLORS.sign).stroke(LINE);
+    path([{ x: root + 3.5, y: edge + out * 0.12 }, { x: root + 3.45, y: edge + out * 1.05 }]).stroke({ ...LINE, alpha: 0.4 });
+
+    box(cabinRight - 1.7, edge + (out < 0 ? -0.5 : -0.3), 2.1, 0.8, 0.3).fill(COLORS.metal).stroke(WALL);
+    box(cabinRight - 1.7, edge + (out < 0 ? -0.5 : -0.3), 0.35, 0.8, 0.15).fill(INK);
+
+    poly([right - 1.4, mid + out * 0.9], [right + 0.5, mid + out * 2.5], [right + 1.4, mid + out * 2.5], [right + 0.8, mid + out * 0.2]);
+    g.fill(COLORS.sign).stroke(WALL);
+  }
+
+  const noseX = cabin.x + 0.3;
+  g.moveTo(noseX * U, top * U)
+    .lineTo(cabinRight * U, top * U)
+    .bezierCurveTo((cabinRight + 1.2) * U, top * U, right * U, (mid - 0.6) * U, (right + 0.9) * U, (mid - 0.3) * U)
+    .lineTo((right + 0.9) * U, (mid + 0.3) * U)
+    .bezierCurveTo(right * U, (mid + 0.6) * U, (cabinRight + 1.2) * U, bottom * U, cabinRight * U, bottom * U)
+    .lineTo(noseX * U, bottom * U)
+    .bezierCurveTo((hull.x + 0.9) * U, bottom * U, hull.x * U, (mid + 1) * U, hull.x * U, mid * U)
+    .bezierCurveTo(hull.x * U, (mid - 1) * U, (hull.x + 0.9) * U, top * U, noseX * U, top * U)
+    .closePath()
+    .fill('#ffffff')
+    .stroke(WALL);
+
+  for (const out of [-1, 1]) {
+    poly([hull.x + 0.42, mid + out * 0.06], [hull.x + 0.62, mid + out * 0.85], [hull.x + 1.15, mid + out * 1.05], [hull.x + 0.95, mid + out * 0.06]);
+    g.fill(COLORS.glass).stroke(LINE);
+  }
+
+  // ---------- Cabin ----------
+  box(cabin.x, cabin.y, cabin.w, cabin.h, 0.2).fill(COLORS.floor).stroke(LINE);
+  const aisleX = world.route[3].x - 0.5;
+  box(aisleX, aisleY - 0.32, restroom.x + restroom.w - aisleX, 0.64, 0.1).fill('#d3e2e4');
+  for (let x = aisleX + 0.2; x < restroom.x; x += 0.5) {
+    box(x, aisleY - 0.35, 0.16, 0.05);
+    box(x, aisleY + 0.3, 0.16, 0.05);
+  }
+  g.fill(COLORS.sign);
+
+  // Galley opposite the restroom.
+  const galleyH = aisleY - world.aisleWidth / 2 - cabin.y;
+  box(restroom.x, cabin.y, restroom.w, galleyH, 0.08).fill('#aebfcb').stroke(LINE);
+  for (const y of [0.3, 0.72]) box(restroom.x + 0.2, cabin.y + galleyH * y - 0.12, restroom.w - 0.4, 0.24, 0.05);
+  g.fill('#8fa3b2');
+
+  box(restroom.x, restroom.y, restroom.w, restroom.h, 0.08).fill('#d9eff3').stroke(LINE);
+  const loo = { x: restroom.x + restroom.w / 2, y: restroom.y + restroom.h - 0.32 };
+  box(loo.x - 0.24, loo.y + 0.1, 0.48, 0.18, 0.05).fill('#ffffff').stroke(LINE);
+  g.ellipse(loo.x * U, loo.y * U, 19, 23).fill('#ffffff').stroke(LINE);
+  g.ellipse(loo.x * U, loo.y * U, 9, 12).fill(COLORS.glass);
+
+  // ---------- Lounge ----------
+  box(lounge.x, lounge.y, lounge.w, lounge.h, 0.25).fill(COLORS.carpet).stroke(WALL);
+  for (let row = 0, y = lounge.y + 0.5; y < loungeBottom - 0.3; y += 0.65, row++) {
+    for (let x = lounge.x + (row % 2 ? 0.95 : 0.45); x < lounge.x + lounge.w - 0.3; x += 1) {
+      poly([x, y - 0.11], [x + 0.11, y], [x, y + 0.11], [x - 0.11, y]);
+    }
+  }
+  g.fill({ color: '#ffffff', alpha: 0.09 });
+
+  const door = world.entrance;
+  box(lounge.x + lounge.w - 0.75, door.y - 0.65, 0.55, 1.3, 0.08).fill({ color: INK, alpha: 0.35 });
+  box(lounge.x + lounge.w - 0.1, door.y - 0.7, 0.2, 1.4, 0.05).fill(COLORS.glass).stroke(LINE);
+
+  for (const s of world.spots) {
+    if (s.kind !== 'chair') continue;
+    box(s.x - 0.3, s.y - 0.24, 0.6, 0.52, 0.1).fill('#e9a15b').stroke(LINE);
+    box(s.x - 0.32, s.y - 0.34, 0.64, 0.16, 0.07).fill('#c97f3c').stroke(LINE);
+  }
+
+  // Ropes run between neighbouring lanes of the line, open at the end where people turn.
+  const lanes = world.queue.filter((_, i) => i % 2 === 0).map((p, i) => ({ y: p.y, to: world.queue[i * 2 + 1]?.x ?? p.x }));
+  const laneRight = Math.max(...world.queue.map((p) => p.x));
+  lanes.slice(1).forEach((lane, i) => {
+    const y = (lane.y + lanes[i].y) / 2;
+    const from = i % 2 === 0 ? gate.x - 0.3 : gate.x + 0.5;
+    const to = i % 2 === 0 ? laneRight - 0.5 : laneRight + 0.4;
+    path([{ x: from, y }, { x: to, y }]).stroke({ width: 5, color: '#8c2f4b' });
+    const posts = Math.max(1, Math.round((to - from) / 2.2));
+    for (let n = 0; n <= posts; n++) disc(from + ((to - from) * n) / posts, y, 0.08);
+    g.fill('#f4f8fa').stroke(LINE);
+  });
+
+  box(gate.x - 0.42, gate.y - 0.36, 0.84, 0.72, 0.12).stroke({ width: 7, color: COLORS.sign });
+  box(desk.x, desk.y, desk.w, desk.h, 0.12).fill(COLORS.sign).stroke(WALL);
+  box(desk.x + 0.12, desk.y + 0.14, 0.2, desk.h - 0.28, 0.04).fill(INK);
+  box(desk.x + 0.62, desk.y + 0.16, 0.36, 0.26, 0.03).fill('#ffffff').stroke({ ...LINE, width: 2.5 });
+  const sign = { x: desk.x - 3.5, y: desk.y - 0.1, w: 2.7, h: 0.85 };
+  box(sign.x, sign.y, sign.w, sign.h, 0.12).fill(COLORS.sign).stroke(WALL);
+
+  // ---------- Jet bridge ----------
+  // Drawn over both walls, which cuts the two doorways.
+  const doorX = world.route[2].x;
+  const bridge = [{ x: gate.x, y: loungeBottom - 0.05 }, world.route[1], world.route[2], { x: doorX, y: cabin.y + 0.03 }];
+  path(bridge).stroke({ width: (bridgeWidth + 0.12) * U, color: INK, join: 'miter' });
+  path(bridge).stroke({ width: bridgeWidth * U, color: '#dbe4e9', join: 'miter' });
+  const bridgeY = world.route[1].y;
+  for (let x = doorX + bridgeWidth / 2 + 0.3; x < gate.x - bridgeWidth / 2; x += 0.5) {
+    path([{ x, y: bridgeY - bridgeWidth / 2 }, { x, y: bridgeY + bridgeWidth / 2 }]).stroke({ width: 3, color: '#b7c6cf' });
+  }
+
+  // ---------- Overhead ----------
+  const over = new Graphics();
+  for (const bin of world.bins) {
+    const y = stripY(world, bin);
+    over.roundRect((bin.x - 0.16) * U, (bin.side === 'left' ? top + 0.04 : bottom - 0.13) * U, 32, 9, 4).fill(COLORS.glass);
+    over.roundRect((bin.x - BIN_LENGTH / 2) * U, y * U - 18, BIN_LENGTH * U, 36, 6)
+      .fill({ color: '#dfeaf2', alpha: 0.6 })
+      .stroke({ width: 3, color: INK, alpha: 0.75 });
+  }
+
+  // ---------- Labels ----------
+  const ground = new Container({ children: [g] });
+  const labels = new Container();
+  const label = (parent: Container, text: string, x: number, y: number, fontSize: number, fontFamily = 'B612') => {
+    const t = new Text({
+      text,
+      anchor: 0.5,
+      resolution: 3,
+      style: { fontFamily: [fontFamily, 'sans-serif'], fontWeight: fontFamily === 'B612' ? '700' : '400', fontSize, fill: INK },
+    });
+    t.position.set(x * U, y * U);
+    parent.addChild(t);
+  };
+  label(ground, 'GATE 4', sign.x + sign.w / 2, sign.y + sign.h / 2, 50, 'Bowlby One');
+  world.rowS.forEach((_, i) => {
+    const seat = world.seats.find((s) => s.row === i + 1);
+    if (seat) label(labels, String(i + 1), seat.x, bottom + 0.24, 26);
+  });
+  for (const seat of world.seats) if (seat.row === 1) label(labels, seat.letter, seat.x - 0.5, seat.y, 24);
+
+  return { ground, overhead: over, labels };
+}

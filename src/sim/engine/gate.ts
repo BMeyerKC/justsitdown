@@ -1,0 +1,324 @@
+// Everything before the jet bridge: waiting, calls, the line and the desk.
+import { pointAt } from '../geometry.ts';
+import { ARRIVED_AT_LINE, BODY_GAP, CALL_NEXT_AT, ELBOW_ROOM, LINE_JUMP, MOOD, RUN_FACTOR, SECONDS, TICK } from '../tuning.ts';
+import type { Point, Sim } from '../types.ts';
+import { announce } from '../voice.ts';
+import { charge, emit, EPS, feel, has, type Internal, moveBody, roll, speak } from './state.ts';
+
+export function stepGate(sim: Sim, w: Internal): void {
+  const { flight, t } = sim;
+  stepCalls(sim, w);
+
+  const lining: number[] = [];
+  const crowdAt = bucketCrowd(sim);
+  for (const st of sim.passengers) {
+    const m = w.minds[st.id];
+    if (st.phase === 'away') {
+      if (t >= flight.crowd[st.id].arrivesAt) arrive(sim, w, st.id);
+      continue;
+    }
+    if (st.scannedAt !== null) continue;
+    if (t >= flight.boardingOpensAt) feel(sim, w, st.id, 'waiting', MOOD.waitingPerSecond * TICK);
+    if (st.phase === 'entering' || st.phase === 'waiting' || st.phase === 'hovering') {
+      if (m.riseAt !== null && t >= m.riseAt) {
+        joinCall(sim, w, st.id);
+      } else if (st.phase === 'hovering') {
+        const spot = hoverPoint(sim, m.hoverSlot);
+        walk(sim, w, crowdAt, st.id, spot);
+        if (roll(sim, w) < 0.25 * TICK) speak(sim, w, st.id, 'hovering');
+      } else if (st.phase === 'entering' && walk(sim, w, crowdAt, st.id, flight.world.spots[m.spot])) {
+        st.phase = 'waiting';
+        st.heading = Math.PI / 2;
+      }
+    }
+    if (st.phase === 'lining') lining.push(st.id);
+  }
+  const queueing = [...lining, ...w.line];
+  if (queueing.length > 0 && roll(sim, w) < 0.4 * TICK) {
+    speak(sim, w, queueing[Math.floor(roll(sim, w) * queueing.length)], 'queueing');
+  }
+  stepLine(sim, w);
+  stepDesk(sim, w);
+  stepLining(sim, w, crowdAt, lining);
+}
+
+function arrive(sim: Sim, w: Internal, i: number): void {
+  const m = w.minds[i];
+  emit(sim, 'arrived', i);
+  if (has(sim, i, 'sprinter')) {
+    feel(sim, w, i, 'rushed', MOOD.rushed);
+    speak(sim, w, i, 'sprinting');
+  }
+  if (m.group <= sim.calledGroup || (m.jumpAt >= 0 && m.jumpAt === sim.calledGroup)) {
+    m.late = true;
+    sim.passengers[i].phase = 'lining';
+  } else {
+    findPlace(sim, w, i);
+  }
+}
+
+/** Heads for a free spot, or for the desk area if this passenger hovers. */
+export function findPlace(sim: Sim, w: Internal, i: number): void {
+  const m = w.minds[i];
+  const st = sim.passengers[i];
+  if (m.hoverSlot >= 0) {
+    st.phase = 'hovering';
+    emit(sim, 'hovering', i);
+    return;
+  }
+  st.phase = 'entering';
+  const { spots } = sim.flight.world;
+  const free = spots.map((_, k) => k).filter((k) => !w.spotTaken[k]);
+  const chairs = free.filter((k) => spots[k].kind === 'chair');
+  const options = chairs.length > 0 ? chairs : free;
+  const { partyId } = sim.flight.crowd[i];
+  const friend = partyId === null ? undefined
+    : sim.flight.crowd.find((p) => p.id !== i && p.partyId === partyId && w.minds[p.id].spot >= 0);
+  if (friend) {
+    const near = spots[w.minds[friend.id].spot];
+    const far = (k: number) => Math.hypot(spots[k].x - near.x, spots[k].y - near.y);
+    m.spot = options.reduce((best, k) => (far(k) < far(best) ? k : best), options[0]);
+  } else {
+    m.spot = options[Math.floor(m.spotRoll * options.length)];
+  }
+  w.spotTaken[m.spot] = true;
+}
+
+/** Hoverers clump beside the head of the line and creep closer until boarding opens. */
+export function hoverPoint(sim: Sim, slot: number): Point {
+  const { hover } = sim.flight.world;
+  const back = 1 - Math.min(1, sim.t / Math.max(TICK, sim.flight.boardingOpensAt));
+  return {
+    x: hover.x - 0.3 - Math.floor(slot / 3) * BODY_GAP - 1.6 * back,
+    y: hover.y + ((slot % 3) - 1) * BODY_GAP - 0.9 * back,
+  };
+}
+
+function joinCall(sim: Sim, w: Internal, i: number): void {
+  const m = w.minds[i];
+  m.riseAt = null;
+  if (m.spot >= 0) w.spotTaken[m.spot] = false;
+  m.spot = -1;
+  sim.passengers[i].phase = 'lining';
+}
+
+function stepCalls(sim: Sim, w: Internal): void {
+  const next = sim.calledGroup + 1;
+  if (sim.t < sim.flight.boardingOpensAt || next >= sim.plan.groups.length || sim.t < w.callDoneAt) return;
+  let left = 0;
+  for (const st of sim.passengers) {
+    const m = w.minds[st.id];
+    if (m.group >= next || st.phase === 'away' || st.scannedAt !== null) continue;
+    if (m.riseAt !== null || (st.phase === 'lining' && !m.late) || ++left > CALL_NEXT_AT) return;
+  }
+  const { label } = sim.plan.groups[next];
+  sim.calledGroup = next;
+  w.callDoneAt = sim.t + sim.plan.callSeconds;
+  sim.announcement = { text: announce(label, next), until: w.callDoneAt };
+  emit(sim, 'groupCalled', null, label);
+  for (const st of sim.passengers) {
+    const m = w.minds[st.id];
+    const waiting = st.phase === 'entering' || st.phase === 'waiting' || st.phase === 'hovering';
+    if (waiting && (m.group === next || m.jumpAt === next)) m.riseAt = w.callDoneAt + m.riseDelay;
+  }
+}
+
+// ---------- Walking in the lounge ----------
+
+const cell = (x: number, y: number) => Math.floor(x) * 1000 + Math.floor(y);
+
+function bucketCrowd(sim: Sim): Map<number, number[]> {
+  const buckets = new Map<number, number[]>();
+  for (const st of sim.passengers) {
+    if (st.phase === 'away' || st.scannedAt !== null) continue;
+    const key = cell(st.x, st.y);
+    const bucket = buckets.get(key);
+    if (bucket) bucket.push(st.id);
+    else buckets.set(key, [st.id]);
+  }
+  return buckets;
+}
+
+function pace(sim: Sim, w: Internal, i: number): number {
+  return w.minds[i].speed * (has(sim, i, 'sprinter') ? RUN_FACTOR : 1);
+}
+
+/** Walks straight at the target, side-stepping bodies in the way. Never loses forward progress, so it always arrives. */
+function walk(sim: Sim, w: Internal, crowdAt: Map<number, number[]>, i: number, to: Point): boolean {
+  const st = sim.passengers[i];
+  const dx = to.x - st.x;
+  const dy = to.y - st.y;
+  const d = Math.hypot(dx, dy);
+  const step = pace(sim, w, i) * TICK;
+  if (d > 0.01) st.heading = Math.atan2(dy, dx);
+  if (d <= step) {
+    st.x = to.x;
+    st.y = to.y;
+    return true;
+  }
+  const ux = dx / d;
+  const uy = dy / d;
+  let side = 0;
+  if (d > 0.9) {
+    for (let cx = -1; cx <= 1; cx++) {
+      for (let cy = -1; cy <= 1; cy++) {
+        for (const j of crowdAt.get(cell(st.x + cx, st.y + cy)) ?? []) {
+          if (j === i) continue;
+          const ox = sim.passengers[j].x - st.x;
+          const oy = sim.passengers[j].y - st.y;
+          if (ox * ox + oy * oy > ELBOW_ROOM * ELBOW_ROOM || ox * ux + oy * uy < 0) continue;
+          const cross = ux * oy - uy * ox;
+          side += cross > 0 || (cross === 0 && i < j) ? -1 : 1;
+        }
+      }
+    }
+  }
+  side = Math.sign(side);
+  const forward = side === 0 ? 1 : 0.8;
+  st.x += (ux * forward - uy * 0.6 * side) * step;
+  st.y += (uy * forward + ux * 0.6 * side) * step;
+  return false;
+}
+
+// ---------- The line ----------
+
+/** Where the next person at the desk can stand, given how far the last one has got into the bridge. */
+const frontPlace = (w: Internal) => Math.max(0, BODY_GAP - w.tailS);
+
+function nextPlace(w: Internal): number {
+  return w.line.length === 0 ? frontPlace(w) : w.minds[w.line[w.line.length - 1]].qs + BODY_GAP;
+}
+
+function joinLine(sim: Sim, w: Internal, i: number): void {
+  w.minds[i].qs = nextPlace(w);
+  w.line.push(i);
+  sim.passengers[i].phase = 'inLine';
+}
+
+function stepLining(sim: Sim, w: Internal, crowdAt: Map<number, number[]>, lining: number[]): void {
+  if (lining.length === 0) return;
+  const { queue } = sim.flight.world;
+  const follows = (i: number) => {
+    const { adult } = w.minds[i];
+    return adult !== null && sim.passengers[adult].phase === 'lining';
+  };
+  const end = pointAt(queue, nextPlace(w));
+  const far = lining.map((i) => Math.hypot(sim.passengers[i].x - end.x, sim.passengers[i].y - end.y));
+  const order = lining
+    .map((i, k) => ({ i, d: far[k] }))
+    .filter(({ i }) => !follows(i))
+    .sort((a, b) => a.d - b.d || a.i - b.i);
+  const children = lining.filter(follows);
+
+  // Everyone aims for the place they expect to get, nearest first.
+  let place = nextPlace(w);
+  let open = true;
+  for (const { i } of order) {
+    const st = sim.passengers[i];
+    const to = pointAt(queue, place);
+    walk(sim, w, crowdAt, i, to);
+    open &&= Math.hypot(st.x - to.x, st.y - to.y) < ARRIVED_AT_LINE;
+    if (open) joinLine(sim, w, i);
+    place += BODY_GAP;
+    for (const c of children) {
+      if (w.minds[c].adult !== i) continue;
+      place += BODY_GAP;
+      if (open) joinLine(sim, w, c);
+      else walk(sim, w, crowdAt, c, { x: st.x + 0.4, y: st.y - 0.4 });
+    }
+  }
+}
+
+function stepLine(sim: Sim, w: Internal): void {
+  let front = frontPlace(w);
+  for (const i of w.line) {
+    const m = w.minds[i];
+    const st = sim.passengers[i];
+    if (m.qs > front) m.qs = Math.max(front, m.qs - pace(sim, w, i) * TICK);
+    const to = pointAt(sim.flight.world.queue, m.qs);
+    moveBody(st, to.x, to.y);
+    st.heading = to.heading + Math.PI;
+    front = m.qs + BODY_GAP;
+  }
+}
+
+// ---------- The desk ----------
+
+function stepDesk(sim: Sim, w: Internal): void {
+  const { rulebook, t } = sim;
+  const { gate } = sim.flight.world;
+  const i = w.line[0];
+  if (i === undefined) return;
+  const m = w.minds[i];
+  const st = sim.passengers[i];
+  const bag = st.carrying ? sim.flight.crowd[i].carryOn : null;
+
+  if (st.phase === 'inLine') {
+    if (m.qs > EPS || Math.hypot(st.x - gate.x, st.y - gate.y) > 0.3) return;
+    st.phase = 'atDesk';
+    m.desk = m.group > sim.calledGroup ? 'refuse' : 'scan';
+    m.until = t + SECONDS.scan + (m.desk === 'scan' && bag && rulebook.bags.sizer ? SECONDS.sizer : 0);
+    return;
+  }
+  if (t < m.until) {
+    // Plain scanning and the sizer are the airline's doing. Only a passenger's own trouble is blamed on them.
+    if (m.desk !== 'scan') for (const j of w.line) if (j !== i) charge(sim, w, i, 'desk', j, TICK);
+    return;
+  }
+  if (m.desk === 'refuse') {
+    if (m.group <= sim.calledGroup) { // their group was called while they argued
+      st.phase = 'inLine';
+      return;
+    }
+    emit(sim, 'wrongGroup', i);
+    feel(sim, w, i, 'confused', MOOD.confused);
+    speak(sim, w, i, 'confused');
+    m.jumpAt = -1;
+    w.line.shift();
+    findPlace(sim, w, i);
+    return;
+  }
+  const { carryOnLimit, sizer } = rulebook.bags;
+  if (bag && ((sizer && bag.size === 3) || (carryOnLimit !== null && w.carryOnsAboard >= carryOnLimit))) {
+    st.carrying = false;
+    st.bag = 'hold';
+    m.desk = 'tag';
+    m.until = t + SECONDS.gateCheckTag;
+    const oversized = sizer && bag.size === 3;
+    emit(sim, 'bagChecked', i, oversized ? 'oversized' : 'limit');
+    feel(sim, w, i, 'bagTaken', oversized ? MOOD.bagTaken : MOOD.goodBagTaken);
+    speak(sim, w, i, 'bagTaken');
+    return;
+  }
+
+  if (bag) w.carryOnsAboard++;
+  st.scannedAt = t;
+  emit(sim, 'scanned', i);
+  annoyPassedOver(sim, w, i);
+  w.line.shift();
+  st.phase = 'walking';
+  st.s = 0;
+  m.dir = 1;
+  m.want = 1;
+  m.goal = sim.flight.world.rowS[(st.carrying && m.hogRow > 0 ? m.hogRow : sim.flight.crowd[i].seat.row) - 1];
+  w.tailS = 0;
+}
+
+function annoyPassedOver(sim: Sim, w: Internal, jumper: number): void {
+  const { crowd } = sim.flight;
+  const me = crowd[jumper];
+  const excused = has(sim, jumper, 'withKids') || has(sim, jumper, 'needsTime');
+  const passed: number[] = [];
+  for (const st of sim.passengers) {
+    const p = crowd[st.id];
+    if (st.scannedAt !== null || st.phase === 'away' || me.arrivesAt - p.arrivesAt < LINE_JUMP.noticedAfter) continue;
+    if (p.partyId !== null && p.partyId === me.partyId) continue;
+    passed.push(st.id);
+    const m = w.minds[st.id];
+    const loss = excused ? MOOD.lineJumpedExcused : MOOD.lineJumped;
+    m.jumpLoss -= feel(sim, w, st.id, 'lineJumped', loss, LINE_JUMP.maxLoss - m.jumpLoss);
+  }
+  if (passed.length === 0) return;
+  emit(sim, 'lineJumped', jumper, `${passed.length}`);
+  if (!excused) speak(sim, w, passed[Math.floor(roll(sim, w) * passed.length)], 'lineJumped');
+}

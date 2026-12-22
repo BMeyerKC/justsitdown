@@ -1,11 +1,47 @@
 import type { Flight } from './types.ts';
+import { makeCrowd } from './crowd.ts';
+import { makeWorld } from './world.ts';
 
-/** The first playable flight: a 50-seat regional jet with a fixed crowd. */
-export function regionalFlight(): Flight {
-  throw new Error('not built');
+/** The first playable flight: a 50-seat regional jet with a fixed crowd. The default seed was picked out of 1000 because rules rank clearly on it. */
+export function regionalFlight(seed = 459): Flight {
+  const world = makeWorld({ rows: 13, left: ['A', 'B'], right: ['C', 'D'], lastRowLeftOnly: true });
+  const boardingOpensAt = 18;
+  const departsAt = boardingOpensAt + 180; // 30 airline minutes
+  return {
+    id: 'regional',
+    name: 'Flight 218 to Omaha',
+    planeName: 'Bombastic SeeJay 200',
+    world,
+    crowd: makeCrowd(world, seed, boardingOpensAt, departsAt),
+    seed,
+    boardingOpensAt,
+    departsAt,
+    // Boarding with no rules just passes. Each star needs a better plan, see scripts/playtest.ts.
+    moodFloor: 60,
+    starSpareSeconds: 15,
+    starMood: 75,
+    maxCards: 5,
+  };
 }
 
 /** A 402-seat plane used to prove that the browser can handle the biggest crowd. */
 export function stressFlight(): Flight {
-  throw new Error('not built');
+  const world = makeWorld({ rows: 67, left: ['A', 'B', 'C'], right: ['D', 'E', 'F'] });
+  const seed = 402;
+  const boardingOpensAt = 18;
+  const departsAt = 1360; // one aisle needs about 1215 with no rules
+  return {
+    id: 'stress',
+    name: 'Flight 402 to Everywhere',
+    planeName: 'Airbustle Corridor 402',
+    world,
+    crowd: makeCrowd(world, seed, boardingOpensAt, departsAt),
+    seed,
+    boardingOpensAt,
+    departsAt,
+    moodFloor: 55,
+    starSpareSeconds: 30,
+    starMood: 68,
+    maxCards: 5,
+  };
 }

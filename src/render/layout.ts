@@ -1,0 +1,120 @@
+// Pure helpers for the renderer: camera, interpolation, jam heads, picking and bubble placement.
+import type { Point, Rect } from '../sim/types.ts';
+
+/** screen = world * scale + (x, y) */
+export interface Camera { x: number; y: number; scale: number }
+
+/** Shows the whole world, centred in `view`. */
+export function fitCamera(world: { width: number; height: number }, view: Rect): Camera {
+  const scale = Math.max(1, Math.min(view.w / world.width, view.h / world.height));
+  return {
+    scale,
+    x: view.x + (view.w - world.width * scale) / 2,
+    y: view.y + (view.h - world.height * scale) / 2,
+  };
+}
+
+/** Zooms while keeping the world point under the cursor still. */
+export function zoomAt(cam: Camera, cursor: Point, factor: number, min: number, max: number): Camera {
+  const scale = Math.min(max, Math.max(min, cam.scale * factor));
+  const k = scale / cam.scale;
+  return { scale, x: cursor.x - (cursor.x - cam.x) * k, y: cursor.y - (cursor.y - cam.y) * k };
+}
+
+/** Keeps at least `margin` px of the world inside the view, so it cannot be dragged out of sight. */
+export function clampCamera(cam: Camera, world: { width: number; height: number }, view: Rect, margin = 120): Camera {
+  const clamp = (at: number, size: number, start: number, length: number) =>
+    Math.min(start + length - margin, Math.max(start + margin - size, at));
+  return {
+    scale: cam.scale,
+    x: clamp(cam.x, world.width * cam.scale, view.x, view.w),
+    y: clamp(cam.y, world.height * cam.scale, view.y, view.h),
+  };
+}
+
+/** How far to go from the last position we saw to the current one, when `ticks` sim steps lie between them. */
+export function tickProgress(alpha: number, ticks: number): number {
+  return Math.max(0, 1 - (1 - alpha) / Math.max(1, ticks));
+}
+
+/** Moves `k` of the way to angle `to`, the short way round. */
+export function turnToward(from: number, to: number, k: number): number {
+  const diff = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+  return from + diff * k;
+}
+
+/** Passengers who hold up others without being held up themselves. In a stand-off the lowest id is picked. */
+export function jamHeads(passengers: readonly { id: number; blockedBy: number | null }[]): Set<number> {
+  const heads = new Set<number>();
+  const visited = new Set<number>();
+  for (const p of passengers) {
+    if (p.blockedBy === null) continue;
+    const walk = new Set<number>();
+    let at = p.id;
+    for (let next: number | null = p.blockedBy; next !== null && !visited.has(at); next = passengers[at].blockedBy) {
+      visited.add(at);
+      walk.add(at);
+      at = next;
+    }
+    if (passengers[at].blockedBy === null) {
+      heads.add(at);
+    } else if (walk.has(at)) {
+      // Everyone from `at` onwards is on a loop.
+      heads.add(Math.min(...[...walk].slice([...walk].indexOf(at))));
+    }
+  }
+  return heads;
+}
+
+export function pickNearest(items: Iterable<Point & { id: number }>, at: Point, radius: number): number | null {
+  let best: number | null = null;
+  let bestD = radius;
+  for (const item of items) {
+    const d = Math.hypot(item.x - at.x, item.y - at.y);
+    if (d <= bestD) {
+      bestD = d;
+      best = item.id;
+    }
+  }
+  return best;
+}
+
+export interface BubbleBox {
+  /** Point on screen that the bubble talks from. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Slot used last frame, -1 for a new bubble. */
+  slot: number;
+}
+
+const BUBBLE_GAP = 16; // px between the speaker and the bubble, room for the tail
+
+/** Places bubbles in order; each takes the first slot around its speaker that overlaps earlier ones least. */
+export function layoutBubbles(boxes: readonly BubbleBox[], view: Rect): { x: number; y: number; slot: number }[] {
+  const placed: Rect[] = [];
+  return boxes.map((b) => {
+    let best = { x: 0, y: 0, slot: 0 };
+    let bestCost = Infinity;
+    for (let slot = 0; slot < 15; slot++) {
+      const level = Math.floor(slot / 3);
+      const shift = [0, -0.42, 0.42][slot % 3];
+      const top = level < 4 ? b.y - BUBBLE_GAP - b.h - level * (b.h + 6) : b.y + BUBBLE_GAP * 2.5;
+      const x = Math.max(view.x, Math.min(view.x + view.w - b.w, b.x + (shift - 0.5) * b.w));
+      const y = Math.max(view.y, Math.min(view.y + view.h - b.h, top));
+      let overlap = 0;
+      for (const p of placed) {
+        overlap += Math.max(0, Math.min(x + b.w, p.x + p.w) - Math.max(x, p.x)) * Math.max(0, Math.min(y + b.h, p.y + p.h) - Math.max(y, p.y));
+      }
+      // Staying put is worth a few slots, otherwise bubbles flicker between places as people walk.
+      const cost = overlap + slot * 4 - (slot === b.slot ? 30 : 0);
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = { x, y, slot };
+      }
+    }
+    placed.push({ x: best.x, y: best.y, w: b.w, h: b.h });
+    return best;
+  });
+}

@@ -1,0 +1,154 @@
+import { makeRng } from '../rng.ts';
+import { BODY_SPEED, BUBBLE, TICK } from '../tuning.ts';
+import type { JamCause, MoodReason, PassengerState, Seat, Sim, SimEventType, Trait } from '../types.ts';
+import { say, type Line } from '../voice.ts';
+
+export const EPS = 1e-6;
+
+type LogEntry = PassengerState['moodLog'][number];
+
+/** What the engine knows about a passenger beyond the public state. */
+export interface Mind {
+  group: number;
+  /** m/s. Families share the pace of their slowest member. */
+  speed: number;
+  /** The adult this child stays behind. */
+  adult: number | null;
+  /** Earlier group whose call this passenger wrongly answers, or -1. */
+  jumpAt: number;
+  riseDelay: number;
+  riseAt: number | null;
+  /** Arrived after their group was called. */
+  late: boolean;
+  spotRoll: number;
+  spot: number;
+  hoverSlot: number;
+  /** Distance from the front along world.queue. */
+  qs: number;
+  desk: 'scan' | 'tag' | 'refuse';
+  /** Busy (scanning, stowing, folding...) until this time. */
+  until: number;
+
+  /** Lane on the route: 1 with the flow, -1 against it, 0 tucked aside waiting for a gap. */
+  dir: -1 | 0 | 1;
+  want: -1 | 1;
+  goal: number;
+  lat: number;
+  hogRow: number; // 0 when not hogging
+  bin: number;
+  forcing: boolean;
+  personal: boolean;
+  fold: boolean;
+  goesFirst: boolean; // restroom on reaching the row rather than after sitting
+  needsRestroom: boolean;
+  restroomDelay: number;
+  restroomAt: number | null;
+  inSeat: boolean;
+  /** Why they are walking against the flow, for blame. */
+  errand: JamCause;
+  /** Who they are squeezing past right now, or -1. */
+  squeezedBy: number;
+  /** Share of this tick lost to someone else, and the head of that jam. */
+  lost: number;
+  head: number;
+  blockedFor: number;
+
+  jumpLoss: number;
+  spokeAt: number;
+  running: { waiting?: LogEntry; blocked?: LogEntry };
+}
+
+/** Plain data only, so two runs can be compared deeply. */
+export interface Internal {
+  tick: number;
+  minds: Mind[];
+  seatOf: Seat[];
+  /** bins index by row, then side. -1 when that row has no such bin. */
+  binAt: { left: number; right: number }[];
+  spotTaken: boolean[];
+  line: number[];
+  callDoneAt: number;
+  carryOnsAboard: number;
+  /** Everyone on the route this tick. */
+  lane: number[];
+  /** How far the last person has got into the bridge. The desk waits for them to clear it. */
+  tailS: number;
+  restroomUser: number;
+  jamIndex: Map<number, { index: number; victims: Set<number> }>;
+  bubbleEnds: number[];
+  rolls: number;
+  missed: boolean;
+}
+
+export const has = (sim: Sim, i: number, trait: Trait) => sim.flight.crowd[i].traits.includes(trait);
+
+/** Cosmetic randomness only: what is said and by whom. Behaviour is rolled once, in createSim. */
+export function roll(sim: Sim, w: Internal): number {
+  return makeRng(sim.flight.seed + 7919 * ++w.rolls).next();
+}
+
+export function emit(sim: Sim, type: SimEventType, passengerId: number | null, detail?: string): void {
+  sim.events.push(detail === undefined ? { t: sim.t, type, passengerId } : { t: sim.t, type, passengerId, detail });
+}
+
+export function speak(sim: Sim, w: Internal, i: number, line: Line): void {
+  const m = w.minds[i];
+  w.bubbleEnds = w.bubbleEnds.filter((end) => end > sim.t);
+  if (w.bubbleEnds.length >= BUBBLE.atOnce || sim.t - m.spokeAt < BUBBLE.perPassenger) return;
+  const until = sim.t + BUBBLE.seconds;
+  m.spokeAt = sim.t;
+  w.bubbleEnds.push(until);
+  sim.passengers[i].bubble = { text: say(line, Math.floor(roll(sim, w) * 1000)), until };
+}
+
+/** Changes mood and returns the change that was applied. Losses are bigger for the impatient. */
+export function feel(sim: Sim, w: Internal, i: number, reason: MoodReason, amount: number, most = Infinity): number {
+  const st = sim.passengers[i];
+  const scaled = amount < 0 ? Math.max(-most, amount * (1.5 - sim.flight.crowd[i].patience)) : amount;
+  if (scaled === 0) return 0;
+  // Logged even when mood cannot go any lower: the inspector and recap read what happened from here.
+  const mood = Math.min(100, Math.max(0, st.mood + scaled));
+  const delta = mood - st.mood;
+  st.mood = mood;
+  if (reason === 'waiting' || reason === 'blocked') {
+    const { running } = w.minds[i];
+    const entry = running[reason];
+    if (entry) entry.delta += delta;
+    else st.moodLog.push((running[reason] = { t: sim.t, delta, reason }));
+  } else {
+    st.moodLog.push({ t: sim.t, delta, reason });
+  }
+  return delta;
+}
+
+export function charge(sim: Sim, w: Internal, head: number, cause: JamCause, victim: number, seconds: number): void {
+  const key = head * CAUSES.length + CAUSES.indexOf(cause);
+  let entry = w.jamIndex.get(key);
+  if (!entry) {
+    entry = { index: sim.jams.length, victims: new Set() };
+    w.jamIndex.set(key, entry);
+    sim.jams.push({ passengerId: head, cause, startedAt: sim.t, personSeconds: 0, victims: [] });
+  }
+  const jam = sim.jams[entry.index];
+  jam.personSeconds += seconds;
+  if (!entry.victims.has(victim)) {
+    entry.victims.add(victim);
+    jam.victims.push(victim);
+  }
+}
+
+const CAUSES: JamCause[] = [
+  'stowing', 'folding', 'forcingBag', 'findingBin', 'bagToDoor', 'restroom', 'seatShuffle', 'sittingDown', 'slowWalking', 'desk',
+];
+
+/** Moves the drawn body towards a point at a limited speed. True on arrival. */
+export function moveBody(st: PassengerState, x: number, y: number, speed = BODY_SPEED): boolean {
+  const dx = x - st.x;
+  const dy = y - st.y;
+  const d = Math.hypot(dx, dy);
+  const step = speed * TICK;
+  const k = d <= step ? 1 : step / d;
+  st.x += dx * k;
+  st.y += dy * k;
+  return k === 1;
+}

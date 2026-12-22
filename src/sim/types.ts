@@ -70,7 +70,7 @@ export type HiddenTrait = 'folder' | 'hoverer' | 'binHog' | 'sprinter' | 'restro
 export type Trait = VisibleTrait | HiddenTrait;
 
 export interface Look {
-  body: 'slim' | 'average' | 'wide' | 'small'; // small = child
+  body: 'slim' | 'average' | 'wide' | 'small'; // small = child, who follows an adult of the same party
   skin: number; // 0xRRGGBB
   hair: number;
   hairStyle: 'short' | 'long' | 'bun' | 'bald' | 'curly' | 'cap';
@@ -90,7 +90,7 @@ export interface Passenger {
   look: Look;
   seat: { row: number; letter: string };
   partyId: number | null;
-  arrivesAt: number; // watch seconds from the start of the sim; 0 = already at the gate
+  arrivesAt: number; // watch seconds from the start of the sim; 0 = already at the gate, in no known order
   walkSpeed: number; // m/s
   /** Multiplier on stowing time. 1 is typical, higher is slower. */
   fumble: number;
@@ -137,7 +137,7 @@ export type CardAction =
 
 export interface RuleCard {
   id: string;
-  /** All selectors must match. 1 or 2 of them. */
+  /** All selectors must match. 1 or 2 of them; for all passengers use 'everyone', not an empty list. */
   who: Selector[];
   action: CardAction;
 }
@@ -169,7 +169,7 @@ export interface BoardingPlan {
   groupIndexOf: number[];
   /** 0..1 chance that a passenger lines up with the wrong group or has to ask. */
   confusion: number;
-  /** Watch seconds the agent needs to announce each group. */
+  /** Watch seconds the agent needs to announce one group. */
   callSeconds: number;
 }
 
@@ -201,7 +201,10 @@ export type MoodReason =
 
 export type JamCause =
   | 'stowing' | 'folding' | 'forcingBag' | 'findingBin' | 'bagToDoor'
-  | 'restroom' | 'seatShuffle' | 'sittingDown' | 'slowWalking' | 'desk';
+  | 'restroom'
+  | 'seatShuffle' // charged to the passenger who needs to get in
+  | 'sittingDown' | 'slowWalking'
+  | 'desk'; // tagging a bag or sending someone back; plain scans and the sizer are nobody's fault
 
 export interface PassengerState {
   id: number;
@@ -217,9 +220,9 @@ export interface PassengerState {
   /** Where the carry-on ended up. */
   bag: 'none' | 'withOwner' | 'bin' | 'hold';
   bagBin: { row: number; side: Side } | null;
-  /** Arc length on world.route once past the desk, else null. */
+  /** Arc length on world.route while on the jet bridge or in the aisle, else null. */
   s: number | null;
-  /** Direct blocker right now, or null. */
+  /** Who is directly in the way on the route, or null. Waiting in the line or for a seatmate does not count. */
   blockedBy: number | null;
   /** Speech bubble; hide once sim.t > until. */
   bubble: { text: string; until: number } | null;
@@ -228,9 +231,13 @@ export interface PassengerState {
 }
 
 export type SimEventType =
-  | 'arrived' | 'groupCalled' | 'wrongGroup' | 'scanned' | 'bagChecked' | 'stowed'
-  | 'binFull' | 'bagRejected' | 'folding' | 'restroom' | 'lineJumped' | 'seatShuffle'
-  | 'seated' | 'allSeated' | 'departureMissed';
+  | 'arrived' // only for people who were not at the gate from the start
+  | 'hovering' | 'groupCalled' | 'wrongGroup' | 'scanned'
+  | 'bagChecked' // detail is 'oversized' or 'limit'
+  | 'stowed' | 'binFull' | 'bagRejected' | 'folding' | 'restroom' | 'seatShuffle'
+  | 'lineJumped' // by passengerId; detail is how many people they passed
+  | 'seated' // again after a restroom trip
+  | 'allSeated' | 'departureMissed';
 
 export interface SimEvent {
   t: number;
@@ -256,7 +263,7 @@ export interface Sim {
   plan: BoardingPlan;
   t: number;
   passengers: PassengerState[]; // index = passenger id
-  /** Used capacity per world.bins index. */
+  /** Used capacity per world.bins index. Space is claimed when a bin is chosen, a moment before the bag is in it. */
   binUsed: number[];
   /** Index into plan.groups of the latest group called, -1 before boarding opens. */
   calledGroup: number;

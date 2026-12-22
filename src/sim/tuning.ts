@@ -14,36 +14,70 @@ export const BIN_CAPACITY = 3;
 export const BODY_GAP = 0.62;
 /** Speed multiplier while squeezing past someone. */
 export const SQUEEZE_SPEED = 0.3;
+/** Speed multiplier for sprinters in the lounge. */
+export const RUN_FACTOR = 1.8;
+/** Hard limit on how fast a drawn body moves (m/s), so nobody ever teleports. */
+export const BODY_SPEED = 3;
+/** Distance at which people in the lounge side-step each other. */
+export const ELBOW_ROOM = 0.55;
+/** Close enough to a place in the line to have joined it. */
+export const ARRIVED_AT_LINE = 0.12;
+/** Sideways step when squeezing past in the aisle. */
+export const SIDE_STEP = 0.2;
+/** Spacing of people drawn waiting side by side for a gap in the aisle. */
+export const SIDE_BY_SIDE = 0.5;
+/** How far beyond the edge of the aisle someone must be to stop blocking it. */
+export const CLEAR_OF_AISLE = 0.08;
 
 export const SECONDS = {
-  scan: 0.7,
-  sizer: 1.1, // added per carry-on when the sizer is on
-  gateCheckTag: 1.6, // tagging a bag at the desk
-  stow: 3, // times fumble and a bag-size factor
+  scan: 0.6,
+  sizer: 0.9, // added per carry-on when the sizer is on
+  gateCheckTag: 3.5, // tagging a bag at the desk
+  stow: 3.1, // times fumble and a bag-size factor
   personalItem: 0.8,
   fold: 6,
   forceBag: 5, // trying to jam in a bag that will not fit
   handBag: 2,
   restroom: 9,
-  shufflePerSeatmate: 2.6,
+  shufflePerSeatmate: 5,
   sitDown: 0.9,
+  complainAfter: 5, // of standing still on the route
 } as const;
+/** Multiplies stowing time, by bag size. */
+export const STOW_FACTOR = { 1: 0.8, 2: 1.2 } as const;
+/** Seconds a restroom runner lasts after sitting down. */
+export const RESTROOM_DELAY = { min: 3, max: 20 } as const;
+export const BUBBLE = { seconds: 2.5, atOnce: 5, perPassenger: 6 } as const;
 
 export const MOOD = {
-  start: 80,
-  lineJumped: -3, // per jump
-  lineJumpedExcused: -0.6, // passed by someone with an obvious reason
+  start: 82,
+  lineJumped: -4, // per jump
+  lineJumpedExcused: -0.3, // passed by someone with an obvious reason
   waitingPerSecond: -0.04, // at the gate after boarding opens
   blockedPerSecond: -0.35, // stuck on the route
   confused: -6,
-  bagTaken: -10,
+  bagTaken: -10, // too big, and they knew it
+  goodBagTaken: -26, // it would have fitted
   bagRejected: -14,
   squeezed: -2,
   climbedOver: -2,
   rushed: -4,
   seated: 6,
 } as const;
+/** People only mind being passed by someone who came this many seconds after them, and only up to a total loss. */
+export const LINE_JUMP = { noticedAfter: 10, maxLoss: 25 } as const;
+
+export type MoodLevel = 'content' | 'coping' | 'annoyed' | 'furious';
+export const moodLevel = (mood: number): MoodLevel =>
+  mood >= 70 ? 'content' : mood >= 50 ? 'coping' : mood >= 30 ? 'annoyed' : 'furious';
 
 /** Chance per extra boarding group and per card that someone gets it wrong. */
 export const CONFUSION = { perGroup: 0.025, perCard: 0.01, freeGroups: 2, freeCards: 2, max: 0.35 } as const;
+/** Seconds to announce one group. Groups beyond CONFUSION.freeGroups make every announcement longer. */
 export const CALL_SECONDS = { base: 1.5, perExtraGroup: 0.4 } as const;
+/** The next group is called when this many of the earlier ones are left to scan. */
+export const CALL_NEXT_AT = 8;
+/** Longest time someone takes to get up after their group is called. */
+export const RISE_DELAY_MAX = 4;
+/** Chance that a hoverer answers an earlier group's call, whatever the rulebook. */
+export const HOVERER_JUMP_CHANCE = 1 / 3;

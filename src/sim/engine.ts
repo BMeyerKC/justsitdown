@@ -1,15 +1,160 @@
-import type { Flight, Rulebook, Sim } from './types.ts';
+import { stepAisle } from './engine/aisle.ts';
+import { findPlace, hoverPoint, stepGate } from './engine/gate.ts';
+import { emit, type Internal, type Mind } from './engine/state.ts';
+import { makeRng } from './rng.ts';
+import { compileRulebook } from './rules.ts';
+import { GIVE_UP_AFTER, HOVERER_JUMP_CHANCE, MOOD, RESTROOM_DELAY, RISE_DELAY_MAX, TICK } from './tuning.ts';
+import type { Flight, Passenger, Rulebook, Sim } from './types.ts';
+import { seatOf } from './world.ts';
 
-export function createSim(_flight: Flight, _rulebook: Rulebook): Sim {
-  throw new Error('not built');
+export function createSim(flight: Flight, rulebook: Rulebook): Sim {
+  const { world, crowd } = flight;
+  const plan = compileRulebook(rulebook, flight);
+  const rng = makeRng(flight.seed);
+  const adults = crowd.map((p) => adultOf(p, crowd));
+  let hoverers = 0;
+
+  const minds = crowd.map((p, i): Mind => {
+    // Always the same draws per passenger, so a rule change never changes who people are.
+    const rolls = { jump: rng.next(), jumpTo: rng.next(), rise: rng.next(), spot: rng.next(), first: rng.next(), delay: rng.next() };
+    const hoverer = p.traits.includes('hoverer');
+    const adult = adults[i];
+    const group = plan.groupIndexOf[adult ?? i];
+    const family = crowd.filter((_, j) => (adults[j] ?? j) === (adult ?? i));
+    const jumps = family.length === 1 && group > 0
+      && rolls.jump < Math.max(plan.confusion, hoverer ? HOVERER_JUMP_CHANCE : 0);
+    return {
+      group,
+      speed: Math.min(...family.map((q) => q.walkSpeed)),
+      adult,
+      jumpAt: jumps ? Math.floor(rolls.jumpTo * group) : -1,
+      riseDelay: hoverer ? 0 : RISE_DELAY_MAX * rolls.rise,
+      riseAt: null,
+      late: false,
+      spotRoll: rolls.spot,
+      spot: -1,
+      hoverSlot: hoverer ? hoverers++ : -1,
+      qs: 0,
+      desk: 'scan',
+      until: 0,
+      dir: 1,
+      want: 1,
+      goal: 0,
+      lat: 0,
+      hogRow: p.traits.includes('binHog') && !rulebook.bags.ownRowOnly && p.carryOn !== null && p.carryOn.size < 3 ? 1 : 0,
+      bin: -1,
+      forcing: false,
+      personal: p.personalItem,
+      fold: p.traits.includes('folder'),
+      goesFirst: rolls.first < 0.5,
+      needsRestroom: p.traits.includes('restroomRunner'),
+      restroomDelay: RESTROOM_DELAY.min + rolls.delay * (RESTROOM_DELAY.max - RESTROOM_DELAY.min),
+      restroomAt: null,
+      inSeat: false,
+      errand: 'findingBin',
+      squeezedBy: -1,
+      lost: 0,
+      head: -1,
+      blockedFor: 0,
+      jumpLoss: 0,
+      spokeAt: -Infinity,
+      running: {},
+    };
+  });
+
+  const internal: Internal = {
+    tick: 0,
+    minds,
+    seatOf: crowd.map((p) => seatOf(world, p)),
+    binAt: [],
+    spotTaken: world.spots.map(() => false),
+    line: [],
+    callDoneAt: 0,
+    carryOnsAboard: 0,
+    lane: [],
+    tailS: Infinity,
+    restroomUser: -1,
+    jamIndex: new Map(),
+    bubbleEnds: [],
+    rolls: 0,
+    missed: false,
+  };
+  world.bins.forEach((bin, i) => ((internal.binAt[bin.row] ??= { left: -1, right: -1 })[bin.side] = i));
+
+  const sim: Sim = {
+    flight,
+    rulebook,
+    plan,
+    t: 0,
+    passengers: crowd.map((p) => ({
+      id: p.id,
+      phase: 'away',
+      x: world.entrance.x,
+      y: world.entrance.y,
+      heading: Math.PI,
+      mood: MOOD.start,
+      moodLog: [],
+      carrying: p.carryOn !== null,
+      bag: p.carryOn ? 'withOwner' : 'none',
+      bagBin: null,
+      s: null,
+      blockedBy: null,
+      bubble: null,
+      scannedAt: null,
+      seatedAt: null,
+    })),
+    binUsed: world.bins.map(() => 0),
+    calledGroup: -1,
+    announcement: null,
+    seatedCount: 0,
+    events: [],
+    jams: [],
+    finishedAt: null,
+    internal,
+  };
+
+  for (const p of crowd) {
+    if (p.arrivesAt > 0) continue;
+    findPlace(sim, internal, p.id);
+    const st = sim.passengers[p.id];
+    const { spot, hoverSlot } = minds[p.id];
+    const { x, y } = hoverSlot >= 0 ? hoverPoint(sim, hoverSlot) : world.spots[spot];
+    st.x = x;
+    st.y = y;
+    st.heading = Math.PI / 2;
+    if (hoverSlot < 0) st.phase = 'waiting';
+  }
+  return sim;
+}
+
+/** The grown-up a child walks behind, or null for everyone else. */
+function adultOf(p: Passenger, crowd: Passenger[]): number | null {
+  if (p.look.body !== 'small' || p.partyId === null) return null;
+  return crowd.find((q) => q.partyId === p.partyId && q.look.body !== 'small')?.id ?? null;
 }
 
 /** Advances the sim by exactly one TICK. Does nothing once finishedAt is set. */
-export function stepSim(_sim: Sim): void {
-  throw new Error('not built');
+export function stepSim(sim: Sim): void {
+  if (sim.finishedAt !== null) return;
+  const w = sim.internal as Internal;
+  sim.t = ++w.tick * TICK;
+  stepAisle(sim, w);
+  stepGate(sim, w);
+
+  if (sim.seatedCount === sim.passengers.length) {
+    emit(sim, 'allSeated', null);
+    sim.finishedAt = sim.t;
+    return;
+  }
+  if (!w.missed && sim.t >= sim.flight.departsAt) {
+    w.missed = true;
+    emit(sim, 'departureMissed', null);
+  }
+  if (sim.t >= sim.flight.departsAt + GIVE_UP_AFTER) sim.finishedAt = sim.t;
 }
 
 /** Steps until the sim finishes. */
-export function runToEnd(_sim: Sim): Sim {
-  throw new Error('not built');
+export function runToEnd(sim: Sim): Sim {
+  while (sim.finishedAt === null) stepSim(sim);
+  return sim;
 }
