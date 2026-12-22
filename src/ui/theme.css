@@ -26,7 +26,7 @@
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
-body { background: var(--sky); color: var(--ink); font: 15px/1.45 var(--font); overflow: hidden; }
+body { background: #bcc6cb; color: var(--ink); font: 15px/1.45 var(--font); overflow: hidden; }
 #app, #stage { position: fixed; inset: 0; }
 #stage canvas { display: block; }
 /* Panels opt back in to pointer events so the canvas stays clickable around them. */

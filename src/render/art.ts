@@ -8,7 +8,7 @@ export const U = 100;
 
 export const INK = '#1c2b4a';
 export const COLORS = {
-  sky: '#a9d8ea',
+  apron: '#bcc6cb',
   carpet: '#2f7f86',
   floor: '#f6f1e4',
   sign: '#ffc72c',
