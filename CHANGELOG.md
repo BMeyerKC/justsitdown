@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/BMeyerKC/justsitdown/compare/v0.4.0...v0.5.0) (2026-12-22)
+
+
+### Features
+
+* show progress wheels above passengers during timed actions ([#37](https://github.com/BMeyerKC/justsitdown/issues/37)) ([5f04e85](https://github.com/BMeyerKC/justsitdown/commit/5f04e851fa3a3f16c7909d1c014322090d33b36a))
+
 ## [0.4.0](https://github.com/BMeyerKC/justsitdown/compare/v0.3.0...v0.4.0) (2026-12-22)
 
 
