@@ -66,15 +66,8 @@ describe.each(puzzles.map((build) => [build().name, build()] as const))('%s', (_
   });
 
   it('just misses with no rules', () => {
-    const { spareSeconds, stars, averageMood } = board(emptyRulebook());
+    const { spareSeconds, stars } = board(emptyRulebook());
     expect(stars).toBe(0);
-    if (flight.id === 'shuttle' || flight.id === 'atlantic') {
-      // The restroom cutoff gets these flights out on time, but the crowd is still unhappy.
-      expect(spareSeconds).toBeGreaterThan(CLEAR.seconds);
-      expect(averageMood).toBeLessThan(flight.moodFloor);
-      expect(averageMood).toBeGreaterThan(flight.moodFloor - 2);
-      return;
-    }
     expect(spareSeconds).toBeLessThan(-CLEAR.seconds);
     expect(spareSeconds).toBeGreaterThan(-12); // under one airline minute
   });
@@ -103,8 +96,8 @@ it('sets a boarding window for each cabin size', () => {
     const flight = build();
     return [flight.crowd.length, flight.world.aisles.length, boardingMinutes(flight)];
   })).toEqual([
-    [19, 1, 5], [19, 1, 6], [50, 1, 12], [50, 1, 10], [50, 1, 11],
-    [80, 1, 13], [120, 1, 21], [174, 1, 27], [240, 2, 25], [330, 2, 33],
+    [19, 1, 5], [19, 1, 6], [50, 1, 11], [50, 1, 10], [50, 1, 11],
+    [80, 1, 13], [120, 1, 22], [174, 1, 27], [240, 2, 25], [330, 2, 33],
   ]);
 });
 

@@ -1,6 +1,6 @@
 // Everything before the jet bridge: waiting, calls, the line and the desk.
 import { pointAt } from '../geometry.ts';
-import { ARRIVED_AT_LINE, BODY_GAP, CALL, CUT_IN, ELBOW_ROOM, LINE_JUMP, MOOD, OUTINGS, RUN_FACTOR, SECONDS, TICK } from '../tuning.ts';
+import { ARRIVED_AT_LINE, BODY_GAP, CALL, CUT_IN, ELBOW_ROOM, GATHER, LINE_JUMP, MOOD, OUTINGS, RUN_FACTOR, SECONDS, TICK } from '../tuning.ts';
 import type { Point, Sim } from '../types.ts';
 import { announce } from '../voice.ts';
 import { charge, cheer, emit, EPS, feel, has, type Internal, moveBody, roll, speak, startTimer } from './state.ts';
@@ -25,6 +25,8 @@ export function stepGate(sim: Sim, w: Internal): void {
         joinCall(sim, w, st.id);
       } else if (st.phase === 'roaming') {
         stepOuting(sim, w, crowdAt, st.id);
+      } else if (st.phase === 'waiting' && m.gatherAt !== null && t >= m.gatherAt) {
+        gather(sim, w, st.id);
       } else if (st.phase === 'waiting' && m.habit && m.riseAt === null && t >= m.outAt) {
         startOuting(sim, w, st.id, flight.world.spots[m.spot].way.toReversed());
       } else if (st.phase === 'hovering') {
@@ -96,19 +98,36 @@ export function findPlace(sim: Sim, w: Internal, i: number): void {
   if (st.y > roundDesk(sim).y) m.way.unshift(roundDesk(sim)); // sent back from the line
 }
 
-/** Hoverers clump beside the head of the line and creep closer until boarding opens. */
+const hoverers = ({ flight: { crowd } }: Sim): number => crowd.filter((p) => p.traits.includes('hoverer')).length;
+
+/** Leaves the chair to stand by the desk, if there is still room. */
+function gather(sim: Sim, w: Internal, i: number): void {
+  const m = w.minds[i];
+  m.gatherAt = null;
+  const slot = Array.from({ length: GATHER.max }, (_, k) => hoverers(sim) + k).find((k) => w.minds.every((o) => o.hoverSlot !== k));
+  if (slot === undefined) return;
+  w.spotTaken[m.spot] = false;
+  m.way = sim.flight.world.spots[m.spot].way.toReversed();
+  m.spot = -1;
+  m.hoverSlot = slot;
+  sim.passengers[i].phase = 'hovering';
+}
+
+/** Hoverers clump beside the head of the line and creep closer until boarding opens. The next group gathers behind them. */
 export function hoverPoint(sim: Sim, slot: number): Point {
   const { hover } = sim.flight.world;
+  const uneven = slot < hoverers(sim) ? 0 : 0.1; // the next group does not stand in neat rows
   const back = 1 - Math.min(1, sim.t / Math.max(TICK, sim.flight.boardingOpensAt));
   return {
-    x: hover.x - 0.3 - Math.floor(slot / 3) * BODY_GAP - 1.6 * back,
-    y: hover.y + ((slot % 3) - 1) * BODY_GAP - 0.9 * back,
+    x: hover.x - 0.3 - Math.floor(slot / 3) * BODY_GAP - 1.6 * back + uneven * Math.sin(7 * slot),
+    y: hover.y + ((slot % 3) - 1) * BODY_GAP - 0.9 * back + uneven * Math.sin(11 * slot),
   };
 }
 
 function joinCall(sim: Sim, w: Internal, i: number): void {
   const m = w.minds[i];
   m.riseAt = null;
+  if (!has(sim, i, 'hoverer')) m.hoverSlot = -1; // if sent back, they sit down again
   if (m.spot >= 0) {
     w.spotTaken[m.spot] = false;
     const { way } = sim.flight.world.spots[m.spot];
@@ -217,7 +236,10 @@ function stepCalls(sim: Sim, w: Internal): void {
   for (const st of sim.passengers) {
     const m = w.minds[st.id];
     const waiting = st.phase === 'entering' || st.phase === 'waiting' || st.phase === 'roaming' || st.phase === 'hovering';
-    if (waiting && (m.group === next || m.jumpAt === next)) m.riseAt = w.callDoneAt + m.riseDelay;
+    if (waiting && (m.group === next || m.jumpAt === next)) {
+      m.riseAt = w.callDoneAt + (st.phase === 'hovering' ? 0 : m.riseDelay);
+      m.gatherAt = null; // too late for that now
+    } else if (m.group === next + 1 && m.gatherDelay !== null) m.gatherAt = w.callDoneAt + m.gatherDelay;
   }
 }
 

@@ -34,7 +34,7 @@ export const firstFlight = (seed = 267): Flight => commuter({
   name: 'Flight 19 to Duluth',
   brief: 'Nineteen seats and one aisle. Cards decide who boards when, and two are enough.',
   seed,
-  departsAt: 97,
+  departsAt: 98,
   moodFloor: 70,
   starSpareSeconds: 6,
   starMood: 85,
@@ -56,14 +56,14 @@ export const familyFlight = (seed = 157): Flight => commuter({
 }, 100, { sprinter: 0, families: 6, needsTime: 6, frequentFlyer: 0, sneakyBag: 0, obviouslyBigBag: 0, carryOns: 44, largeBags: 32 });
 
 /** The 50-seat flight that most tests use. */
-export const regionalFlight = (seed = 1015): Flight => regional({
+export const regionalFlight = (seed = 11275): Flight => regional({
   id: 'regional',
   name: 'Flight 218 to Omaha',
   brief: 'A bigger plane with bins that fill up. New at this gate: a sizer for large bags, and a rule about whose bin is whose.',
   seed,
-  departsAt: 201,
+  departsAt: 187.5,
   moodFloor: 72,
-  starSpareSeconds: 9,
+  starSpareSeconds: 8,
   starMood: 79,
   maxCards: 5,
   bagRules: ALL_BAG_RULES,
@@ -74,7 +74,7 @@ export const mondayFlight = (seed = 169): Flight => regional({
   name: 'Flight 6 to Newark',
   brief: 'Monday, 6 am. Frequent flyers everywhere, all of them in a hurry, and the sizer is out for repair.',
   seed,
-  departsAt: 173,
+  departsAt: 174,
   moodFloor: 68,
   starSpareSeconds: 12,
   starMood: 75,
@@ -87,7 +87,7 @@ export const holidayFlight = (seed = 73): Flight => regional({
   name: 'Flight 1225 to Denver',
   brief: 'The last flight before the holidays. Everyone brought presents, and some of the presents are enormous.',
   seed,
-  departsAt: 182.5,
+  departsAt: 184.5,
   moodFloor: 69,
   starSpareSeconds: 9,
   starMood: 81,
@@ -100,7 +100,7 @@ const shuttleFlight = (seed = 82) => makeFlight('Embraer E175', {
 }, 240, {
   id: 'shuttle', name: 'Flight 80 to Chicago', seed,
   brief: 'Twenty rows of commuters. The early birds have already claimed every chair near the gate.',
-  departsAt: 213, moodFloor: 71, starSpareSeconds: 6, starMood: 80,
+  departsAt: 208, moodFloor: 71, starSpareSeconds: 6, starMood: 80,
   maxCards: 5, bagRules: ALL_BAG_RULES,
 }, { frequentFlyer: 14, families: 1 });
 
@@ -109,7 +109,7 @@ const coastFlight = (seed = 220) => makeFlight('Airbus A220', {
 }, 340, {
   id: 'coast', name: 'Flight 220 to Seattle', seed,
   brief: 'Two seats on the left, three on the right. Now the middle seats can get in the way, too.',
-  departsAt: 338, moodFloor: 64, starSpareSeconds: 15, starMood: 72,
+  departsAt: 341, moodFloor: 64, starSpareSeconds: 12, starMood: 72,
   maxCards: 5, bagRules: ALL_BAG_RULES,
 }, { couples: 6, folder: 4 });
 
@@ -118,16 +118,16 @@ const islandFlight = (seed = 1) => makeFlight('Boeing 737-800', {
 }, 460, {
   id: 'island', name: 'Flight 737 to Honolulu', seed,
   brief: 'Six across and one narrow aisle. Half the beach is coming along as carry-on luggage.',
-  departsAt: 417, moodFloor: 62, starSpareSeconds: 15, starMood: 67,
+  departsAt: 419, moodFloor: 61, starSpareSeconds: 15, starMood: 66,
   maxCards: 5, bagRules: ALL_BAG_RULES,
 }, { families: 4, carryOns: 44, largeBags: 25 });
 
-const atlanticFlight = (seed = 2) => makeFlight('Airbus A330', {
+const atlanticFlight = (seed = 21) => makeFlight('Airbus A330', {
   rows: 30, left: ['A', 'B'], center: ['C', 'D', 'E', 'F'], right: ['G', 'H'],
 }, 450, {
   id: 'atlantic', name: 'Flight 330 to Dublin', seed,
   brief: 'Two aisles share one door. Each half of the plane has its own bins. Keep both sides moving.',
-  departsAt: 387, moodFloor: 74, starSpareSeconds: 21, starMood: 78,
+  departsAt: 387, moodFloor: 74, starSpareSeconds: 21, starMood: 76,
   maxCards: 5, bagRules: ALL_BAG_RULES,
 }, { couples: 3, families: 1, frequentFlyer: 12 });
 

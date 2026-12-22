@@ -95,6 +95,12 @@ export const CALL = {
   nextAt: 8, // the next group is called when this many of the earlier ones are left to scan
   riseDelayMax: 4, // longest time someone takes to get up after their group is called
 } as const;
+/** Some of the next group stand by the desk before it is their turn, and so set off at once when it is. */
+export const GATHER = {
+  chance: 0.5,
+  within: 6, // seconds after the call before theirs
+  max: 12, // as many as fit beside the desk
+} as const;
 /** What people do while they wait. Children always run. */
 export const OUTINGS = {
   coffeeChance: 0.25,
