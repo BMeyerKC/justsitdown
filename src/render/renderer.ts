@@ -161,7 +161,7 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
     resolution: deviceResolution(),
     autoDensity: true,
     antialias: true,
-    backgroundColor: COLORS.sky,
+    backgroundColor: COLORS.apron,
     // Clicks are matched to passengers below, which allows a forgiving hit area.
     eventFeatures: { move: false, globalMove: false, click: false, wheel: false },
     accessibilityOptions: { activateOnTab: false },

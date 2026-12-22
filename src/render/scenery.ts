@@ -36,19 +36,53 @@ export function buildScenery(world: World): { ground: Container; overhead: Graph
   const cabinRight = cabin.x + cabin.w;
   const loungeBottom = lounge.y + lounge.h;
 
-  // ---------- Apron ----------
-  const clouds: [number, number][] = [
-    [1.1, top - 1.35], [width - 2.4, top - 1.35], [-3.2, 12.6], [-3.4, 3.5], [width + 3, 2.2], [width + 3.6, 10.4],
-    [width * 0.3, -1.7], [width * 0.75, -2], [width * 0.22, height + 1.7], [width * 0.8, height + 2],
-  ];
-  for (const [x, y] of clouds) {
-    box(x - 0.95, y - 0.1, 1.9, 0.5, 0.25);
-    disc(x - 0.35, y - 0.12, 0.38);
-    disc(x + 0.3, y - 0.05, 0.28);
-    g.fill({ color: '#ffffff', alpha: 0.8 });
+  // ---------- Airport ----------
+  // Reaches FAR metres past the flight, so dragging the view on a big screen does not run out of airport.
+  const FAR = 60;
+  const strip = (y: number, h: number) => box(-FAR, y, width + FAR * 2, h);
+  const dashes = (y: number, h: number) => {
+    for (let x = -FAR; x < width + FAR; x += 1.6) box(x, y - h / 2, 0.8, h);
+    return g;
+  };
+
+  // Joints between the concrete slabs of the apron, then the line the plane rolled in on.
+  for (let x = -FAR; x <= width + FAR; x += 3) path([{ x, y: loungeBottom }, { x, y: height + 4 }]);
+  for (let y = loungeBottom + 1.5; y < height + 4; y += 3) path([{ x: -FAR, y }, { x: width + FAR, y }]);
+  g.stroke({ width: 3, color: '#a9b4ba' });
+  strip(mid - 0.07, 0.14).fill(COLORS.sign);
+  box(hull.x - 0.5, mid - 0.7, 0.14, 1.4).fill(COLORS.sign);
+
+  // Service road, then grass with a taxiway through it.
+  const roadY = height + 2.4;
+  strip(roadY - 0.8, 1.6).fill('#87939c');
+  for (const y of [roadY - 0.8, roadY + 0.74]) strip(y, 0.06);
+  dashes(roadY, 0.06).fill('#ffffff');
+  strip(height + 4, FAR).fill('#93bf7c');
+  strip(height + 7, 3.6).fill('#87939c');
+  strip(height + 8.73, 0.14).fill(COLORS.sign);
+
+  // A tug pulling bags along the road.
+  const tugX = width * 0.22;
+  for (const x of [tugX + 1.2, tugX + 2.6]) {
+    box(x - 0.35, roadY + 0.37, 0.4, 0.06).fill(INK);
+    box(x, roadY + 0.1, 1.1, 0.6, 0.06).fill(COLORS.metal).stroke(LINE);
+    ['#d8472b', '#3f62a8', '#8a5a3c'].forEach((color, i) => box(x + 0.1 + i * 0.31, roadY + 0.19, 0.27, 0.42, 0.05).fill(color).stroke({ ...LINE, width: 2 }));
   }
-  for (let x = hull.x - 1.4; x > -9; x -= 1.4) box(x, mid - 0.07, 0.8, 0.14);
-  g.fill(COLORS.sign);
+  box(tugX, roadY + 0.12, 0.9, 0.56, 0.1).fill(COLORS.sign).stroke(LINE);
+  box(tugX + 0.35, roadY + 0.18, 0.3, 0.44, 0.05).fill(INK);
+
+  // The rest of the terminal: a flat roof around the lounge, with skylights and air conditioning.
+  box(-FAR, -FAR, width + FAR * 2, FAR + loungeBottom - 0.5).fill('#dde4e7').stroke(WALL);
+  for (let x = -FAR + 1; x < width + FAR; x += 4) {
+    for (let y = -2.2; y > -FAR; y -= 4) box(x, y, 2.4, 0.9, 0.08);
+  }
+  g.fill('#a5cfdd').stroke({ ...LINE, alpha: 0.35 });
+  for (const x of [-3, width + 1.8]) {
+    for (const y of [1.2, 3.6]) {
+      box(x, y, 1.2, 1.2, 0.1).fill(COLORS.metal).stroke({ ...LINE, alpha: 0.5 });
+      disc(x + 0.6, y + 0.6, 0.4).fill('#aebfcb').stroke({ ...LINE, alpha: 0.5 });
+    }
+  }
 
   // ---------- Plane, outside ----------
   const root = cabin.x + cabin.w * 0.42;
@@ -57,6 +91,8 @@ export function buildScenery(world: World): { ground: Container; overhead: Graph
     g.fill(COLORS.metal).stroke(WALL);
     poly([root + 2.2, edge + out * 1.3], [root + 2.5, edge + out * 1.6], [root + 4, edge + out * 1.6], [root + 4.05, edge + out * 1.3]);
     g.fill(COLORS.sign).stroke(LINE);
+    disc(root + 1.9, edge + out * 1.45, 0.13).fill(COLORS.vest).stroke({ ...LINE, width: 2 });
+    disc(root + 1.9, edge + out * 1.45, 0.05).fill('#ffffff');
     path([{ x: root + 3.5, y: edge + out * 0.12 }, { x: root + 3.45, y: edge + out * 1.05 }]).stroke({ ...LINE, alpha: 0.4 });
 
     box(cabinRight - 1.7, edge + (out < 0 ? -0.5 : -0.3), 2.1, 0.8, 0.3).fill(COLORS.metal).stroke(WALL);
