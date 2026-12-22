@@ -3,7 +3,7 @@ import { findPlace, hoverPoint, stepGate } from './engine/gate.ts';
 import { emit, type Internal, type Mind } from './engine/state.ts';
 import { makeRng } from './rng.ts';
 import { adultOf, compileRulebook } from './rules.ts';
-import { GIVE_UP_AFTER, HOVERER_JUMP_CHANCE, MOOD, OUTINGS, RESTROOM_DELAY, CALL, TICK } from './tuning.ts';
+import { GATHER, GIVE_UP_AFTER, HOVERER_JUMP_CHANCE, MOOD, OUTINGS, RESTROOM_DELAY, CALL, TICK } from './tuning.ts';
 import type { Flight, Outing, Passenger, Rulebook, Sim } from './types.ts';
 import { seatOf } from './world.ts';
 
@@ -21,12 +21,15 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
   const plan = compileRulebook(rulebook, flight);
   const rng = makeRng(flight.seed);
   const adults = crowd.map((p) => adultOf(p, crowd));
+  const gatherRng = makeRng(flight.seed + 16); // apart, so that crowds stay the same people. The offset was picked along with the seeds in flights.ts.
   let hoverers = 0;
 
   const minds = crowd.map((p, i): Mind => {
     // Always the same draws per passenger, so a rule change never changes who people are.
     const rolls = { jump: rng.next(), jumpTo: rng.next(), rise: rng.next(), spot: rng.next(), first: rng.next(), delay: rng.next(), habit: rng.next(), out: rng.next() };
+    const gather = { roll: gatherRng.next(), delay: gatherRng.next() };
     const hoverer = p.traits.includes('hoverer');
+    const staysSeated = hoverer || p.traits.includes('withKids') || p.traits.includes('needsTime');
     const adult = adults[i];
     const group = plan.groupIndexOf[i];
     const family = crowd.filter((_, j) => (adults[j] ?? j) === (adult ?? i));
@@ -46,6 +49,8 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
       spot: -1,
       way: [],
       hoverSlot: hoverer ? hoverers++ : -1,
+      gatherDelay: !staysSeated && gather.roll < GATHER.chance ? gather.delay * GATHER.within : null,
+      gatherAt: null,
       habit: world.services && habitOf(p, adult, rolls.habit),
       outAt: p.arrivesAt + rolls.out * OUTINGS.startWithin,
       leg: 0,

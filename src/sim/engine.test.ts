@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { createSim, runToEnd, stepSim } from './engine.ts';
+import { hoverPoint } from './engine/gate.ts';
 import type { Internal } from './engine/state.ts';
 import { regionalFlight, stressFlight } from './flights.ts';
 import { emptyRulebook } from './rules.ts';
-import { BODY_GAP, BOOSTS, BUBBLE, LINE_JUMP, SECONDS, TICK } from './tuning.ts';
+import { BODY_GAP, BOOSTS, BUBBLE, GATHER, LINE_JUMP, SECONDS, TICK } from './tuning.ts';
 import type { BagRules, CarryOn, Flight, Passenger, RuleCard, Rulebook, Sim } from './types.ts';
 import { makeWorld } from './world.ts';
 
@@ -330,6 +331,57 @@ test('someone who answers the wrong call is sent back and still boards', () => {
     expect(sim.seatedCount).toBe(people.length);
   }
   expect(sentBack).toBeGreaterThan(0);
+});
+
+describe('the next group', () => {
+  /** Who stood by the desk without being a Hoverer, and which group had been called when they first did. */
+  const gathered = (rulebook: Rulebook, seed?: number) => {
+    const seen = new Map<number, number>();
+    const sim = runWatched(createSim(regionalFlight(seed), rulebook), ({ passengers, flight, calledGroup }) => {
+      for (const { id, phase } of passengers) {
+        if (phase === 'hovering' && !flight.crowd[id].traits.includes('hoverer') && !seen.has(id)) seen.set(id, calledGroup);
+      }
+    });
+    return { sim, seen };
+  };
+
+  test.each([undefined, 5, 18])('gathers by the desk once the group before it is called (crowd %s)', (seed) => {
+    const { sim, seen } = gathered(byRows([10, 7, 4, 1]), seed);
+    expect(seen.size).toBeGreaterThan(3);
+    for (const [id, called] of seen) {
+      expect(sim.plan.groupIndexOf[id]).toBe(called + 1);
+      expect(sim.flight.crowd[id].traits).not.toContain('withKids');
+      expect(sim.flight.crowd[id].traits).not.toContain('needsTime');
+    }
+    expect(sim.seatedCount).toBe(sim.passengers.length);
+  });
+
+  test('does not exist when everyone boards together', () => {
+    expect(gathered(emptyRulebook()).seen.size).toBe(0);
+  });
+
+  test('sets off as soon as it is called', () => {
+    const sim = createSim(regionalFlight(), windowsFirst);
+    let standing: number[] = [];
+    while (sim.calledGroup < 1) {
+      standing = sim.passengers.filter((p) => p.phase === 'hovering' && !sim.flight.crowd[p.id].traits.includes('hoverer')).map((p) => p.id);
+      stepSim(sim);
+    }
+    expect(standing.length).toBeGreaterThan(0);
+    const { callDoneAt } = sim.internal as Internal;
+    while (sim.t < callDoneAt + 2 * TICK) stepSim(sim);
+    for (const id of standing) expect(sim.passengers[id].phase).not.toBe('hovering');
+  });
+
+  test('keeps to its own space, off the desk and out of the line', () => {
+    const { lounge, desk } = regionalFlight().world;
+    for (let slot = 0; slot < 6 + GATHER.max; slot++) {
+      const sim = createSim(regionalFlight(), emptyRulebook());
+      sim.t = sim.flight.boardingOpensAt;
+      const { x, y } = hoverPoint(sim, slot);
+      expect(x > lounge.x + 0.3 && x < desk.x - 0.2 && y < lounge.y + lounge.h).toBe(true);
+    }
+  });
 });
 
 test('a child walks directly behind their adult', () => {

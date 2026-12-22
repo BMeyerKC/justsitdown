@@ -28,7 +28,11 @@ export interface Mind {
   spot: number;
   /** Where to pass first on the way to or from a chair. */
   way: Point[]; // points still to pass before the real target
+  /** Place in the cluster by the desk, or -1. Hoverers keep theirs. */
   hoverSlot: number;
+  /** How long after the call before theirs they go and stand by the desk, or null if they stay seated. */
+  gatherDelay: number | null;
+  gatherAt: number | null;
   /** What they will get up for once `outAt` has come, or null. */
   habit: Outing | null;
   outAt: number;
