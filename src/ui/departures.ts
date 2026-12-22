@@ -1,4 +1,5 @@
 import './departures.css';
+import { boardingMinutes } from '../sim/clock.ts';
 import type { Flight } from '../sim/types.ts';
 import { el } from './dom.ts';
 import { isOpen, type Stars } from './progress.ts';
@@ -32,7 +33,7 @@ export function createDepartures(root: HTMLElement, flights: readonly Flight[], 
           'button',
           { type: 'button', disabled: !open },
           el('b', {}, flight.name),
-          el('span', {}, `${flight.planeName}, ${flight.crowd.length} seats`),
+          el('span', {}, `${flight.planeName}, ${flight.crowd.length} seats · ${boardingMinutes(flight)} min to board`),
           el('span', 'departures-status', !open ? 'Delayed. Pass the flight above first.' : best ? 'Departed' : 'Now boarding'),
           el('span', 'departures-stars', ...starRow(best)),
         );

@@ -1,6 +1,6 @@
 # Just Sit Down: design
 
-Status: approved. The first playable version is built, and a first run of five puzzles is being playtested. Terms are defined in [GLOSSARY.md](../GLOSSARY.md). Technology choices are in [adr](adr).
+Status: approved. Ten flights are playable. Terms are defined in [GLOSSARY.md](../GLOSSARY.md). Technology choices are in [adr](adr).
 
 ## The idea
 
@@ -16,7 +16,9 @@ Write the rules for boarding a plane, then watch opinionated passengers follow, 
 
 **Winning:** everyone is seated by the departure time and average mood stays above a minimum. That earns one star, with more for a faster time and a happier crowd.
 
-**Clock:** boarding typically opens 30 airline minutes before departure. Start at about 3 real minutes for those 30, then tune by playing. The first flight opens about 27 minutes before, so that boarding with no rules just misses. Clock speed and walking speed are separate settings.
+At 1× playback the airline clock advances four seconds per real second. Players can speed up playback to 2×, 4×, 8× or 16×. The boarding window runs from the first call until everyone must be seated. The departures board rounds it to the nearest minute.
+
+A [TU Delft field study, Table 2](https://repository.tudelft.nl/file/File_468fda0e-b7e8-4c38-a9ed-4c7ca8e45c71#page=11) recorded 162 passengers boarding a 737 in 22 minutes 15 seconds and 244 boarding a 777 in 16 minutes 44 seconds. The game uses estimates for full cabins with a single gate, including time spent getting to the desk. The observed flights provide reference points for tuning.
 
 ## The rulebook
 
@@ -27,7 +29,7 @@ Write the rules for boarding a plane, then watch opinionated passengers follow, 
 | Boarding order | Cards that pair who with what, including priority, zones and take turns |
 | Bags | Size check at the gate, carry-on limits, bags above your own row only |
 
-- Cards are read top to bottom. When two conflict, the higher one wins.
+- Cards set the boarding order from top to bottom. Each passenger joins the first matching card. Unmatched passengers board in general boarding after the stack.
 - Rules can target only what the player can see, never hidden traits.
 - Players paint zones on the seat map. A take turns card sends one passenger from each zone in rotation, so several can stow bags at once.
 - Complicated rulebooks take longer to call and confuse passengers. Early puzzles limit the number of cards.
@@ -59,7 +61,7 @@ Write the rules for boarding a plane, then watch opinionated passengers follow, 
 | The Sprinter | Arrives at the last second, out of breath |
 | The Sleeper | Dozes off at the gate and misses their group |
 | The Talker | Chats to everyone and blocks the aisle |
-| The Restroom Runner | Needs the restroom mid-boarding and pushes against the flow |
+| The Restroom Runner | With less than five airline minutes left, skips the restroom trip and loses a little mood. Trips already underway continue. |
 
 ## Bags
 
@@ -78,17 +80,9 @@ Write the rules for boarding a plane, then watch opinionated passengers follow, 
 
 ## Planes
 
-Seat counts are approximate, and names will be invented winks at the real planes.
+Each puzzle has a fixed crowd and a simplified cabin. A single gate feeds one jet bridge. On the A330 and 777, passengers turn into the nearer aisle for the left half of the cabin and the farther aisle for the right half. Each aisle serves two blocks of seats with their own overhead bins and a restroom at the rear.
 
-1. Tiny commuter, 19 seats: learn the rule cards
-2. Regional jet, 50 seats: bins fill up
-3. Single-aisle jet, 150 seats: middle seats, parties and swaps
-4. DC-10 style, 270 seats: two aisles
-5. Double-decker, 400 or more seats: stairs and several doors
-
-Early puzzles have a fixed crowd and replay identically. Later ones show a forecast and test the rulebook on several crowds.
-
-## The first five puzzles
+## Puzzles
 
 Passing a flight opens the next. The best stars are saved in the browser.
 
@@ -99,6 +93,11 @@ Passing a flight opens the next. The best stars are saved in the browser.
 | 218 to Omaha | 50 | Five cards, the sizer, own row only | Bins fill up |
 | 6 to Newark | 50 | Four cards, no sizer | Calling all the frequent flyers first makes the plane late |
 | 1225 to Denver | 50 | More oversized bags and families | No single rule is enough |
+| 80 to Chicago | 80 | Embraer E175, 2–2 | Twenty rows of commuters |
+| 220 to Seattle | 120 | Airbus A220, 2–3 | Middle seats appear on one side |
+| 737 to Honolulu | 174 | Boeing 737-800, 3–3 | Families and heavy bags share one aisle |
+| 330 to Dublin | 240 | Airbus A330, 2–4–2 | Both aisles can move at once |
+| 777 to Tokyo | 330 | Boeing 777-300ER, 3–4–3 | The desk can hold up both aisles |
 
 A flight offers only some of the bag rules. Measuring bags is strong, so it arrives on the third flight and is missing from the fourth.
 

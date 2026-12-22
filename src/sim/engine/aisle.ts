@@ -3,9 +3,10 @@
 // Why this cannot deadlock: people only wait for someone ahead in their own lane or for a gap in the lane they want.
 // The backward lane holds only people walking to a goal, plus whoever is handing over a bag, so it always drains.
 // The forward lane is held up only by timers, by the restroom (a timer), or by those waits for the backward lane.
+import { airlineMinutes } from '../clock.ts';
 import { pointAt } from '../geometry.ts';
 import { BODY_GAP, CLEAR_OF_AISLE, CLEAR_RUN_LOSS, MOOD, SECONDS, SIDE_BY_SIDE, SIDE_STEP, SQUEEZE_SPEED, TICK } from '../tuning.ts';
-import type { JamCause, Sim } from '../types.ts';
+import type { Aisle, JamCause, Sim } from '../types.ts';
 import type { Line } from '../voice.ts';
 import { rowsAway } from '../world.ts';
 import { charge, cheer, emit, EPS, feel, type Internal, type Mind, moveBody, roll, speak, startTimer } from './state.ts';
@@ -37,15 +38,15 @@ export function stepAisle(sim: Sim, w: Internal): void {
   for (const i of w.lane) {
     // People waiting to step out at the same place are drawn in a row, not in a pile.
     const k = tucked.indexOf(i);
-    const ahead = k < 1 ? 0 : tucked.slice(0, k).filter((j) => at(sim, j) - at(sim, i) < BODY_GAP).length;
+    const ahead = k < 1 ? 0 : tucked.slice(0, k).filter((j) => sharesLane(sim, w, i, j) && at(sim, j) - at(sim, i) < BODY_GAP).length;
     drawOnRoute(sim, w, i, at(sim, i) - ahead * SIDE_BY_SIDE);
   }
 }
 
 const at = (sim: Sim, i: number) => sim.passengers[i].s!;
 
-function ownRowS(sim: Sim, i: number): number {
-  return sim.flight.world.rowS[sim.flight.crowd[i].seat.row - 1];
+function ownRowS(sim: Sim, w: Internal, i: number): number {
+  return w.seatOf[i].aisle.rowS[sim.flight.crowd[i].seat.row - 1];
 }
 
 function travel(sim: Sim, m: Mind, i: number, goal: number): void {
@@ -53,8 +54,15 @@ function travel(sim: Sim, m: Mind, i: number, goal: number): void {
   if (Math.abs(goal - at(sim, i)) > EPS) m.want = goal > at(sim, i) ? 1 : -1;
 }
 
-function hasGap(sim: Sim, w: Internal, dir: number, s: number): boolean {
-  return w.lane.every((j) => w.minds[j].dir !== dir || Math.abs(at(sim, j) - s) >= BODY_GAP - EPS);
+// Routes share the bridge and the cross-aisle until the first of their turns.
+function sharesLane(sim: Sim, w: Internal, i: number, j: number) {
+  const a = w.seatOf[i].aisle;
+  const b = w.seatOf[j].aisle;
+  return a === b || Math.min(at(sim, i), at(sim, j)) <= Math.min(a.turnS, b.turnS);
+}
+
+function hasGap(sim: Sim, w: Internal, i: number, dir: number, s: number): boolean {
+  return w.lane.every((j) => w.minds[j].dir !== dir || !sharesLane(sim, w, i, j) || Math.abs(at(sim, j) - s) >= BODY_GAP - EPS);
 }
 
 // ---------- What a passenger does when they are where they wanted to be ----------
@@ -64,7 +72,7 @@ function act(sim: Sim, w: Internal, i: number): void {
   const st = sim.passengers[i];
   if (sim.t < st.busyUntil || st.phase === 'sitting') return;
   if (m.dir !== m.want) {
-    if (!hasGap(sim, w, m.want, at(sim, i))) return;
+    if (!hasGap(sim, w, i, m.want, at(sim, i))) return;
     m.dir = m.want;
     if (st.phase === 'handingBag') st.phase = 'walking';
   }
@@ -77,7 +85,7 @@ function act(sim: Sim, w: Internal, i: number): void {
 
   switch (st.phase) {
     case 'walking':
-      if (Math.abs(m.goal - ownRowS(sim, i)) > EPS) tryHogBin(sim, w, i);
+      if (Math.abs(m.goal - ownRowS(sim, w, i)) > EPS) tryHogBin(sim, w, i);
       else settleIn(sim, w, i);
       break;
     case 'findingBin':
@@ -97,16 +105,16 @@ function act(sim: Sim, w: Internal, i: number): void {
       st.carrying = false;
       st.bag = 'hold';
       m.dir = 0;
-      travel(sim, m, i, ownRowS(sim, i));
+      travel(sim, m, i, ownRowS(sim, w, i));
       break;
     case 'toRestroom':
       if (m.inSeat) {
         // Within SIDE_STEP is enough: someone squeezing past pushes them off the centre line.
-        if (Math.abs(st.y - sim.flight.world.aisleY) > SIDE_STEP + 0.05) return;
+        if (Math.abs(st.y - w.seatOf[i].aisle.aisleY) > SIDE_STEP + 0.05) return;
         m.inSeat = false;
-        travel(sim, m, i, sim.flight.world.restroomS);
-      } else if (w.restroomUser < 0) {
-        w.restroomUser = i;
+        travel(sim, m, i, w.seatOf[i].aisle.restroomS);
+      } else if (w.restroomUser[w.seatOf[i].aisle.index] < 0) {
+        w.restroomUser[w.seatOf[i].aisle.index] = i;
         st.phase = 'inRestroom';
         st.s = null;
         st.blockedBy = null;
@@ -135,9 +143,8 @@ function settleIn(sim: Sim, w: Internal, i: number): void {
     startTimer(st, sim.t, SECONDS.fold);
     emit(sim, 'folding', i);
     speak(sim, w, i, 'folding');
-  } else if (m.needsRestroom && m.goesFirst) {
-    startForRestroom(sim, w, i);
-    travel(sim, m, i, sim.flight.world.restroomS);
+  } else if (m.needsRestroom && m.goesFirst && tryStartRestroomTrip(sim, w, i)) {
+    travel(sim, m, i, w.seatOf[i].aisle.restroomS);
   } else {
     const blockers = seatmatesInTheWay(sim, w, i);
     if (blockers.length === 0) {
@@ -154,11 +161,11 @@ function settleIn(sim: Sim, w: Internal, i: number): void {
 
 function seatmatesInTheWay(sim: Sim, w: Internal, i: number): number[] {
   const mine = w.seatOf[i];
-  const { aisleY } = sim.flight.world;
+  const { aisleY } = mine.aisle;
   return sim.passengers
     .filter(({ id, phase }) => {
       const seat = w.seatOf[id];
-      return id !== i && id !== w.minds[i].adult && (phase === 'seated' || phase === 'sitting') && seat.row === mine.row && seat.side === mine.side
+      return id !== i && id !== w.minds[i].adult && (phase === 'seated' || phase === 'sitting') && seat.row === mine.row && seat.aisle === mine.aisle && seat.side === mine.side
         && Math.abs(seat.y - aisleY) < Math.abs(mine.y - aisleY);
     })
     .map(({ id }) => id);
@@ -169,7 +176,8 @@ function seatmatesInTheWay(sim: Sim, w: Internal, i: number): number[] {
 function binWithSpace(sim: Sim, w: Internal, i: number, row: number): number {
   const { side } = w.seatOf[i];
   const { size } = sim.flight.crowd[i].carryOn!;
-  const pair = w.binAt[row];
+  const pair = w.binAt[w.seatOf[i].aisle.index][row];
+  if (!pair) return -1; // the row is across the door in the other cabin
   const fits = (b: number) => b >= 0 && sim.binUsed[b] + size <= sim.flight.world.bins[b].capacity;
   return [pair[side], pair[side === 'left' ? 'right' : 'left']].find(fits) ?? -1;
 }
@@ -188,8 +196,8 @@ function tryHogBin(sim: Sim, w: Internal, i: number): void {
     speak(sim, w, i, 'binHog');
     startStowing(sim, w, i);
   } else {
-    m.hogRow++;
-    m.goal = sim.flight.world.rowS[m.hogRow - 1];
+    m.hogRow += w.seatOf[i].aisle.direction;
+    m.goal = w.seatOf[i].aisle.rowS[m.hogRow - 1];
   }
 }
 
@@ -213,7 +221,7 @@ function dealWithBag(sim: Sim, w: Internal, i: number): void {
   emit(sim, 'binFull', i);
   speak(sim, w, i, 'binFull');
   if (!sim.rulebook.bags.ownRowOnly) {
-    const rows = sim.flight.world.rowS.length;
+    const rows = w.seatOf[i].aisle.rowS.length;
     for (let d = 1; d < rows; d++) {
       for (const r of [row + d, row - d]) {
         const bin = r >= 1 && r <= rows ? binWithSpace(sim, w, i, r) : -1;
@@ -221,7 +229,7 @@ function dealWithBag(sim: Sim, w: Internal, i: number): void {
         claimBin(sim, w, i, bin);
         st.phase = 'findingBin';
         m.errand = 'findingBin';
-        travel(sim, m, i, sim.flight.world.rowS[r - 1]);
+        travel(sim, m, i, w.seatOf[i].aisle.rowS[r - 1]);
         return;
       }
     }
@@ -235,7 +243,7 @@ function isTightFit(sim: Sim, w: Internal, i: number): boolean {
   const { bin } = w.minds[i];
   const { row, side } = sim.flight.world.bins[bin];
   return large(i) && sim.passengers.some(({ id, phase, bagBin }) =>
-    id !== i && large(id) && ((phase === 'stowing' && w.minds[id].bin === bin) || (bagBin?.row === row && bagBin.side === side)));
+    id !== i && large(id) && ((phase === 'stowing' && w.minds[id].bin === bin) || (w.seatOf[id].aisle === w.seatOf[i].aisle && bagBin?.row === row && bagBin.side === side)));
 }
 
 function startStowing(sim: Sim, w: Internal, i: number): void {
@@ -245,7 +253,7 @@ function startStowing(sim: Sim, w: Internal, i: number): void {
   const tight = isTightFit(sim, w, i);
   if (tight) seconds += SECONDS.tightFit;
   seconds *= p.fumble;
-  if (m.personal && Math.abs(at(sim, i) - ownRowS(sim, i)) <= EPS) {
+  if (m.personal && Math.abs(at(sim, i) - ownRowS(sim, w, i)) <= EPS) {
     m.personal = false;
     seconds += SECONDS.personalItem;
   }
@@ -274,7 +282,7 @@ function finishStowing(sim: Sim, w: Internal, i: number): void {
   }
   st.phase = 'walking';
   m.errand = 'findingBin';
-  travel(sim, m, i, ownRowS(sim, i));
+  travel(sim, m, i, ownRowS(sim, w, i));
   if (Math.abs(at(sim, i) - m.goal) <= EPS) settleIn(sim, w, i);
 }
 
@@ -292,8 +300,9 @@ function stepSitting(sim: Sim, w: Internal, i: number): void {
   const st = sim.passengers[i];
   const m = w.minds[i];
   const seat = w.seatOf[i];
-  const { aisleY, aisleWidth } = sim.flight.world;
-  const there = moveBody(st, seat.x, seat.y, seatSpeed(sim, w, i));
+  const { aisleY } = seat.aisle;
+  const { aisleWidth } = sim.flight.world;
+  const there = moveBody(st, seat.x, seat.y, seatSpeed(w, i));
   if (st.s !== null && Math.abs(st.y - aisleY) > aisleWidth / 2 + CLEAR_OF_AISLE) {
     st.s = null;
     st.blockedBy = null;
@@ -312,8 +321,8 @@ function stepSitting(sim: Sim, w: Internal, i: number): void {
   if (i % 2 === 0) speak(sim, w, i, 'seated');
 }
 
-function seatSpeed(sim: Sim, w: Internal, i: number): number {
-  return Math.abs(w.seatOf[i].y - sim.flight.world.aisleY) / SECONDS.sitDown;
+function seatSpeed(w: Internal, i: number): number {
+  return Math.abs(w.seatOf[i].y - w.seatOf[i].aisle.aisleY) / SECONDS.sitDown;
 }
 
 function stepSeated(sim: Sim, w: Internal, i: number): void {
@@ -321,48 +330,53 @@ function stepSeated(sim: Sim, w: Internal, i: number): void {
   if (m.restroomAt === null || sim.t < m.restroomAt) return;
   const st = sim.passengers[i];
   m.restroomAt = null;
+  if (!tryStartRestroomTrip(sim, w, i)) return;
   m.inSeat = true;
   sim.seatedCount--;
   st.seatedAt = null;
-  st.s = ownRowS(sim, i);
+  st.s = ownRowS(sim, w, i);
   m.goal = st.s;
   m.dir = 0;
   m.want = 1;
-  startForRestroom(sim, w, i);
   for (const j of seatmatesInTheWay(sim, w, i)) feel(sim, w, j, 'climbedOver', MOOD.climbedOver);
 }
 
-function startForRestroom(sim: Sim, w: Internal, i: number): void {
+function tryStartRestroomTrip(sim: Sim, w: Internal, i: number): boolean {
   w.minds[i].needsRestroom = false;
+  if (airlineMinutes(sim.flight.departsAt - sim.t) + EPS < 5) {
+    feel(sim, w, i, 'holdingIt', MOOD.holdingIt);
+    return false;
+  }
   sim.passengers[i].phase = 'toRestroom';
   emit(sim, 'restroom', i);
   speak(sim, w, i, 'restroom');
+  return true;
 }
 
 function stepRestroom(sim: Sim, w: Internal, i: number): void {
-  const { restroom, restroomS } = sim.flight.world;
+  const { restroom, restroomS } = w.seatOf[i].aisle;
   const m = w.minds[i];
   const st = sim.passengers[i];
   moveBody(st, restroom.x + restroom.w / 2, restroom.y + restroom.h / 2, m.speed);
-  if (sim.t < st.busyUntil || !hasGap(sim, w, -1, restroomS)) return;
-  w.restroomUser = -1;
+  if (sim.t < st.busyUntil || !hasGap(sim, w, i, -1, restroomS)) return;
+  w.restroomUser[w.seatOf[i].aisle.index] = -1;
   st.phase = 'walking';
   st.s = restroomS;
   m.errand = 'restroom';
   m.dir = -1;
-  travel(sim, m, i, ownRowS(sim, i));
+  travel(sim, m, i, ownRowS(sim, w, i));
 }
 
 // ---------- Movement ----------
 
 /** Moves one lane, front first, so followers close up in the same tick. */
 function moveLane(sim: Sim, w: Internal, lane: number[], toSqueezePast: number[], tucked: number[]): void {
-  let ahead = -1;
+  const leaders = new Map<Aisle, number>();
   for (const i of lane) {
     const m = w.minds[i];
     const st = sim.passengers[i];
     const pos = at(sim, i) * m.dir;
-    const passing = toSqueezePast.find((j) => Math.abs(at(sim, j) - at(sim, i)) < BODY_GAP) ?? -1;
+    const passing = toSqueezePast.find((j) => sharesLane(sim, w, i, j) && Math.abs(at(sim, j) - at(sim, i)) < BODY_GAP) ?? -1;
     if (m.dir === 1 && passing >= 0 && passing !== m.squeezedBy && w.minds[passing].dir === -1) {
       feel(sim, w, i, 'squeezed', MOOD.squeezed);
       speak(sim, w, passing, 'squeeze');
@@ -371,9 +385,14 @@ function moveLane(sim: Sim, w: Internal, lane: number[], toSqueezePast: number[]
 
     const free = sim.t < st.busyUntil || m.dir !== m.want ? 0 : Math.min(m.speed * TICK, Math.abs(m.goal - at(sim, i)));
     if (free > EPS) {
+      let ahead = -1;
+      for (const j of leaders.values()) {
+        if (sharesLane(sim, w, i, j) && (ahead < 0 || at(sim, j) * m.dir < at(sim, ahead) * m.dir)) ahead = j;
+      }
       let limit = ahead >= 0 ? at(sim, ahead) * m.dir - BODY_GAP : Infinity;
       let holder = ahead;
       for (const j of tucked) {
+        if (!sharesLane(sim, w, i, j)) continue;
         // Someone waiting to step out holds back those a full body behind; anyone closer slips past first.
         const behind = at(sim, j) - BODY_GAP;
         if (behind >= pos - EPS && behind < limit) {
@@ -388,10 +407,10 @@ function moveLane(sim: Sim, w: Internal, lane: number[], toSqueezePast: number[]
       if (limit - pos >= wish) holder = m.dir === 1 ? passing : -1;
       if (holder >= 0) blame(w, m, holder, 1 - step / free);
       if (m.lost > 0.5) st.blockedBy = m.head;
-    } else if (st.phase === 'toRestroom' && !m.inSeat && w.restroomUser >= 0) {
-      blame(w, m, w.restroomUser, 1);
+    } else if (st.phase === 'toRestroom' && !m.inSeat && w.restroomUser[w.seatOf[i].aisle.index] >= 0) {
+      blame(w, m, w.restroomUser[w.seatOf[i].aisle.index], 1);
     }
-    ahead = i;
+    leaders.set(w.seatOf[i].aisle, i);
   }
 }
 
@@ -457,8 +476,8 @@ function drawOnRoute(sim: Sim, w: Internal, i: number, s: number): void {
   // Each direction keeps to its own side while passing.
   const side = m.dir === 0 ? -SIDE_STEP : m.squeezedBy >= 0 ? SIDE_STEP * m.dir : 0;
   m.lat += Math.max(-0.6 * TICK, Math.min(0.6 * TICK, side - m.lat));
-  const { x, y, heading } = pointAt(sim.flight.world.route, s);
-  moveBody(st, x - Math.sin(heading) * m.lat, y + Math.cos(heading) * m.lat, m.inSeat ? seatSpeed(sim, w, i) : undefined);
+  const { x, y, heading } = pointAt(w.seatOf[i].aisle.route, s);
+  moveBody(st, x - Math.sin(heading) * m.lat, y + Math.cos(heading) * m.lat, m.inSeat ? seatSpeed(w, i) : undefined);
   if (st.phase === 'stowing') {
     const side = m.bin >= 0 ? sim.flight.world.bins[m.bin].side : w.seatOf[i].side;
     st.heading = side === 'left' ? -Math.PI / 2 : Math.PI / 2;

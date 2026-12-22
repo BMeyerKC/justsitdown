@@ -24,12 +24,17 @@ export function matches(selector: Selector, p: Passenger, flight: Flight): boole
       const [from, to] = rowRange(selector);
       return p.seat.row >= from && p.seat.row <= to;
     }
+    case 'cabin':
+      return (p.seat.row <= flight.world.firstClassRows ? 'first' : 'economy') === selector.cabin;
     case 'seatKind':
       return seatOf(flight.world, p).kind === selector.seatKind;
     case 'rowParity':
       return (p.seat.row % 2 === 1) === (selector.parity === 'odd');
-    case 'side':
-      return seatOf(flight.world, p).side === selector.side;
+    case 'side': {
+      const seat = seatOf(flight.world, p);
+      const side = flight.world.aisles.length === 1 ? seat.side : seat.aisle.lane === 0 ? 'left' : 'right';
+      return side === selector.side;
+    }
     case 'trait':
       return p.traits.includes(selector.trait);
     case 'bag':
@@ -97,6 +102,7 @@ export function compileRulebook(rulebook: Rulebook, flight: Flight): BoardingPla
 
 /** True when no passenger on any plane could match both. */
 function contradicts(a: Selector, b: Selector): boolean {
+  if (a.kind === 'cabin' && b.kind === 'cabin') return a.cabin !== b.cabin;
   if (a.kind === 'seatKind' && b.kind === 'seatKind') return a.seatKind !== b.seatKind;
   if (a.kind === 'side' && b.kind === 'side') return a.side !== b.side;
   if (a.kind === 'rowParity' && b.kind === 'rowParity') return a.parity !== b.parity;
@@ -161,7 +167,10 @@ function describeWho(who: Selector[]): string {
   const parities = all('rowParity').filter((s) => !singleRow || all('rows').some((r) => contradicts(r, s)));
   const parity = unique(parities.map((s) => `${s.parity} rows`)).join(' that are also ');
   const place = [seats, [parity, rows].filter(Boolean).join(singleRow ? ' that are also ' : ' within ')].filter(Boolean).join(' in ');
-  const sides = unique(all('side').map((s) => `on the ${s.side} side`)).join(' that are also ');
+  const sides = [
+    ...unique(all('cabin').map((s) => s.cabin === 'first' ? 'in first class' : 'in economy')),
+    ...unique(all('side').map((s) => `on the ${s.side} side`)),
+  ].join(' ');
 
   // Who they are, e.g. "frequent flyers", "with kids and no carry-on", "who need extra time".
   const traits = all('trait').map((s) => s.trait);

@@ -10,19 +10,38 @@ export interface Rect { x: number; y: number; w: number; h: number }
 export type SeatKind = 'window' | 'middle' | 'aisle';
 export type Side = 'left' | 'right';
 
+/** A route from the shared bridge into one direction of a physical aisle. */
+export interface Aisle {
+  /** Physical aisle, shared by both directions. */
+  lane: number;
+  direction: 1 | -1;
+  entryRow: number;
+  turnS: number;
+  index: number;
+  aisleY: number;
+  route: Point[];
+  rowS: number[];
+  restroomS: number;
+  restroom: Rect;
+}
+
 export interface Seat {
+  aisle: Aisle;
   row: number; // 1-based
   letter: string;
   kind: SeatKind;
+  /** Side relative to this aisle. */
   side: Side;
   x: number;
   y: number;
 }
 
 export interface Bin {
+  aisle: number;
   row: number;
   lastRow: number; // a bin covers one or two rows
   side: Side;
+  stripY: number;
   capacity: number; // in bag-size units
   x: number;
   y: number;
@@ -68,16 +87,17 @@ export interface World {
   queue: Point[];
   /** gate -> jet bridge -> plane door -> aisle -> restroom, as one polyline. Positions on it are arc lengths `s`. */
   route: Point[];
+  /** One aft route per physical aisle, plus forward routes in paths for door 2L. */
+  aisles: Aisle[];
+  paths: Aisle[];
+  firstClassRows: number;
   bridgeWidth: number;
   /** Arc length on `route` at the plane door, where a gate agent takes bags. */
   doorS: number;
   /** Arc length on `route` of each row; rowS[0] is row 1. */
   rowS: number[];
-  restroomS: number;
-  restroom: Rect;
   fuselage: Rect;
   cabin: Rect;
-  aisleY: number;
   aisleWidth: number;
   seats: Seat[];
   bins: Bin[];
@@ -148,6 +168,7 @@ export interface Flight {
 export type Selector =
   | { kind: 'everyone' }
   | { kind: 'rows'; from: number; to: number }
+  | { kind: 'cabin'; cabin: 'first' | 'economy' }
   | { kind: 'seatKind'; seatKind: SeatKind }
   | { kind: 'rowParity'; parity: 'odd' | 'even' }
   | { kind: 'side'; side: Side }
@@ -231,7 +252,7 @@ export type Boost =
 export type MoodReason =
   | Boost
   | 'lineJumped' | 'waiting' | 'blocked' | 'confused' | 'bagTaken' | 'bagRejected'
-  | 'squeezed' | 'climbedOver' | 'rushed' | 'seated';
+  | 'squeezed' | 'climbedOver' | 'holdingIt' | 'rushed' | 'seated';
 
 /** What people get up for while they wait. */
 export type Outing = 'coffee' | 'charge' | 'call' | 'laps';
@@ -302,6 +323,8 @@ export interface Jam {
   personSeconds: number;
   /** Distinct passengers held up. */
   victims: number[];
+  /** Time lost by each passenger, including delays back at the gate. */
+  delaySeconds: Record<number, number>;
   /** Seconds each victim lost to this person on the route, by passenger id. Delay in the gate line is left out. */
   aisleSeconds: Record<number, number>;
 }

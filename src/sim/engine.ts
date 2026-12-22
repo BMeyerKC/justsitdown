@@ -24,6 +24,7 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
   const gatherRng = makeRng(flight.seed + 16); // apart, so that crowds stay the same people. The offset was picked along with the seeds in flights.ts.
   let hoverers = 0;
 
+  const seats = crowd.map((p) => seatOf(world, p));
   const minds = crowd.map((p, i): Mind => {
     // Always the same draws per passenger, so a rule change never changes who people are.
     const rolls = { jump: rng.next(), jumpTo: rng.next(), rise: rng.next(), spot: rng.next(), first: rng.next(), delay: rng.next(), habit: rng.next(), out: rng.next() };
@@ -60,7 +61,7 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
       want: 1,
       goal: 0,
       lat: 0,
-      hogRow: p.traits.includes('binHog') && !rulebook.bags.ownRowOnly && p.carryOn !== null && p.carryOn.size < 3 ? 1 : 0,
+      hogRow: p.traits.includes('binHog') && !rulebook.bags.ownRowOnly && p.carryOn !== null && p.carryOn.size < 3 ? seats[i].aisle.entryRow : 0,
       bin: -1,
       forcing: false,
       personal: p.personalItem,
@@ -84,8 +85,8 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
   const internal: Internal = {
     tick: 0,
     minds,
-    seatOf: crowd.map((p) => seatOf(world, p)),
-    binAt: [],
+    seatOf: seats,
+    binAt: world.paths.map(() => []),
     spotTaken: world.spots.map(() => false),
     line: [],
     coffeeLine: [],
@@ -97,7 +98,7 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
     carryOnsAboard: 0,
     lane: [],
     tailS: Infinity,
-    restroomUser: -1,
+    restroomUser: world.paths.map(() => -1),
     jamIndex: new Map(),
     bubbleEnds: [],
     said: {},
@@ -105,7 +106,7 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
     missed: false,
   };
   world.bins.forEach((bin, i) => {
-    for (let row = bin.row; row <= bin.lastRow; row++) (internal.binAt[row] ??= { left: -1, right: -1 })[bin.side] = i;
+    for (let row = bin.row; row <= bin.lastRow; row++) (internal.binAt[bin.aisle][row] ??= { left: -1, right: -1 })[bin.side] = i;
   });
 
   const sim: Sim = {

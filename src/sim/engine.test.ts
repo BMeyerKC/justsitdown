@@ -2,9 +2,9 @@ import { describe, expect, test } from 'vitest';
 import { createSim, runToEnd, stepSim } from './engine.ts';
 import { hoverPoint } from './engine/gate.ts';
 import type { Internal } from './engine/state.ts';
-import { regionalFlight, stressFlight } from './flights.ts';
+import { puzzles, regionalFlight, stressFlight } from './flights.ts';
 import { emptyRulebook } from './rules.ts';
-import { BODY_GAP, BOOSTS, BUBBLE, GATHER, LINE_JUMP, SECONDS, TICK } from './tuning.ts';
+import { BODY_GAP, BOOSTS, BUBBLE, CLOCK_RATE, GATHER, LINE_JUMP, SECONDS, TICK } from './tuning.ts';
 import type { BagRules, CarryOn, Flight, Passenger, RuleCard, Rulebook, Sim } from './types.ts';
 import { makeWorld } from './world.ts';
 
@@ -127,6 +127,27 @@ describe('everybody gets seated, with solid bodies and no teleporting', () => {
     }
     if (name === 'frequent flyers first') expect(cutIns).toBeGreaterThan(0);
   });
+});
+
+test.each([true, false])('restroom cutoff is checked at the moment of leaving (before sitting: %s)', (goesFirst) => {
+  const board = (departsAt = 400) => {
+    const flight = tinyFlight([{ seat: '1A', traits: ['restroomRunner'] }, { seat: '4D', arrivesAt: 65 }]);
+    flight.departsAt = departsAt;
+    const sim = createSim(flight, emptyRulebook());
+    minds(sim)[0].goesFirst = goesFirst;
+    return runToEnd(sim);
+  };
+  const decision = board().events.find((event) => event.type === 'restroom')!.t;
+  const departure = decision + 5 * 60 / CLOCK_RATE;
+  expect(count(board(departure), 'restroom')).toBe(1);
+
+  const late = board(departure - TICK);
+  expect(count(late, 'restroom')).toBe(0);
+  expect(late.seatedCount).toBe(2);
+  expect(count(late, 'seated')).toBe(2);
+  expect(late.passengers.flatMap((p) => p.moodLog.filter((e) => e.reason === 'holdingIt'))).toEqual([
+    { t: decision, reason: 'holdingIt', delta: -1 },
+  ]);
 });
 
 test('people squeeze past each other in opposite directions', () => {
@@ -304,6 +325,10 @@ test('a jam keeps time lost on the route apart from time lost in the gate line',
   });
   const charged = sim.jams.flatMap((j) => Object.keys(j.aisleSeconds).map((id) => `${j.passengerId} held up ${id}`));
   expect(new Set(charged)).toEqual(heldUp);
+  for (const jam of sim.jams) {
+    expect(Object.values(jam.delaySeconds).reduce((sum, delay) => sum + delay, 0)).toBeCloseTo(jam.personSeconds);
+    for (const id of jam.victims) expect(jam.delaySeconds[id]).toBeGreaterThanOrEqual(jam.aisleSeconds[id] ?? 0);
+  }
   expect(sim.jams.some((j) => j.cause !== 'desk' && j.victims.some((id) => !(id in j.aisleSeconds)))).toBe(true);
 });
 
@@ -382,6 +407,23 @@ describe('the next group', () => {
       expect(x > lounge.x + 0.3 && x < desk.x - 0.2 && y < lounge.y + lounge.h).toBe(true);
     }
   });
+});
+
+test.each(puzzles.map((build) => [build().name, build()] as const))('the crowd by the desk stays inside the lounge on %s', (_, flight) => {
+  const sim = createSim(flight, emptyRulebook());
+  const { lounge, desk, spots } = flight.world;
+  const people = flight.crowd.filter((p) => p.traits.includes('hoverer')).length + GATHER.max;
+  for (const t of [0, flight.boardingOpensAt]) {
+    sim.t = t;
+    // Before boarding opens only the Hoverers are there.
+    for (let slot = 0; slot < (t ? people : people - GATHER.max); slot++) {
+      const { x, y } = hoverPoint(sim, slot);
+      expect(x).toBeGreaterThan(lounge.x + 0.3);
+      expect(x).toBeLessThan(desk.x - 0.2);
+      expect(y).toBeLessThan(lounge.y + lounge.h);
+      expect(Math.min(...spots.map((s) => Math.hypot(s.x - x, s.y - y)))).toBeGreaterThan(BODY_GAP);
+    }
+  }
 });
 
 test('a child walks directly behind their adult', () => {

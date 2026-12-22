@@ -193,9 +193,9 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
   bubbleLayer.sortableChildren = true;
 
   const ring = sprite(art.ring);
-  const lamp = sprite(art.lampFree);
+  let lamps: Sprite[] = [];
   const sizer = sprite(art.sizer);
-  propLayer.addChild(lamp, sizer);
+  propLayer.addChild(sizer);
   const agent = makeFigure(art, { body: 'average', skin: 0xc68a5e, hair: 0x3b2a20, hairStyle: 'bun', top: 0x3f62a8 });
 
   let sim: Sim | null = null;
@@ -248,7 +248,7 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
     const r = canvas.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
-  const toScreen = (p: Point): Point => ({ x: camera.x + p.x * camera.scale, y: camera.y + p.y * camera.scale });
+  const toScreen = (p: Point): Point => ({ x: camera.x + p.x * camera.scale, y: camera.y + (flight!.world.height - p.y) * camera.scale });
   const passengerAt = (p: Point) =>
     pickNearest(
       views.filter((v) => v.shown).map((v) => ({ id: v.p.id, ...toScreen(v.at) })),
@@ -300,15 +300,21 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
     seats = new Map(
       next.world.seats.map((seat) => {
         const s = sprite(art.seat);
+        if (seat.aisle.direction === -1) s.scale.set(1.45, 1.65);
         s.position.set(seat.x * U, seat.y * U);
         seatLayer.addChild(s);
         return [`${seat.row}${seat.letter}`, s];
       }),
     );
 
-    const { restroom, desk } = next.world;
-    lamp.position.set((restroom.x + restroom.w - 0.18) * U, (restroom.y + 0.18) * U);
-    lamp.scale.set(0.9);
+    const { desk, paths } = next.world;
+    lamps.forEach((lamp) => lamp.destroy());
+    lamps = paths.map(({ restroom }) => {
+      const lamp = sprite(art.lampFree);
+      lamp.position.set((restroom.x + restroom.w - 0.18) * U, (restroom.y + 0.18) * U);
+      lamp.scale.set(0.9);
+      return propLayer.addChild(lamp);
+    });
     sizer.position.set((desk.x + desk.w - 0.3) * U, (desk.y - 0.3) * U);
     agent.root.position.set((desk.x - 0.2) * U, (desk.y + desk.h / 2) * U);
     overheadLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
@@ -355,7 +361,7 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
     const key = (id: number) => `${flight!.crowd[id].seat.row}${flight!.crowd[id].seat.letter}`;
     const lit = new Set((highlighted ?? (selected === null ? [] : [selected])).map(key));
     for (const [k, s] of seats) {
-      s.tint = lit.has(k) ? COLORS.sign : COLORS.seat;
+      s.tint = lit.has(k) ? COLORS.sign : s.scale.y > 1 ? '#36b49b' : COLORS.seat;
       s.alpha = highlighted && !lit.has(k) ? 0.35 : 1;
     }
   }
@@ -367,7 +373,7 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
     board?.show(s.plan, s.calledGroup);
     const waiting = new Map<number, number>();
     for (const { blockedBy } of s.passengers) if (blockedBy !== null) waiting.set(blockedBy, (waiting.get(blockedBy) ?? 0) + 1);
-    const risers = steppedOut(s.passengers, views.map((v) => v.seat), s.flight.world.aisleY);
+    const risers = steppedOut(s.passengers, views.map((v) => v.seat));
     for (; eventsRead < s.events.length; eventsRead++) {
       const { type, t, passengerId: jumper } = s.events[eventsRead];
       if (type !== 'lineJumped' || jumper === null) continue;
@@ -381,6 +387,13 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
       const ps = s.passengers[v.p.id];
       for (; v.moodsRead < ps.moodLog.length; v.moodsRead++) if (BOOSTS.includes(ps.moodLog[v.moodsRead].reason)) v.smile = LINGER;
       const to = ps.gateChair && ps.scannedAt === null ? chairPosition(ps.gateChair, ps) : { x: ps.x, y: ps.y };
+      if (ps.phase === 'lining') {
+        // Draw sidesteps toward the inside of the queue at the lounge walls.
+        // Reflect the step so people keep moving without changing boarding order.
+        const { gate, entrance } = s.flight.world;
+        if (to.y > gate.y) to.y = 2 * gate.y - to.y;
+        if (to.x > entrance.x) to.x = 2 * entrance.x - to.x;
+      }
       const shown = ps.phase !== 'away';
       if (shown && !v.shown) {
         v.from = v.at = to;
@@ -403,7 +416,10 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
     }
     // The newcomer owns the timer, but their seatmates are the ones standing up.
     for (const { forId } of risers.values()) views[forId].timerId = null;
-    lamp.texture = s.passengers.some((ps) => ps.phase === 'inRestroom') ? art.lampBusy : art.lampFree;
+    lamps.forEach((lamp, index) => {
+      const occupied = s.passengers.some((ps) => ps.phase === 'inRestroom' && views[ps.id].seat.aisle.index === index);
+      lamp.texture = occupied ? art.lampBusy : art.lampFree;
+    });
     holdHands(agent, s.passengers.some((ps) => ps.phase === 'atDesk') ? 26 : 6, 10);
   }
 
@@ -415,17 +431,17 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
 
   // ---------- Per frame ----------
   function drawPassenger(v: View, ps: PassengerState, dt: number, now: number, ran: number, progress: number, motion: number) {
-    const { aisleY } = flight!.world;
+    const { aisleY } = v.seat.aisle;
     const last = v.at;
     v.at = { x: v.from.x + (v.to.x - v.from.x) * progress, y: v.from.y + (v.to.y - v.from.y) * progress };
     const stepOut = motion && SECONDS.getUp > 0 ? ran / SECONDS.getUp : 1;
     v.out = Math.max(0, Math.min(1, v.out + (v.standing ? stepOut : -stepOut)));
     const out = v.out * v.out * (3 - 2 * v.out);
     if (out > 0) {
-      v.at = rowPosition(v.seat, aisleY, 1 - out, v.standBack);
-    } else if (ps.phase === 'sitting' || ps.phase === 'seated' || (ps.phase === 'toRestroom' && ps.x === v.seat.x)) {
+      v.at = rowPosition(v.seat, 1 - out, v.standBack);
+    } else if (ps.phase === 'sitting' || ps.phase === 'seated' || ps.phase === 'toRestroom' && ps.x === v.seat.x) {
       const depth = (v.at.y - aisleY) / (v.seat.y - aisleY);
-      if (depth > 0 && depth <= 1) v.at = rowPosition(v.seat, aisleY, depth);
+      if (depth > 0 && depth <= 1) v.at = rowPosition(v.seat, depth);
     }
     const step = Math.hypot(v.at.x - last.x, v.at.y - last.y);
     v.walked += step;
@@ -438,8 +454,7 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
     const seatward = Math.sign(v.seat.y - aisleY) * (Math.PI / 2);
     // Bags go up sideways. Without a sideways heading from the sim, the passenger's own side is the best guess.
     const sideways = Math.abs(Math.sin(ps.heading)) > 0.7 ? ps.heading : seatward;
-    const settling = phase === 'sitting' && v.at.y === v.seat.y;
-    const target = seated || settling ? FACES_NOSE : shuffling ? seatward : stowing ? sideways : ps.heading;
+    const target = seated || (phase === 'sitting' && v.at.y === v.seat.y) ? FACES_NOSE : shuffling ? seatward : stowing ? sideways : ps.heading;
     v.heading = turnToward(v.heading, target, 1 - Math.exp(-dt * 14));
 
     const forcing = stowing && v.p.carryOn?.size === 3;
@@ -514,8 +529,8 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
     if (ps.bag === 'bin' && ps.bagBin) {
       if (!v.bagSlot) {
         const { bins } = flight!.world;
-        const i = bins.findIndex((b) => b.row === ps.bagBin!.row && b.side === ps.bagBin!.side);
-        v.bagSlot = binSlot(flight!.world, bins[i], binDrawn[i], size);
+        const i = bins.findIndex((b) => b.aisle === v.seat.aisle.index && b.row === ps.bagBin!.row && b.side === ps.bagBin!.side);
+        v.bagSlot = binSlot(bins[i], binDrawn[i], size);
         binDrawn[i] += size;
         upperBags.addChild(bag);
       }
@@ -573,18 +588,20 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
       if (v.grudge.left <= 0) v.grudge = null;
     }
     if (ran > 0) v.smile = Math.max(0, v.smile - dt);
-    const smiling = v.smile > 0 && !v.grudge;
+    // At cabin scale a full-size icon can cover two passengers in the line.
+    const compact = camera.scale < 32 && !chosen;
+    const smiling = v.smile > 0 && !v.grudge && !compact;
     v.badge.visible = v.shown && (chosen || smiling || v.grudge !== null || level === 'annoyed' || level === 'furious');
     if (v.badge.visible) {
       v.badge.texture = art[smiling ? 'content' : v.grudge && level !== 'furious' ? 'annoyed' : level]; // nobody smiles at being passed
       // The sheet cell is about 85 units wide.
       const pop = smiling ? 1 + 0.5 * Math.max(0, 1 - (LINGER - v.smile) / 0.4) * motion : 1;
-      v.badge.scale.set((pop * Math.max(18, 0.36 * camera.scale)) / 80);
+      v.badge.scale.set((pop * Math.max(compact ? 11 : 18, 0.36 * camera.scale)) / 80);
       v.badge.position.set(at.x + 0.26 * camera.scale, at.y - 0.24 * camera.scale);
     }
     if (v.tag) {
       v.tag.visible = v.shown && ps.scannedAt === null;
-      v.tag.scale.set(Math.min(1, Math.max(16, 0.28 * camera.scale) / TAG_SIZE));
+      v.tag.scale.set(Math.min(1, Math.max(compact ? 10 : 16, 0.28 * camera.scale) / TAG_SIZE));
       v.tag.position.set(at.x - 0.26 * camera.scale, at.y + 0.24 * camera.scale);
     }
     // A normal scan at the desk also stops the line for a moment, so only slow ones there count.
@@ -596,7 +613,7 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
     if (!pinned && fraction === null) return;
 
     // Leave room for a bag held up toward the top of the screen.
-    const lift = v.bag?.parent === upperBags && v.bagAt.y < v.at.y - 0.2 ? 0.62 : 0.2;
+    const lift = v.bag?.parent === upperBags && v.bagAt.y > v.at.y + 0.2 ? 0.62 : 0.2;
     const bottom = at.y - lift * camera.scale;
     let tip = bottom;
     let width = 0;
@@ -645,16 +662,19 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
       if (!line || line === v.spoke || !v.shown) continue;
       v.spoke = line;
       drop(id);
-      const up = [...bubbles].filter(([other]) => inView(other));
-      const spent = up.find(([, b]) => now > b.until); // the map keeps the oldest first
-      if (spent && up.length >= BUBBLE.atOnce && inView(id)) drop(spent[0]);
+      // Real-time linger outlasts many sim lines at fast playback. Keep the
+      // current speakers readable and skip excess lines instead of queuing them.
+      if (now > line.until || !inView(id)) continue;
+      if ([...bubbles.keys()].filter(inView).length >= BUBBLE.atOnce) continue;
       const b = makeBubble(line, pixi.resolution);
       bubbles.set(id, b);
       bubbleLayer.addChild(b.root);
     }
 
+    let available = BUBBLE.atOnce;
     for (const [id, b] of bubbles) {
-      b.root.visible = inView(id);
+      b.root.visible = inView(id) && available > 0;
+      if (b.root.visible) available--;
       if (!b.root.visible) b.at = null; // comes back in place instead of sliding in
     }
     const shown = [...bubbles].filter(([, b]) => b.root.visible);
@@ -719,8 +739,9 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
         const progress = tickProgress(alpha, ticks);
         const motion = motionQuery.matches ? 0 : 1;
 
-        world.position.set(camera.x, camera.y);
-        world.scale.set(camera.scale / U);
+        // Nose left, port side down. Keep the simulation coordinates unchanged.
+        world.position.set(camera.x, camera.y + flight.world.height * camera.scale);
+        world.scale.set(camera.scale / U, -camera.scale / U);
         wheels.clear();
         labels.visible = camera.scale > LABEL_ZOOM;
         for (const v of views) {

@@ -32,6 +32,7 @@ describe('parseRecord accepts', () => {
     ['a blank row number', card([{ kind: 'rows', from: null, to: 7 }])],
     ['a blank group number', card([{ kind: 'everyone' }], { kind: 'group', group: null })],
     ...[
+      { kind: 'cabin', cabin: 'first' }, { kind: 'cabin', cabin: 'economy' },
       { kind: 'everyone' }, { kind: 'rows', from: 1, to: 7 }, { kind: 'seatKind', seatKind: 'middle' }, { kind: 'rowParity', parity: 'odd' },
       { kind: 'side', side: 'left' }, { kind: 'trait', trait: 'needsTime' }, { kind: 'bag', bag: 'big' }, { kind: 'early' },
     ].map((selector) => [`the ${selector.kind} selector`, card([selector])]),
@@ -66,18 +67,16 @@ describe('parseRecord rejects', () => {
   ])('%s', (_, body) => expect(parseRecord(body)).toBeNull());
 });
 
-it('accepts what the game sends for every puzzle, even with a blank row number', () => {
+it.each(puzzles.map((build) => [build().id, build]))('accepts what the game sends for %s, even with a blank row number', (_, build) => {
   const sent = [];
   const log = createBoardingLog('0.3.0', (body) => void sent.push(JSON.parse(body)));
-  for (const build of puzzles) {
-    const flight = build();
-    const rulebook = { cards: [{ id: '1', who: [{ kind: 'rows', from: NaN, to: 5 }], action: { kind: 'first' } }], bags: { sizer: true, carryOnLimit: 20, ownRowOnly: true } };
-    const sim = createSim(flight, rulebook);
-    log.started(flight, rulebook, false);
-    runToEnd(sim);
-    log.finished(buildRecap(sim), false);
-  }
-  expect(sent).toHaveLength(puzzles.length * 2);
+  const flight = build();
+  const rulebook = { cards: [{ id: '1', who: [{ kind: 'rows', from: NaN, to: 5 }], action: { kind: 'first' } }], bags: { sizer: true, carryOnLimit: 20, ownRowOnly: true } };
+  const sim = createSim(flight, rulebook);
+  log.started(flight, rulebook, false);
+  runToEnd(sim);
+  log.finished(buildRecap(sim), false);
+  expect(sent).toHaveLength(2);
   for (const body of sent) expect(parseRecord(body)).toEqual(body);
   expect(Math.max(...sent.map((body) => JSON.stringify(body).length))).toBeLessThan(4096); // well under the function's limit
 });

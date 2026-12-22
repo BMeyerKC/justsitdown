@@ -113,6 +113,7 @@
 .rb-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; line-height: 1.3; }
 
 .rb-stub {
+  background: var(--sky);
   position: relative;
   display: grid;
   place-items: center;
@@ -131,16 +132,8 @@
 }
 .rb-stub::before { top: -2.5px; border-top: 0; border-radius: 0 0 9px 9px; }
 .rb-stub::after { bottom: -2.5px; border-bottom: 0; border-radius: 9px 9px 0 0; }
-.rb-first { background: var(--sign); }
-.rb-group { background: var(--sky); }
-.rb-last { background: var(--ink-soft); color: #fff; }
-.rb-stub select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .rb-face { display: grid; justify-items: center; font: 400 15px/1 var(--display); text-transform: uppercase; }
 .rb-face strong { font-weight: 400; font-size: 40px; line-height: 1.1; }
-.rb-first strong, .rb-last strong { font-size: 25px; line-height: 1.3; }
-.rb-face::after { content: ''; border: 6px solid transparent; border-top-color: currentColor; border-bottom: 0; margin-top: 4px; }
-.rb-stub:hover .rb-face { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
-.rb-stub:has(:focus-visible) { outline: 3px solid var(--vest); outline-offset: 3px; }
 
 /* ---------- Bags ---------- */
 

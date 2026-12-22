@@ -471,6 +471,7 @@ const GRUMBLE: Record<Grievance, string[]> = {
   bagRejected: ['The whole plane watched me carry that bag back.', 'That bag has seen more of this aisle than the crew.'],
   squeezed: ['I have been squeezed past enough for one day.', 'Strangers keep leaning on me.'],
   climbedOver: ['I sat down, and then I had to get up again.', 'I had just got comfortable.'],
+  holdingIt: ['I can hold it until takeoff.', 'That second coffee was a mistake.'],
   rushed: ['I do not enjoy running with a bag.', 'My heart rate is somewhere over the ocean already.'],
 };
 

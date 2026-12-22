@@ -1,5 +1,4 @@
 // Pure helpers for the renderer: camera, interpolation, stepping out of a row, picking and bubble placement.
-import { PITCH } from '../sim/world.ts';
 import type { PassengerState, Phase, Point, Rect, Seat, Spot } from '../sim/types.ts';
 
 /** Bend the last leg through the space in front of the chair without changing queue timing. */
@@ -23,15 +22,15 @@ export function chairPosition(chair: Spot, at: Point): Point {
 }
 
 /** Map the existing sit timer onto the gap in front of the row, then back into the seat. */
-export function rowPosition(seat: Point, aisleY: number, progress: number, standBack = 0): Point {
-  const front = seat.x - PITCH / 2; // halfway between rows
+export function rowPosition(seat: Seat, progress: number, standBack = 0): Point {
+  const front = seat.x - (seat.aisle.direction === -1 ? 0.85 : 0.525); // halfway between rows
   const aisleX = seat.x + standBack;
   const approach = Math.min(1, progress / 0.2);
   const across = Math.max(0, Math.min(1, (progress - 0.2) / 0.6));
   const sit = Math.max(0, (progress - 0.8) / 0.2);
   return {
     x: aisleX + (front - aisleX) * approach + (seat.x - front) * sit,
-    y: aisleY + (seat.y - aisleY) * across,
+    y: seat.aisle.aisleY + (seat.y - seat.aisle.aisleY) * across,
   };
 }
 
@@ -86,13 +85,13 @@ export function timerProgress({ busySince, busyUntil }: Pick<PassengerState, 'bu
 interface Riser { back: number; forId: number }
 
 /** Seated people who must stand in the aisle so a newcomer can pass, and how many metres behind their row each one waits. */
-export function steppedOut(passengers: readonly { id: number; phase: Phase }[], seats: readonly Seat[], aisleY: number): Map<number, Riser> {
+export function steppedOut(passengers: readonly { id: number; phase: Phase }[], seats: readonly Seat[]): Map<number, Riser> {
   const out = new Map<number, Riser>();
-  const depth = (id: number) => Math.abs(seats[id].y - aisleY);
+  const depth = (id: number) => Math.abs(seats[id].y - seats[id].aisle.aisleY);
   for (const { id, phase } of passengers) {
     if (phase !== 'shuffling' && phase !== 'sitting') continue;
     passengers
-      .filter((o) => o.phase === 'seated' && seats[o.id].row === seats[id].row && seats[o.id].side === seats[id].side && depth(o.id) < depth(id))
+      .filter((o) => o.phase === 'seated' && seats[o.id].row === seats[id].row && seats[o.id].aisle === seats[id].aisle && seats[o.id].side === seats[id].side && depth(o.id) < depth(id))
       .sort((a, b) => depth(b.id) - depth(a.id)) // the aisle seat gets up first, so it ends up furthest back
       .forEach((o, k) => out.set(o.id, { back: 0.55 * (k + 1), forId: id }));
   }

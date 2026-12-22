@@ -14,11 +14,11 @@ it.each([0, Math.PI / 2, Math.PI, -Math.PI / 2])('approaches gate chairs from th
 });
 
 it.each([-1, 1])('uses the gap before sitting on side %i', (side) => {
-  const seat = { x: 6, y: 4 + side * 2 };
-  expect(rowPosition(seat, 4, 0)).toEqual({ x: 6, y: 4 });
-  expect(rowPosition(seat, 4, 0.5).x).toBeCloseTo(5.475);
-  expect(rowPosition(seat, 4, 0.8).y).toBe(seat.y);
-  expect(rowPosition(seat, 4, 1)).toEqual({ x: 6, y: seat.y });
+  const seat = { x: 6, y: 4 + side * 2, aisle: { aisleY: 4 } } as Seat;
+  expect(rowPosition(seat, 0)).toEqual({ x: 6, y: 4 });
+  expect(rowPosition(seat, 0.5).x).toBeCloseTo(5.475);
+  expect(rowPosition(seat, 0.8).y).toBe(seat.y);
+  expect(rowPosition(seat, 1)).toEqual({ x: 6, y: seat.y });
 });
 
 describe('camera', () => {
@@ -71,9 +71,10 @@ it('fills the wheel on the sim clock and hides it on the release tick', () => {
 });
 
 it('sends seated people nearer the aisle out for a newcomer, one behind the other', () => {
-  const seat = (row: number, side: Seat['side'], y: number) => ({ row, side, y }) as Seat;
+  const aisle = { aisleY: 4 };
+  const seat = (row: number, side: Seat['side'], y: number) => ({ row, side, y, aisle }) as Seat;
   const seats = [seat(4, 'left', 1), seat(4, 'left', 2), seat(4, 'left', 3), seat(4, 'right', 5), seat(5, 'left', 3)];
-  const out = (...phases: Phase[]) => [...steppedOut(phases.map((phase, id) => ({ id, phase })), seats, 4)];
+  const out = (...phases: Phase[]) => [...steppedOut(phases.map((phase, id) => ({ id, phase })), seats)];
   expect(out('shuffling', 'seated', 'seated', 'seated', 'seated')).toEqual([[1, { back: 0.55, forId: 0 }], [2, { back: 1.1, forId: 0 }]]);
   expect(out('sitting', 'away', 'seated', 'seated', 'seated')).toEqual([[2, { back: 0.55, forId: 0 }]]);
   expect(out('seated', 'seated', 'shuffling', 'seated', 'seated')).toEqual([]);

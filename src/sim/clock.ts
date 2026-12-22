@@ -1,6 +1,11 @@
 import type { Flight } from './types.ts';
 import { CLOCK_RATE } from './tuning.ts';
 
+/** Scheduled time from the first call to departure, rounded for the flight listings. */
+export function boardingMinutes(flight: Flight): number {
+  return Math.round(airlineMinutes(flight.departsAt - flight.boardingOpensAt));
+}
+
 /** Airline minutes and seconds until departure, e.g. "T-24:30", or "T+01:10" once late. */
 export function countdown(flight: Flight, t: number): string {
   const airline = Math.round((flight.departsAt - t) * CLOCK_RATE);

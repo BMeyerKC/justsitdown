@@ -22,6 +22,7 @@ const typed = (v) => v === null || (number(v) && v >= 0 && v <= 999);
 const selector = anyOf(
   shape({ kind: oneOf('everyone', 'early') }),
   shape({ kind: oneOf('rows'), from: typed, to: typed }),
+  shape({ kind: oneOf('cabin'), cabin: oneOf('first', 'economy') }),
   shape({ kind: oneOf('seatKind'), seatKind: oneOf('window', 'middle', 'aisle') }),
   shape({ kind: oneOf('rowParity'), parity: oneOf('odd', 'even') }),
   shape({ kind: oneOf('side'), side: oneOf('left', 'right') }),

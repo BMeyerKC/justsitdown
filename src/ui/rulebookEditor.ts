@@ -1,8 +1,7 @@
 import './rulebookEditor.css';
-import { airlineMinutes } from '../sim/clock.ts';
+import { airlineMinutes, boardingMinutes } from '../sim/clock.ts';
 import { bagsText, cardMatches, cardReach, compileRulebook, describeCard, rulebookWarnings } from '../sim/rules.ts';
 import { TRAITS } from '../sim/traits.ts';
-import { MAX_GROUPS } from '../sim/tuning.ts';
 import type { BagRules, CardAction, Flight, Recap, RuleCard, Rulebook, Selector } from '../sim/types.ts';
 import { el } from './dom.ts';
 import { results } from './recapPanel.ts';
@@ -28,10 +27,9 @@ export function nextCard(cards: readonly RuleCard[], flight: Flight): NewCard {
   const rows = flight.world.rowS.length;
   const size = Math.ceil(rows / flight.maxCards);
   const from = Math.min(rows, cards.length * size + 1);
-  const highest = Math.max(0, ...cards.map((c) => (c.action.kind === 'group' ? c.action.group : 0)));
   return {
     who: [{ kind: 'rows', from, to: Math.min(rows, from + size - 1) }],
-    action: { kind: 'group', group: Math.min(MAX_GROUPS, highest + 1) },
+    action: { kind: 'group', group: cards.length + 1 },
   };
 }
 
@@ -55,11 +53,20 @@ export function exampleCards(flight: Flight): { name: string; cards: NewCard[] }
     {
       name: 'Families and extra time first',
       cards: [
-        { who: [{ kind: 'trait', trait: 'withKids' }], action: { kind: 'first' } },
-        { who: [{ kind: 'trait', trait: 'needsTime' }], action: { kind: 'first' } },
+        { who: [{ kind: 'trait', trait: 'withKids' }], action: group(1) },
+        { who: [{ kind: 'trait', trait: 'needsTime' }], action: group(2) },
       ],
     },
   ];
+  if (flight.world.firstClassRows) {
+    examples.push({
+      name: 'Premium boarding',
+      cards: [
+        { who: [{ kind: 'cabin', cabin: 'first' }], action: group(1) },
+        { who: [{ kind: 'cabin', cabin: 'economy' }, { kind: 'early' }], action: group(2) },
+      ],
+    });
+  }
   return examples.filter(({ cards }) => cards.every(reachesSomeone));
 }
 
@@ -83,6 +90,10 @@ function selectorMenu(flight: Flight): { heading: string; items: [label: string,
     {
       heading: 'Seat',
       items: [
+        ...(flight.world.firstClassRows ? [
+          ['First class', { kind: 'cabin', cabin: 'first' }],
+          ['Economy', { kind: 'cabin', cabin: 'economy' }],
+        ] as [string, Selector][] : []),
         ['Rows', { kind: 'rows', from: 1, to: Math.min(4, flight.world.rowS.length) }],
         ['Window seats', { kind: 'seatKind', seatKind: 'window' }],
         ...(hasMiddleSeats(flight)
@@ -118,17 +129,12 @@ function selectorMenu(flight: Flight): { heading: string; items: [label: string,
 /** Two selectors with the same key are the same menu item; row ranges differ only in their numbers. */
 const selectorKey = (s: Selector) => (s.kind === 'rows' ? 'rows' : Object.values(s).join(':'));
 
-const ACTIONS: { label: string; face: [small: string, big: string]; action: CardAction }[] = [
-  { label: 'Board first', face: ['Board', 'First'], action: { kind: 'first' } },
-  ...Array.from({ length: MAX_GROUPS }, (_, i) => ({
-    label: `Group ${i + 1}`,
-    face: ['Group', String(i + 1)] as [string, string],
-    action: { kind: 'group' as const, group: i + 1 },
-  })),
-  { label: 'Board last', face: ['Board', 'Last'], action: { kind: 'last' } },
-];
-const actionIndex = (a: CardAction) =>
-  a.kind === 'first' ? 0 : a.kind === 'last' ? ACTIONS.length - 1 : a.group;
+/** Keep the preview and the submitted rulebook in the same top-to-bottom order. */
+export function numberStack(cards: RuleCard[]) {
+  cards.forEach((card, index) => {
+    card.action = { kind: 'group', group: index + 1 };
+  });
+}
 
 export function createRulebookEditor(
   root: HTMLElement,
@@ -218,20 +224,12 @@ export function createRulebookEditor(
     return [from, 'to', to];
   }
 
-  function actionStub(card: RuleCard): HTMLElement {
-    const index = actionIndex(card.action);
-    const [small, big] = ACTIONS[index].face;
-    const select = el('select', { ariaLabel: 'When they board' });
-    select.dataset.key = `${card.id}:action`;
-    ACTIONS.forEach((a, i) => select.append(new Option(a.label, String(i))));
-    select.value = String(index);
-    select.addEventListener('change', () => {
-      card.action = { ...ACTIONS[Number(select.value)].action };
-      update();
-    });
-    // The real select lies invisibly over the printed text, so the whole stub opens it.
-    const face = el('span', { className: 'rb-face', ariaHidden: 'true' }, el('span', {}, small), el('strong', {}, big));
-    return el('div', { className: `rb-stub rb-${card.action.kind}` }, select, face);
+  function groupStub(index: number): HTMLElement {
+    return el(
+      'div',
+      { className: 'rb-stub', ariaHidden: 'true' },
+      el('span', { className: 'rb-face' }, el('span', {}, 'Group'), el('strong', {}, String(index + 1))),
+    );
   }
 
   function moveButton(card: RuleCard, index: number, step: -1 | 1): HTMLButtonElement {
@@ -281,7 +279,7 @@ export function createRulebookEditor(
     const item = el('li', { className: 'rb-card' });
     item.dataset.id = card.id;
     item.append(
-      el('div', { role: 'group', className: 'rb-pass' }, rail, body, actionStub(card)),
+      el('div', { role: 'group', className: 'rb-pass' }, rail, body, groupStub(index)),
     );
     item.addEventListener('pointerenter', () => {
       hovered = card.id;
@@ -459,15 +457,14 @@ export function createRulebookEditor(
     empty.hidden = book.cards.length > 0;
     note.hidden = book.cards.length === 0;
     note.textContent =
-      (book.cards.length > 1
-        ? 'The group on the right sets when they board. Card order only settles ties: the higher card wins. '
-        : '') + 'Children board with their adult.';
+      'Groups board from top to bottom. Each passenger joins the first card they match. Everyone else boards after the stack. Children board with their adult.';
     undo.hidden = replaced.length === 0;
     renderSummary();
     preview();
   }
 
   function update(focusKey?: string) {
+    numberStack(book.cards);
     renderCards(focusKey);
     refresh();
   }
@@ -476,7 +473,7 @@ export function createRulebookEditor(
 
   const title = el('h1', { tabIndex: -1, textContent: 'Just Sit Down' });
   const spare = Math.round(airlineMinutes(flight.starSpareSeconds) * 10) / 10;
-  const opens = Math.round(airlineMinutes(flight.departsAt - flight.boardingOpensAt));
+  const opens = boardingMinutes(flight);
   const lastTime = el('p', { className: 'rb-last-time', hidden: true });
   const leave = el('button', { type: 'button', textContent: 'All flights' });
   leave.addEventListener('click', opts.onLeave);
@@ -489,7 +486,7 @@ export function createRulebookEditor(
       'p',
       {},
       `Get everyone seated before departure, with an average mood of at least ${flight.moodFloor} out of 100. ` +
-        `Extra stars: ${spare} minutes to spare, and mood ${flight.starMood}.`,
+        `Extra stars: ${spare} min to spare, and mood ${flight.starMood}.`,
     ),
     leave,
   );

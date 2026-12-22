@@ -1,6 +1,6 @@
 // Boards the regional flight with a range of rulebooks and prints how each went, then repeats them on other crowds
 // to show whether the ranking is luck, and times the stress flight. Use it to see what a tuning change does.
-// Run: npm run playtest, or npm run playtest -- monday for another puzzle (first, family, regional, monday or holiday)
+// Run: npm run playtest, or npm run playtest -- monday for another puzzle (use the flight id from src/sim/flights.ts)
 import { airlineMinutes } from '../src/sim/clock.ts';
 import { createSim, stepSim } from '../src/sim/engine.ts';
 import { puzzles, stressFlight } from '../src/sim/flights.ts';

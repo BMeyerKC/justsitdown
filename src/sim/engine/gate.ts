@@ -116,11 +116,12 @@ function gather(sim: Sim, w: Internal, i: number): void {
 /** Hoverers clump beside the head of the line and creep closer until boarding opens. The next group gathers behind them. */
 export function hoverPoint(sim: Sim, slot: number): Point {
   const { hover } = sim.flight.world;
+  const deep = Math.max(3, Math.ceil((hoverers(sim) + GATHER.max) / 6)); // six columns fit between the wall and the desk
   const uneven = slot < hoverers(sim) ? 0 : 0.1; // the next group does not stand in neat rows
   const back = 1 - Math.min(1, sim.t / Math.max(TICK, sim.flight.boardingOpensAt));
   return {
-    x: hover.x - 0.3 - Math.floor(slot / 3) * BODY_GAP - 1.6 * back + uneven * Math.sin(7 * slot),
-    y: hover.y + ((slot % 3) - 1) * BODY_GAP - 0.9 * back + uneven * Math.sin(11 * slot),
+    x: hover.x - 0.3 - Math.floor(slot / deep) * BODY_GAP - 1.6 * back + uneven * Math.sin(7 * slot),
+    y: hover.y + ((slot % deep) - (deep - 2)) * BODY_GAP - 0.9 * back + uneven * Math.sin(11 * slot),
   };
 }
 
@@ -495,7 +496,7 @@ function stepDesk(sim: Sim, w: Internal): void {
   st.s = 0;
   m.dir = 1;
   m.want = 1;
-  m.goal = sim.flight.world.rowS[(st.carrying && m.hogRow > 0 ? m.hogRow : sim.flight.crowd[i].seat.row) - 1];
+  m.goal = w.seatOf[i].aisle.rowS[(st.carrying && m.hogRow > 0 ? m.hogRow : sim.flight.crowd[i].seat.row) - 1];
   w.tailS = 0;
 }
 
