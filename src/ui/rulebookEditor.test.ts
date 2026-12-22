@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { regionalFlight } from '../sim/flights.ts';
+import { makeCrowd } from '../sim/crowd.ts';
+import { puzzles } from '../sim/flights.ts';
 import { emptyRulebook, rulebookWarnings } from '../sim/rules.ts';
 import type { Flight, Recap, RuleCard, Selector } from '../sim/types.ts';
 import { makeWorld } from '../sim/world.ts';
 import { bagsText, clampInt, confusionText, exampleCards, lastTimeText, nextCard } from './rulebookEditor.ts';
 
-const flightWith = (left: string[], rows = 13) =>
-  ({ world: makeWorld({ rows, left, right: ['X', 'Y'] }), maxCards: 5 }) as unknown as Flight;
+const flightWith = (left: string[], rows = 13) => {
+  const world = makeWorld({ rows, left, right: ['X', 'Y'] });
+  return { world, crowd: makeCrowd(world, 1, 18, 198), maxCards: 5 } as unknown as Flight;
+};
 
 const rowsOf = (who: Selector[]) => {
   const s = who[0];
@@ -28,8 +31,8 @@ describe('rulebook editor helpers', () => {
     expect(rowsOf(cards[0].who)).toContain(rows);
   });
 
-  it('offers examples that work on the first flight without warnings', () => {
-    const flight = regionalFlight();
+  it.each(puzzles.map((build) => [build().name, build()] as const))('offers examples that work without warnings: %s', (_, flight) => {
+    expect(exampleCards(flight).length).toBeGreaterThan(1);
     for (const example of exampleCards(flight)) {
       const cards = example.cards.map((c, i) => ({ ...c, id: String(i) }));
       expect(rulebookWarnings({ ...emptyRulebook(), cards }, flight)).toEqual([]);

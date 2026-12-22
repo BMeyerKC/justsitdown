@@ -27,8 +27,12 @@ Stopping a passenger in the jet bridge to inspect their bag. The player gets onl
 _Avoid_: Search, inspection
 
 **Puzzle**:
-A set flight with a goal to meet.
-_Avoid_: Mission, stage
+A set flight with a goal to meet. Passing it opens the next one.
+_Avoid_: Level, mission, stage
+
+**Departures Board**:
+The first screen, which lists the puzzles, the stars won on each and which are open.
+_Avoid_: Menu, level select
 
 **Free Play**:
 A mode where the player picks the plane and crowd and has no goal to meet.

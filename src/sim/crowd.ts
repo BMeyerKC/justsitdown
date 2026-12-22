@@ -34,8 +34,27 @@ function shuffle<T>(rng: Rng, items: readonly T[]): T[] {
   return out;
 }
 
-/** Fills every seat. The mix is fixed per 50 passengers; the seed decides who is who. */
-export function makeCrowd(world: World, seed: number, boardingOpensAt: number, departsAt: number): Passenger[] {
+/** How many of each to expect among 50 passengers. */
+const USUAL_MIX = {
+  families: 2,
+  couples: 4,
+  sprinter: 2,
+  hoverer: 3,
+  binHog: 3,
+  folder: 2,
+  restroomRunner: 2,
+  sneakyBag: 1,
+  needsTime: 3,
+  frequentFlyer: 7,
+  obviouslyBigBag: 1,
+  carryOns: 40,
+  largeBags: 22,
+};
+export type CrowdMix = typeof USUAL_MIX;
+
+/** Fills every seat. The mix decides what kind of crowd it is; the seed decides who is who. */
+export function makeCrowd(world: World, seed: number, boardingOpensAt: number, departsAt: number, changes: Partial<CrowdMix> = {}): Passenger[] {
+  const mix = { ...USUAL_MIX, ...changes };
   const rng = makeRng(seed);
   const share = (per50: number) => Math.round((per50 * world.seats.length) / 50);
 
@@ -74,8 +93,8 @@ export function makeCrowd(world: World, seed: number, boardingOpensAt: number, d
     return party;
   };
   const rows = world.rowS.slice(1).map((_, i) => i + 1);
-  const familyRows = spread(rng, rows, share(2));
-  const coupleRows = spread(rng, rows.filter((r) => !familyRows.includes(r)), share(4));
+  const familyRows = spread(rng, rows, share(mix.families));
+  const coupleRows = spread(rng, rows.filter((r) => !familyRows.includes(r)), share(mix.couples));
   familyRows.forEach((row, i) => {
     const [child, ...adults] = seatParty(row, i % 2 === 0 ? 3 : 2);
     child.traits.push('withKids');
@@ -91,24 +110,24 @@ export function makeCrowd(world: World, seed: number, boardingOpensAt: number, d
   for (const row of coupleRows) seatParty(row, 2);
 
   // Characters. Everyone outside the families gets at most one trait.
-  const give = (trait: Trait, per50: number, allowed: (p: Passenger) => boolean = () => true) => {
-    const picked = spread(rng, people.filter((p) => p.traits.length === 0 && allowed(p)), share(per50));
+  const give = (trait: Trait & keyof CrowdMix, allowed: (p: Passenger) => boolean = () => true) => {
+    const picked = spread(rng, people.filter((p) => p.traits.length === 0 && allowed(p)), share(mix[trait]));
     for (const p of picked) p.traits.push(trait);
     return picked;
   };
   const alone = (p: Passenger) => p.partyId === null;
-  for (const p of give('sprinter', 2, alone)) p.walkSpeed = 1.6;
-  give('hoverer', 3, alone);
+  for (const p of give('sprinter', alone)) p.walkSpeed = 1.6;
+  give('hoverer', alone);
   // A hog in the front rows would only be using their own bin.
-  give('binHog', 3, (p) => p.seat.row > rows.length / 3);
-  give('folder', 2);
-  give('restroomRunner', 2);
-  give('sneakyBag', 3);
-  for (const p of give('needsTime', 3)) {
+  give('binHog', (p) => p.seat.row > rows.length / 3);
+  give('folder');
+  give('restroomRunner');
+  give('sneakyBag');
+  for (const p of give('needsTime')) {
     p.walkSpeed = rng.range(0.95, 1.05);
     p.fumble = rng.range(1.3, 1.6);
   }
-  for (const p of give('frequentFlyer', 7)) {
+  for (const p of give('frequentFlyer')) {
     p.walkSpeed = rng.range(1.35, 1.6);
     p.fumble = rng.range(0.7, 0.85);
   }
@@ -119,14 +138,14 @@ export function makeCrowd(world: World, seed: number, boardingOpensAt: number, d
   const hogs = people.filter((p) => has(p, 'binHog'));
   for (const p of hogs) pack(p, 2);
   for (const p of people) if (has(p, 'sneakyBag')) pack(p, 3);
-  for (const p of spread(rng, people.filter((p) => p.traits.length === 0), share(2))) pack(p, 3, true);
+  for (const p of spread(rng, people.filter((p) => p.traits.length === 0), share(mix.obviouslyBigBag))) pack(p, 3, true);
   const packed = people.filter((p) => p.carryOn).length;
-  const packing = shuffle(rng, people.filter((p) => !p.carryOn && p.look.body !== 'small')).slice(0, share(40) - packed);
-  packing.forEach((p, i) => pack(p, i < share(22) - hogs.length ? 2 : 1));
+  const packing = shuffle(rng, people.filter((p) => !p.carryOn && p.look.body !== 'small')).slice(0, Math.max(0, share(mix.carryOns) - packed));
+  packing.forEach((p, i) => pack(p, i < share(mix.largeBags) - hogs.length ? 2 : 1));
 
   // Arrivals. Shuffled first, so that ties at the gate say nothing about seats.
   const units = shuffle(rng, [...parties, ...people.filter(alone).map((p) => [p])]);
-  let early = share(32) - share(3); // hoverers make up the rest
+  let early = share(32) - share(mix.hoverer); // hoverers make up the rest
   for (const unit of units) {
     let at: number;
     if (has(unit[0], 'sprinter')) at = departsAt * rng.range(0.6, 0.64); // last of all, yet early enough that the rules still decide the finish

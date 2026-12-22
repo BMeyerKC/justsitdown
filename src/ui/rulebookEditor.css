@@ -30,6 +30,9 @@
 .rb-sign p { flex: 1; max-width: 46ch; }
 .rb-last-time { margin-top: 14px; padding: 8px 12px; background: #fff3cc; border-left: 6px solid var(--sign); }
 
+.rb-brief { margin-top: 16px; font-size: 16px; }
+.rb-sign button { flex: none; }
+
 .rb-heading { display: flex; justify-content: space-between; align-items: baseline; margin: 22px 0 8px; }
 .rb-count, .rb-note { color: var(--ink-soft); }
 .rb-note { margin-bottom: 10px; font-size: 14px; }

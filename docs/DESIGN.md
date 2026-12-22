@@ -1,6 +1,6 @@
 # Just Sit Down: design
 
-Status: approved. The first playable version is built and waiting for the director's verdict. Terms are defined in [GLOSSARY.md](../GLOSSARY.md). Technology choices are in [adr](adr).
+Status: approved. The first playable version is built, and a first run of five puzzles is being playtested. Terms are defined in [GLOSSARY.md](../GLOSSARY.md). Technology choices are in [adr](adr).
 
 ## The idea
 
@@ -87,6 +87,20 @@ Seat counts are approximate, and names will be invented winks at the real planes
 
 Early puzzles have a fixed crowd and replay identically. Later ones show a forecast and test the rulebook on several crowds.
 
+## The first five puzzles
+
+Passing a flight opens the next. The best stars are saved in the browser.
+
+| Flight | Seats | What is new | The idea |
+|---|---|---|---|
+| 19 to Duluth | 19 | Two cards | Who boards when matters |
+| 64 to Orlando | 19 | Three cards, carry-on limit | Being kind takes time, which has to come from somewhere |
+| 218 to Omaha | 50 | Five cards, the sizer, own row only | Bins fill up |
+| 6 to Newark | 50 | Four cards, no sizer | Calling all the frequent flyers first makes the plane late |
+| 1225 to Denver | 50 | More oversized bags and families | No single rule is enough |
+
+A flight offers only some of the bag rules. Measuring bags is strong, so it arrives on the third flight and is missing from the fourth.
+
 ## First playable version
 
 It answers one question: is it fun to watch, and does changing a rule visibly change what happens?
@@ -98,7 +112,7 @@ It answers one question: is it fun to watch, and does changing a rule visibly ch
 
 ## Later
 
-Zones, open seating, seat swaps, spot checks, the other planes, the remaining characters, free play, sound and saved progress.
+Zones, open seating, seat swaps, spot checks, the other planes, the remaining characters, free play, and sound.
 
 ## On hold
 

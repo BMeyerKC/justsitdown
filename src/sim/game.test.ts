@@ -105,13 +105,16 @@ test('the rules decide how it goes, and no example is on a knife-edge', () => {
   expect(windowsFirst.averageMood).toBeGreaterThan(moodFloor + CLEAR.mood);
   expect(windowsFirst.averageMood).toBeLessThan(starMood - CLEAR.mood);
 
-  // These two pass, but one kind of rule alone is not enough for every star.
-  for (const name of ['families and extra time first', 'sizer only']) {
-    expect(recaps[name].spareSeconds).toBeGreaterThan(CLEAR.seconds);
-    expect(Math.abs(recaps[name].spareSeconds - starSpareSeconds)).toBeGreaterThan(CLEAR.seconds);
-    expect(recaps[name].averageMood).toBeGreaterThan(moodFloor + CLEAR.mood);
-    expect(recaps[name].averageMood).toBeLessThan(starMood - CLEAR.mood);
-  }
+  // Kind, but no quicker than having no rules.
+  const families = recaps['families and extra time first'];
+  expect(families.averageMood).toBeGreaterThan(noRules.averageMood + CLEAR.mood);
+  expect(families.spareSeconds).toBeLessThan(-CLEAR.seconds);
+
+  // Measuring bags passes, but one kind of rule alone is not enough for every star.
+  const sizer = recaps['sizer only'];
+  expect(sizer.spareSeconds).toBeGreaterThan(starSpareSeconds + CLEAR.seconds);
+  expect(sizer.averageMood).toBeGreaterThan(moodFloor + CLEAR.mood);
+  expect(sizer.averageMood).toBeLessThan(starMood - CLEAR.mood);
 
   for (const name of ['early arrivals first, sizer, limit 30', 'early arrivals by the window first, sizer']) {
     expect(recaps[name].spareSeconds).toBeGreaterThan(starSpareSeconds + CLEAR.seconds);
@@ -136,7 +139,7 @@ test('the ranking is not luck: it holds on average across other crowds', () => {
   expect(frontToBack.spare).toBeLessThan(none.spare - 10);
   expect(frontToBack.mood).toBeLessThan(none.mood - 4);
   expect(average('windows first').spare).toBeGreaterThan(frontToBack.spare + 15);
-  expect(average('early arrivals first, sizer, limit 30').mood).toBeGreaterThan(average('sizer only').mood + 2);
+  expect(average('early arrivals by the window first, sizer').mood).toBeGreaterThan(average('sizer only').mood + 2);
   expect(average('sizer only').mood).toBeGreaterThan(none.mood + 5);
 });
 

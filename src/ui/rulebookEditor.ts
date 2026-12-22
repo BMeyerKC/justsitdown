@@ -11,6 +11,8 @@ export interface RulebookEditor {
   /** `last` is the previous boarding's recap, repeated at the top of the panel. */
   show(last?: Recap | null): void;
   hide(): void;
+  /** Takes the panel off the page for good. */
+  remove(): void;
 }
 
 type NewCard = Omit<RuleCard, 'id'>;
@@ -37,9 +39,10 @@ export function exampleCards(flight: Flight): { name: string; cards: NewCard[] }
   const rows = flight.world.rowS.length;
   const third = Math.ceil(rows / 3);
   const group = (n: number): CardAction => ({ kind: 'group', group: n });
+  const reachesSomeone = (card: NewCard) => flight.crowd.some((p) => cardMatches({ ...card, id: '' }, p, flight));
   const windowsFirst: NewCard[] = [{ who: [{ kind: 'seatKind', seatKind: 'window' }], action: group(1) }];
   if (hasMiddleSeats(flight)) windowsFirst.push({ who: [{ kind: 'seatKind', seatKind: 'middle' }], action: group(2) });
-  return [
+  const examples: { name: string; cards: NewCard[] }[] = [
     {
       name: 'Back to front',
       cards: [
@@ -57,6 +60,7 @@ export function exampleCards(flight: Flight): { name: string; cards: NewCard[] }
       ],
     },
   ];
+  return examples.filter(({ cards }) => cards.every(reachesSomeone));
 }
 
 export function confusionText(confusion: number, total: number): string {
@@ -137,6 +141,8 @@ export function createRulebookEditor(
     flight: Flight;
     initial: Rulebook;
     onStart: (rulebook: Rulebook) => void;
+    /** Back to the departures board. */
+    onLeave: () => void;
     /** Passenger ids a hovered or focused card reaches, or null. */
     onPreview: (ids: number[] | null) => void;
   },
@@ -431,7 +437,7 @@ export function createRulebookEditor(
     summary.replaceChildren(
       el('ol', {}, ...groups.map(([label, n]) => el('li', {}, `${label} `, el('b', {}, n)))),
       el('p', {}, confusion),
-      el('p', {}, bags),
+      ...(flight.bagRules.length > 0 ? [el('p', {}, bags)] : []),
     );
     if (warnings.length > 0) summary.append(el('ul', {}, ...warnings.map((w) => el('li', {}, w))));
   }
@@ -477,6 +483,8 @@ export function createRulebookEditor(
   const spare = Math.round(airlineMinutes(flight.starSpareSeconds) * 10) / 10;
   const opens = Math.round(airlineMinutes(flight.departsAt - flight.boardingOpensAt));
   const lastTime = el('p', { className: 'rb-last-time', hidden: true });
+  const leave = el('button', { type: 'button', textContent: 'All flights' });
+  leave.addEventListener('click', opts.onLeave);
   const sign = el(
     'header',
     { className: 'rb-sign', hidden: true },
@@ -488,33 +496,38 @@ export function createRulebookEditor(
       `Get everyone seated before departure, with an average mood of at least ${flight.moodFloor} out of 100. ` +
         `Extra stars: ${spare} minutes to spare, and mood ${flight.starMood}.`,
     ),
+    leave,
   );
-  const scroller = el(
-    'div',
-    { className: 'rb-scroll' },
-    lastTime,
-    el('div', { className: 'rb-heading' }, el('h2', {}, 'Boarding order'), count),
-    examples,
-    note,
-    empty,
-    list,
-    add,
-    el('div', { className: 'rb-heading' }, el('h2', {}, 'Bags')),
-    bagSwitch(
+  const bagSwitches: Record<keyof BagRules, HTMLElement> = {
+    sizer: bagSwitch(
       'rb-sizer',
       'Measure bags that look large',
       'The sizer catches every oversized bag at the desk. Small bags go straight through, but large ones take about three times as long to scan.',
       book.bags.sizer,
       (on) => (book.bags.sizer = on),
     ),
-    limitSwitch,
-    bagSwitch(
+    carryOnLimit: limitSwitch,
+    ownRowOnly: bagSwitch(
       'rb-own-row',
       'Bags above your own row only',
       'Nobody wanders off to find bin space. If the bin above their row is full, the bag goes back to the door.',
       book.bags.ownRowOnly,
       (on) => (book.bags.ownRowOnly = on),
     ),
+  };
+  const scroller = el(
+    'div',
+    { className: 'rb-scroll' },
+    lastTime,
+    el('p', 'rb-brief', flight.brief),
+    el('div', { className: 'rb-heading' }, el('h2', {}, 'Boarding order'), count),
+    examples,
+    note,
+    empty,
+    list,
+    add,
+    ...(flight.bagRules.length > 0 ? [el('div', { className: 'rb-heading' }, el('h2', {}, 'Bags'))] : []),
+    ...flight.bagRules.map((rule) => bagSwitches[rule]),
   );
   const panel = el(
     'section',
@@ -548,9 +561,10 @@ export function createRulebookEditor(
 
   const stage = document.getElementById('stage');
   // The sign stands where the HUD goes later, so the renderer keeps clear of it the same way.
-  new ResizeObserver(() => {
+  const observer = new ResizeObserver(() => {
     if (!sign.hidden) stage?.style.setProperty('--hud-height', `${sign.offsetHeight}px`);
-  }).observe(sign);
+  });
+  observer.observe(sign);
   return {
     show(last = null) {
       sign.hidden = panel.hidden = false;
@@ -568,6 +582,11 @@ export function createRulebookEditor(
       stage?.style.removeProperty('--hud-height');
       hovered = focused = null;
       preview();
+    },
+    remove() {
+      observer.disconnect();
+      sign.remove();
+      panel.remove();
     },
   };
 }

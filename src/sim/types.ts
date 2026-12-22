@@ -126,6 +126,8 @@ export interface Flight {
   id: string;
   name: string; // e.g. "Flight 218 to Omaha"
   planeName: string;
+  /** One or two sentences on who is flying and what is new, shown before the player writes the rules. */
+  brief: string;
   world: World;
   crowd: Passenger[];
   seed: number;
@@ -137,6 +139,8 @@ export interface Flight {
   starSpareSeconds: number;
   starMood: number;
   maxCards: number;
+  /** The bag rules this gate can offer. */
+  bagRules: readonly (keyof BagRules)[];
 }
 
 // ---------- Rulebook ----------

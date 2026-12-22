@@ -29,7 +29,7 @@ function tinyFlight(people: (Partial<Omit<Passenger, 'seat'>> & { seat: string }
   }));
   return {
     id: 'tiny', name: '', planeName: '', world, crowd, seed, boardingOpensAt: 2, departsAt: 400,
-    moodFloor: 50, starSpareSeconds: 0, starMood: 0, maxCards: 5,
+    moodFloor: 50, starSpareSeconds: 0, starMood: 0, maxCards: 5, brief: '', bagRules: [],
   };
 }
 

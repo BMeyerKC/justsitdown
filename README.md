@@ -17,7 +17,7 @@ npm run dev
 |---|---|
 | `npm test` | Runs the tests |
 | `npm run build` | Checks types and builds the game into `dist` |
-| `npm run playtest` | Boards a flight with many rulebooks and prints how each went |
+| `npm run playtest` | Boards the Omaha flight with many rulebooks and prints how each went. Add `-- monday` or another puzzle to try that one |
 
 ## Find your way around
 

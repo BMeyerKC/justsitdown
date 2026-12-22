@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeCrowd } from './crowd.ts';
-import { regionalFlight, stressFlight } from './flights.ts';
+import { puzzles, regionalFlight, stressFlight } from './flights.ts';
 import { isHidden } from './traits.ts';
 import { SECONDS } from './tuning.ts';
 import type { Flight, Trait } from './types.ts';
@@ -14,14 +14,14 @@ describe('regional flight', () => {
 
   it('has the agreed mix of characters', () => {
     const traits: Trait[] = ['folder', 'hoverer', 'binHog', 'sprinter', 'restroomRunner', 'sneakyBag', 'frequentFlyer', 'needsTime', 'withKids'];
-    expect(traits.map((t) => count(f, t))).toEqual([2, 3, 3, 2, 2, 3, 7, 3, 5]);
+    expect(traits.map((t) => count(f, t))).toEqual([2, 3, 3, 2, 2, 1, 7, 3, 5]);
   });
 
   it('has enough luggage to fill the bins', () => {
     const all = bags(f);
     expect(all).toHaveLength(40);
-    expect(all.reduce((sum, b) => sum + b.size, 0) / 40).toBeCloseTo(1.8);
-    expect(all.filter((b) => b.size === 3 && b.looksBig)).toHaveLength(2);
+    expect(all.reduce((sum, b) => sum + b.size, 0) / 40).toBeCloseTo(1.65);
+    expect(all.filter((b) => b.size === 3 && b.looksBig)).toHaveLength(1);
     expect(all.filter((b) => b.looksBig && b.size !== 3)).toHaveLength(0);
     for (const p of f.crowd) expect(p.traits.includes('sneakyBag')).toBe(p.carryOn?.size === 3 && !p.carryOn.looksBig);
   });
@@ -50,9 +50,9 @@ describe('regional flight', () => {
 });
 
 describe.each([
-  ['regional', regionalFlight],
-  ['stress', stressFlight],
-] as const)('any crowd: %s', (_, build) => {
+  ...puzzles.map((build) => [build().name, build] as const),
+  ['stress', stressFlight] as const,
+])('any crowd: %s', (name, build) => {
   const f = build();
 
   it('puts one uniquely named passenger in every seat', () => {
@@ -82,7 +82,7 @@ describe.each([
       for (const child of children) expect(child.carryOn).toBeNull();
     }
     const families = parties.filter((party) => party[0].traits.includes('withKids'));
-    expect(families).toHaveLength(Math.round(f.crowd.length / 25));
+    if (name === 'stress') expect(families).toHaveLength(Math.round(f.crowd.length / 25));
   });
 
   it('is identical every time, and different for another seed', () => {
