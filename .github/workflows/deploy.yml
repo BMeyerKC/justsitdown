@@ -1,4 +1,4 @@
-name: Test and deploy
+name: Test, release and deploy
 
 on:
   push:
@@ -21,9 +21,25 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  deploy:
+  # Keeps a release pull request open. Merging it raises the version, writes CHANGELOG.md and creates a GitHub release.
+  release:
     needs: test
     if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+    steps:
+      - uses: googleapis/release-please-action@v5
+        id: release
+
+  # Only a release goes live. This stays in the same workflow because a release made by GitHub's own token starts no other.
+  deploy:
+    needs: release
+    if: needs.release.outputs.created == 'true'
     runs-on: ubuntu-latest
     concurrency: deploy
     steps:

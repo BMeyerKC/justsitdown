@@ -9,6 +9,8 @@ Thanks for helping people sit down.
 
 Use the terms in [GLOSSARY.md](GLOSSARY.md) in code and in text players see. If you change the numbers in `src/sim/tuning.ts`, run `npm run playtest` to see the effect.
 
+Start the title of your pull request with `feat:` for something new, `fix:` for a bug fix, or `docs:`, `test:` or `chore:` when players will not notice. [Release Please](https://github.com/googleapis/release-please) turns these titles into the changelog and the next version number, which the game shows in its bottom right corner. Do not change the version by hand.
+
 Jokes are about habits, never bodies, disability or background.
 
-Merging to `main` deploys the game to the live site. Your contribution is shared under the [MIT license](LICENSE).
+Merging to `main` does not change the live site. Merging the release pull request that Release Please keeps open does. Your contribution is shared under the [MIT license](LICENSE).

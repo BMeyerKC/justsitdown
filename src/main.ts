@@ -1,4 +1,5 @@
 import './ui/theme.css';
+import { version } from '../package.json';
 import { createRenderer } from './render/renderer.ts';
 import { createSim, stepSim } from './sim/engine.ts';
 import { regionalFlight, stressFlight } from './sim/flights.ts';
@@ -36,6 +37,7 @@ const renderer = await createRenderer(stage, select).catch((error: unknown) => {
   ui.append(el('p', { className: 'load-error', role: 'alert' }, 'The game could not start in this browser. Try reloading the page.'));
   throw error;
 });
+ui.append(el('p', { className: 'version' }, `v${version}`)); // first, so that every panel covers it
 const hud = createHud(ui, {
   onPauseToggle: () => {
     if (mode === 'watching') paused = !paused;
