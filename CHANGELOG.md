@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.0](https://github.com/BMeyerKC/justsitdown/compare/v0.2.0...v0.3.0) (2026-12-22)
+
+
+### Features
+
+* add five puzzles with a departures board and saved stars ([#22](https://github.com/BMeyerKC/justsitdown/issues/22)) ([ce8a9eb](https://github.com/BMeyerKC/justsitdown/commit/ce8a9eb0ef3299ec7ae880b89a7a3ffb643ce8f7))
+* put the plane and terminal at an airport instead of in the sky ([#25](https://github.com/BMeyerKC/justsitdown/issues/25)) ([3e103a9](https://github.com/BMeyerKC/justsitdown/commit/3e103a9262bb52d67e8901ed56d9360a7c328086))
+* save each boarding to learn how people play ([#29](https://github.com/BMeyerKC/justsitdown/issues/29)) ([1674e5e](https://github.com/BMeyerKC/justsitdown/commit/1674e5efe97cb9c9195e2723a0390a7692cf759d))
+
 ## [0.2.0](https://github.com/BMeyerKC/justsitdown/compare/v0.1.0...v0.2.0) (2026-12-22)
 
 
