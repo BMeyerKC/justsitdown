@@ -3,7 +3,7 @@ import { BOOSTS, BUBBLE, SECONDS, TICK, moodLevel } from '../sim/tuning.ts';
 import type { Flight, Look, Passenger, PassengerState, Point, Rect, Seat, Sim } from '../sim/types.ts';
 import { seatOf } from '../sim/world.ts';
 import { COLORS, INK, SHOULDER, U, bakeArt, sprite, type Art, type Part } from './art.ts';
-import { chairPosition, clampCamera, fitCamera, layoutBubbles, pickNearest, rowPosition, steppedOut, tickProgress, timerProgress, turnToward, zoomAt, type Camera } from './layout.ts';
+import { chairPosition, clampCamera, fitCamera, layoutBubbles, panToShow, pickNearest, rowPosition, steppedOut, tickProgress, timerProgress, turnToward, zoomAt, type Camera } from './layout.ts';
 import { binSlot, buildBoard, buildScenery } from './scenery.ts';
 
 export interface Renderer {
@@ -17,7 +17,6 @@ export interface Renderer {
 }
 
 const MAX_ZOOM = 240; // px per metre
-const LABEL_ZOOM = 34; // below this row numbers are too small to read
 const LINGER = 2; // real seconds that a bubble or an offended face stays at least, whatever the game speed
 const HEAD_TURN = 1.2; // radians, about 70 degrees
 const FACES_NOSE = Math.PI;
@@ -152,7 +151,7 @@ function makeTag(label: string, resolution: number): Container {
   return new Container({ children: [new Graphics(tagDisc), text] });
 }
 
-export async function createRenderer(host: HTMLElement, onPick: (passengerId: number | null) => void): Promise<Renderer> {
+export async function createRenderer(host: HTMLElement, onPick: (passengerId: number | null) => void, covers: () => Rect[]): Promise<Renderer> {
   const deviceResolution = () => Math.min(2, Math.max(1, window.devicePixelRatio));
   // Canvas text does not wait for web fonts by itself. A missing font only costs looks, so failures are ignored.
   await Promise.allSettled([document.fonts.load('700 14px B612'), document.fonts.load('700 14px "B612 Mono"'), document.fonts.load('400 50px "Bowlby One"')]);
@@ -202,7 +201,7 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
   let flight: Flight | null = null;
   let views: View[] = [];
   let seats = new Map<string, Sprite>();
-  let labels = new Container();
+  let fitLabels = (_scale: number) => {};
   let board: ReturnType<typeof buildBoard> | null = null;
   const bubbles = new Map<number, Bubble>();
   let selected: number | null = null;
@@ -221,6 +220,9 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
   let fitScale = 60;
   let inset = { left: 0, top: 0 };
   let needsFit = true;
+  /** What is left of the move that brings a picked passenger into view. */
+  let pan: Point = { x: 0, y: 0 };
+  let reveal = false;
   /** What the panels cover. The HUD's strip counts even while it is hidden, so the view does not jump when it appears. */
   const readInset = () => {
     const style = getComputedStyle(host);
@@ -258,6 +260,7 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
   const idleCursor = (p: Point) => (canvas.style.cursor = passengerAt(p) === null ? 'grab' : 'pointer');
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
+    pan = { x: 0, y: 0 };
     drag = { x: e.clientX, y: e.clientY, moved: false };
     canvas.setPointerCapture(e.pointerId);
   });
@@ -294,8 +297,8 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
     needsFit = true;
     for (const l of [groundLayer, seatLayer]) l.removeChildren().forEach((c) => c.destroy({ children: true }));
     const scenery = buildScenery(next.world);
-    labels = scenery.labels;
-    groundLayer.addChild(scenery.ground, labels);
+    fitLabels = scenery.fitLabels;
+    groundLayer.addChild(scenery.ground);
 
     seats = new Map(
       next.world.seats.map((seat) => {
@@ -652,8 +655,10 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
       if ((now > b.until || s.finishedAt !== null) && b.shownFor >= LINGER) drop(id);
     }
     const area = freeArea(0);
+    const covered = covers();
     const inView = (id: number) => {
       const { x, y } = toScreen(views[id].at);
+      if (covered.some((c) => x > c.x && x < c.x + c.w && y > c.y && y < c.y + c.h)) return false;
       return x >= area.x && x <= area.x + area.w && y >= area.y && y <= area.y + area.h;
     };
     for (const v of views) {
@@ -683,8 +688,12 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
       const p = toScreen(at);
       return { x: p.x, y: markBox ? markBox.y : p.y - 0.2 * camera.scale };
     });
-    const pins = views.flatMap((v) => v.markBox ?? []);
-    const spots = layoutBubbles(shown.map(([, b], i) => ({ ...mouths[i], w: b.w, h: b.h, slot: b.slot })), freeArea(8), pins);
+    const avoid = [...views.flatMap((v) => v.markBox ?? []), ...covered];
+    if (board) {
+      const { w, h } = board.area;
+      avoid.push({ ...toScreen(board.area), w: w * camera.scale, h: h * camera.scale });
+    }
+    const spots = layoutBubbles(shown.map(([, b], i) => ({ ...mouths[i], w: b.w, h: b.h, slot: b.slot })), freeArea(8), avoid);
     const ease = motionQuery.matches ? 1 : 1 - Math.exp(-dt * 16);
     shown.forEach(([, b], i) => {
       const spot = spots[i];
@@ -730,7 +739,17 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
           needsFit = false;
           camera = fitCamera(flight.world, freeArea(8));
           fitScale = camera.scale;
+          pan = { x: 0, y: 0 };
         }
+        if (reveal && selected !== null) {
+          const at = toScreen(views[selected].at);
+          pan = panToShow(at, freeArea(0), covers().find((c) => c.x + c.w > pixi.screen.width - 40));
+        }
+        reveal = false;
+        const step = motionQuery.matches ? 1 : 1 - Math.exp(-dt * 10);
+        const move = { x: pan.x * step, y: pan.y * step };
+        if (Math.hypot(pan.x, pan.y) > 0.5) setCamera({ ...camera, x: camera.x + move.x, y: camera.y + move.y });
+        pan = { x: pan.x - move.x, y: pan.y - move.y };
         if (sim.t !== lastTick) readTick(sim);
         const now = sim.t - (1 - alpha) * TICK;
         // 0 while paused. Sim time stops at the end, but the last person standing still has to sit down.
@@ -743,7 +762,7 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
         world.position.set(camera.x, camera.y + flight.world.height * camera.scale);
         world.scale.set(camera.scale / U, -camera.scale / U);
         wheels.clear();
-        labels.visible = camera.scale > LABEL_ZOOM;
+        fitLabels(camera.scale);
         for (const v of views) {
           const ps = sim.passengers[v.p.id];
           v.root.visible = v.shown;
@@ -762,6 +781,7 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
 
     select(id) {
       selected = id;
+      reveal = id !== null;
       paintSeats();
     },
 

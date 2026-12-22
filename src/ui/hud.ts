@@ -49,12 +49,13 @@ export function createFace(): { node: SVGElement; set(mood: number): void } {
 
 // ---------- What the HUD says ----------
 
+/** The last fifth of the boarding is the time to hurry. */
 export function clockState(flight: Flight, t: number): 'normal' | 'final' | 'late' {
-  const left = airlineMinutes(flight.departsAt - t);
-  return left < 0 ? 'late' : left <= 5 ? 'final' : 'normal';
+  const left = flight.departsAt - t;
+  return left < 0 ? 'late' : left <= (flight.departsAt - flight.boardingOpensAt) / 5 ? 'final' : 'normal';
 }
 
-const CLOCK_CAPTION = { normal: 'until departure', final: 'last 5 minutes', late: 'late' };
+const CLOCK_CAPTION = { normal: 'until departure', final: 'leaving soon', late: 'late' };
 
 /** The ticker's wording for an event, or null for routine ones. */
 export function tickerLine(sim: Sim, event: SimEvent): string | null {
@@ -201,7 +202,7 @@ export function createHud(
       if (target?.closest('button, a, summary')) return;
       e.preventDefault();
       opts.onPauseToggle();
-    } else if (/^[1-5]$/.test(e.key)) {
+    } else if (/^[1-5]$/.test(e.key) && !pause.disabled) {
       opts.onSpeed(SPEEDS[Number(e.key) - 1]);
     } else if (e.key.toLowerCase() === 'r') {
       opts.onRestart();
@@ -220,6 +221,7 @@ export function createHud(
   return {
     show() {
       for (const part of parts) part.hidden = false;
+      pause.disabled = false; // it was off if the last boarding ended, and cannot take focus until then
       // The button that started the boarding is gone, and focus with it.
       if (!bar.contains(document.activeElement)) pause.focus();
     },
@@ -231,7 +233,6 @@ export function createHud(
       const { flight, plan } = sim;
       if (sim !== current) {
         current = sim;
-        ticker.classList.toggle('wide', flight.crowd.length > 50);
         setText(flightName, flight.name);
         eventsRead = 0;
         lines = ['Click anyone to see what they are thinking.'];
@@ -249,8 +250,9 @@ export function createHud(
       setAttr(clock, 'aria-label', state === 'late' ? `${duration} late` : `${duration} until departure`);
 
       const group = plan.groups[sim.calledGroup];
-      setText(signCaption, group ? `Now boarding, ${sim.calledGroup + 1} of ${plan.groups.length}` : 'Boarding');
-      setText(signGroup, group ? group.label : 'Not open yet');
+      const over = sim.finishedAt !== null;
+      setText(signCaption, group && !over ? `Now boarding, ${sim.calledGroup + 1} of ${plan.groups.length}` : 'Boarding');
+      setText(signGroup, over ? 'Complete' : group ? group.label : 'Not open yet');
       // "General boarding" and "Final call" are announcements already.
       setText(status, !group ? '' : group.label.startsWith('Group') ? `Now boarding ${group.label}` : group.label);
 
@@ -266,6 +268,7 @@ export function createHud(
       setAttr(mood, 'data-low', String(low));
       setWidth(moodFill, average);
 
+      for (const b of [pause, ...speedButtons]) b.disabled = over;
       setText(pause, paused ? 'Resume' : 'Pause');
       speedButtons.forEach((b, i) => setAttr(b, 'aria-pressed', String(SPEEDS[i] === speed)));
 
@@ -274,8 +277,8 @@ export function createHud(
         heard = said;
         heardAt = performance.now();
       }
-      const over = !said || (sim.t > said.until && performance.now() - heardAt >= ANNOUNCEMENT_MS);
-      setText(announcement, over ? '' : said.text);
+      const quiet = !said || (sim.t > said.until && performance.now() - heardAt >= ANNOUNCEMENT_MS);
+      setText(announcement, quiet ? '' : said.text);
 
       for (; eventsRead < sim.events.length; eventsRead++) {
         const line = tickerLine(sim, sim.events[eventsRead]);

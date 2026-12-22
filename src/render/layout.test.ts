@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chairPosition, clampCamera, fitCamera, layoutBubbles, pickNearest, rowPosition, steppedOut, tickProgress, timerProgress, turnToward, zoomAt } from './layout.ts';
+import { chairPosition, clampCamera, fitCamera, layoutBubbles, panToShow, pickNearest, rowPosition, steppedOut, tickProgress, timerProgress, turnToward, zoomAt } from './layout.ts';
 import type { Phase, Seat } from '../sim/types.ts';
 
 const world = { width: 23.3, height: 14.4 };
@@ -84,6 +84,19 @@ it('picks the closest passenger within reach', () => {
   const people = [{ id: 3, x: 10, y: 0 }, { id: 8, x: 4, y: 0 }];
   expect(pickNearest(people, { x: 0, y: 0 }, 14)).toBe(8);
   expect(pickNearest(people, { x: 100, y: 0 }, 14)).toBeNull();
+});
+
+describe('panToShow', () => {
+  const view = { x: 460, y: 60, w: 820, h: 660 };
+  const card = { x: 982, y: 72, w: 286, h: 400 };
+  it('leaves the view alone when the passenger can be seen', () => {
+    expect(panToShow({ x: 700, y: 300 }, view, card)).toEqual({ x: 0, y: 0 });
+    expect(panToShow({ x: 1100, y: 600 }, view, card)).toEqual({ x: 0, y: 0 });
+  });
+  it('brings the passenger out from behind the card, or in from outside', () => {
+    expect(panToShow({ x: 1100, y: 300 }, view, card)).toEqual({ x: -158, y: 0 });
+    expect(panToShow({ x: 400, y: 800 }, view, card)).toEqual({ x: 100, y: -120 });
+  });
 });
 
 describe('layoutBubbles', () => {

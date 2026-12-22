@@ -87,10 +87,10 @@ describe('rulebook editor helpers', () => {
     expect(bagsText({ sizer: false, carryOnLimit: 0, ownRowOnly: false })).toBe('Bags: limit 0');
   });
 
-  it('repeats the last result, and never calls a near miss 0 min late', () => {
+  it('repeats the last result, and never calls a near miss 0:00 late', () => {
     const last = (spareSeconds: number, averageMood: number, stars: Recap['stars']) =>
       lastTimeText({ spareSeconds, averageMood, stars } as Recap);
-    expect(last(33, 61.9, 0)).toBe('Last time: 2.2 min to spare, mood 61, 0 stars.');
-    expect(last(-0.1, 70, 1)).toBe('Last time: 0.1 min late, mood 70, 1 star.');
+    expect(last(33, 61.9, 0)).toBe('Last time: 2:12 to spare, mood 61, 0 stars.');
+    expect(last(-0.1, 70, 1)).toBe('Last time: 0:01 late, mood 70, 1 star.');
   });
 });

@@ -1,5 +1,5 @@
 import './rulebookEditor.css';
-import { airlineMinutes, boardingMinutes } from '../sim/clock.ts';
+import { boardingMinutes, duration } from '../sim/clock.ts';
 import { bagsText, cardMatches, cardReach, compileRulebook, describeCard, rulebookWarnings } from '../sim/rules.ts';
 import { TRAITS } from '../sim/traits.ts';
 import type { BagRules, CardAction, Flight, Recap, RuleCard, Rulebook, Selector } from '../sim/types.ts';
@@ -415,6 +415,16 @@ export function createRulebookEditor(
 
   // ---------- Summary and start ----------
 
+  /** The bag rules are often out of sight below the cards. */
+  function bagsLink(text: string): HTMLButtonElement {
+    const link = el('button', { type: 'button', className: 'rb-link' }, text);
+    link.addEventListener('click', () => {
+      bagsHeading.scrollIntoView();
+      bagSwitches[flight.bagRules[0]].querySelector('input')!.focus({ preventScroll: true });
+    });
+    return link;
+  }
+
   const summary = el('div', { className: 'rb-summary', role: 'status' });
   let lastSummary = '';
   function renderSummary() {
@@ -430,7 +440,7 @@ export function createRulebookEditor(
     summary.replaceChildren(
       el('ol', {}, ...groups.map(([label, n]) => el('li', {}, `${label} `, el('b', {}, n)))),
       el('p', {}, confusion),
-      ...(flight.bagRules.length > 0 ? [el('p', {}, bags)] : []),
+      ...(flight.bagRules.length > 0 ? [el('p', {}, bagsLink(bags))] : []),
     );
     if (warnings.length > 0) summary.append(el('ul', {}, ...warnings.map((w) => el('li', {}, w))));
   }
@@ -472,7 +482,6 @@ export function createRulebookEditor(
   // ---------- Panel ----------
 
   const title = el('h1', { tabIndex: -1, textContent: 'Just Sit Down' });
-  const spare = Math.round(airlineMinutes(flight.starSpareSeconds) * 10) / 10;
   const opens = boardingMinutes(flight);
   const lastTime = el('p', { className: 'rb-last-time', hidden: true });
   const leave = el('button', { type: 'button', textContent: 'All flights' });
@@ -486,7 +495,7 @@ export function createRulebookEditor(
       'p',
       {},
       `Get everyone seated before departure, with an average mood of at least ${flight.moodFloor} out of 100. ` +
-        `Extra stars: ${spare} min to spare, and mood ${flight.starMood}.`,
+        `Extra stars: ${duration(flight.starSpareSeconds)} to spare, and mood ${flight.starMood}.`,
     ),
     leave,
   );
@@ -507,6 +516,7 @@ export function createRulebookEditor(
       (on) => (book.bags.ownRowOnly = on),
     ),
   };
+  const bagsHeading = el('div', { className: 'rb-heading' }, el('h2', {}, 'Bags'));
   const scroller = el(
     'div',
     { className: 'rb-scroll' },
@@ -518,7 +528,7 @@ export function createRulebookEditor(
     empty,
     list,
     add,
-    ...(flight.bagRules.length > 0 ? [el('div', { className: 'rb-heading' }, el('h2', {}, 'Bags'))] : []),
+    ...(flight.bagRules.length > 0 ? [bagsHeading] : []),
     ...flight.bagRules.map((rule) => bagSwitches[rule]),
   );
   const panel = el(

@@ -38,7 +38,14 @@ let lastRules = '';
 /** The last recap from a different rulebook, so that watching again does not compare a boarding with itself. */
 let previous: Recap | null = null;
 
-const renderer = await createRenderer(stage, select).catch((error: unknown) => {
+/** What hangs over the map, in the map's own pixels: both fill the window from its top left corner. */
+const covers = () =>
+  [...ui.querySelectorAll('.hud-flight, .hud-announcement:not(:empty), .pass')]
+    .map((panel) => panel.getBoundingClientRect())
+    .filter(({ width }) => width > 0) // hidden
+    .map(({ x, y, width: w, height: h }) => ({ x, y, w, h }));
+
+const renderer = await createRenderer(stage, select, covers).catch((error: unknown) => {
   ui.append(el('p', { className: 'load-error', role: 'alert' }, 'The game could not start in this browser. Try reloading the page.'));
   throw error;
 });
@@ -165,9 +172,9 @@ function frame(now: number) {
       last = recap;
     }
   }
-  renderer.render(dt, owed / TICK);
   hud.update(sim, { paused, speed });
   inspector.update(sim, selected);
+  renderer.render(dt, owed / TICK); // last, so that it knows what the panels cover
 }
 
 if (stress) {

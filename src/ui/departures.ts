@@ -42,6 +42,7 @@ export function createDepartures(root: HTMLElement, flights: readonly Flight[], 
       }));
       board.hidden = false;
       title.focus({ preventScroll: true });
+      list.children[ids.findIndex((id) => !stars[id])]?.scrollIntoView({ block: 'center' });
     },
     hide() {
       board.hidden = true;
