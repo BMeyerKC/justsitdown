@@ -246,6 +246,9 @@ export type JamCause =
 export interface PassengerState {
   id: number;
   phase: Phase;
+  /** Current or most recent timed action, in simulation seconds. */
+  busySince: number;
+  busyUntil: number;
   x: number;
   y: number;
   /** Radians, 0 = facing +x. */

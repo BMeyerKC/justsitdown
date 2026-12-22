@@ -3,7 +3,7 @@ import { pointAt } from '../geometry.ts';
 import { ARRIVED_AT_LINE, BODY_GAP, CALL, CUT_IN, ELBOW_ROOM, GATHER, LINE_JUMP, MOOD, OUTINGS, RUN_FACTOR, SECONDS, TICK } from '../tuning.ts';
 import type { Point, Sim } from '../types.ts';
 import { announce } from '../voice.ts';
-import { charge, cheer, emit, EPS, feel, has, type Internal, moveBody, roll, speak } from './state.ts';
+import { charge, cheer, emit, EPS, feel, has, type Internal, moveBody, roll, speak, startTimer } from './state.ts';
 
 export function stepGate(sim: Sim, w: Internal): void {
   const { flight, t } = sim;
@@ -20,7 +20,7 @@ export function stepGate(sim: Sim, w: Internal): void {
     if (st.scannedAt !== null) continue;
     if (t >= flight.boardingOpensAt) feel(sim, w, st.id, 'waiting', MOOD.waitingPerSecond * TICK);
     if (st.phase === 'entering' || st.phase === 'waiting' || st.phase === 'roaming' || st.phase === 'hovering') {
-      const pouring = st.outing === 'coffee' && m.until > t; // nobody leaves without it
+      const pouring = st.outing === 'coffee' && st.busyUntil > t; // nobody leaves without it
       if (m.riseAt !== null && t >= m.riseAt && !pouring) {
         joinCall(sim, w, st.id);
       } else if (st.phase === 'roaming') {
@@ -161,7 +161,7 @@ function startOuting(sim: Sim, w: Internal, i: number, out: Point[]): void {
   st.phase = 'roaming';
   st.outing = m.habit;
   m.leg = (w.pacers % 2) as 0 | 1;
-  m.until = 0; // set once they get there
+  st.busyUntil = 0; // set once they get there
   m.way = [...out, st.outing === 'call' ? pacing[m.leg] : corner];
   m.habit = null;
 }
@@ -185,17 +185,17 @@ function stepOuting(sim: Sim, w: Internal, crowdAt: Map<number, number[]>, i: nu
     return;
   }
   if (st.outing === 'call') {
-    if (m.until === 0 && m.way.length === 0) m.until = sim.t + OUTINGS.call;
+    if (st.busyUntil === 0 && m.way.length === 0) startTimer(st, sim.t, OUTINGS.call);
     if (there) m.leg = m.leg === 0 ? 1 : 0;
     if (roll(sim, w) < 0.2 * TICK) speak(sim, w, i, 'call');
   } else if (there && (st.outing === 'charge' || place === 0)) {
     st.heading = -Math.PI / 2;
-    if (m.until === 0) {
-      m.until = sim.t + OUTINGS[st.outing!];
+    if (st.busyUntil === 0) {
+      startTimer(st, sim.t, OUTINGS[st.outing!]);
       if (st.outing === 'charge') speak(sim, w, i, 'charge');
     }
   }
-  if (m.until === 0 || sim.t < m.until) return;
+  if (st.busyUntil === 0 || sim.t < st.busyUntil) return;
   if (st.outing === 'coffee') {
     st.cup = true;
     speak(sim, w, i, 'coffee');
@@ -214,7 +214,7 @@ function leaveOuting(sim: Sim, w: Internal, i: number): Point[] {
   w.coffeeLine = w.coffeeLine.filter((j) => j !== i);
   w.charging = w.charging.map((j) => (j === i ? -1 : j)) as [number, number];
   st.outing = null;
-  m.until = 0;
+  st.busyUntil = 0;
   if (m.way.length > 0) return m.way.slice(0, -1); // had not got there yet
   return st.y < corner.y ? [{ x: Math.max(corner.x, st.x), y: corner.y }] : [];
 }
@@ -444,10 +444,10 @@ function stepDesk(sim: Sim, w: Internal): void {
     m.desk = m.group > sim.calledGroup ? 'refuse' : 'scan';
     // Small bags pass at a glance. A sneaky bag still looks large, just not too large.
     const measured = m.desk === 'scan' && rulebook.bags.sizer && bag !== null && bag.size > 1;
-    m.until = t + SECONDS.scan + (measured ? SECONDS.sizer : 0);
+    startTimer(st, t, SECONDS.scan + (measured ? SECONDS.sizer : 0));
     return;
   }
-  if (t < m.until) {
+  if (t < st.busyUntil) {
     // Plain scanning and the sizer are the airline's doing. Only a passenger's own trouble is blamed on them.
     if (m.desk !== 'scan') for (const j of w.line) if (j !== i) charge(sim, w, i, 'desk', j, TICK);
     return;
@@ -470,7 +470,7 @@ function stepDesk(sim: Sim, w: Internal): void {
     st.carrying = false;
     st.bag = 'hold';
     m.desk = 'tag';
-    m.until = t + SECONDS.gateCheckTag;
+    startTimer(st, t, SECONDS.gateCheckTag);
     const oversized = sizer && bag.size === 3;
     emit(sim, 'bagChecked', i, oversized ? 'oversized' : 'limit');
     feel(sim, w, i, 'bagTaken', oversized ? MOOD.bagTaken : MOOD.goodBagTaken);

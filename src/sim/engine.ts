@@ -56,7 +56,6 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
       leg: 0,
       qs: 0,
       desk: 'scan',
-      until: 0,
       dir: 1,
       want: 1,
       goal: 0,
@@ -117,6 +116,8 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
     passengers: crowd.map((p) => ({
       id: p.id,
       phase: 'away',
+      busySince: 0,
+      busyUntil: 0,
       x: world.entrance.x,
       y: world.entrance.y,
       heading: Math.PI,

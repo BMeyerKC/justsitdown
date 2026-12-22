@@ -1,5 +1,5 @@
 // Pure helpers for the renderer: camera, interpolation, stepping out of a row, picking and bubble placement.
-import type { Phase, Point, Rect, Seat } from '../sim/types.ts';
+import type { PassengerState, Phase, Point, Rect, Seat } from '../sim/types.ts';
 
 /** screen = world * scale + (x, y) */
 export interface Camera { x: number; y: number; scale: number }
@@ -43,16 +43,24 @@ export function turnToward(from: number, to: number, k: number): number {
   return from + diff * k;
 }
 
+/** Interpolate within a tick, but drop the wheel as soon as the sim releases the passenger. */
+export function timerProgress({ busySince, busyUntil }: Pick<PassengerState, 'busySince' | 'busyUntil'>, tick: number, now: number): number | null {
+  if (busyUntil <= tick || busyUntil <= busySince) return null;
+  return Math.max(0, Math.min(1, (now - busySince) / (busyUntil - busySince)));
+}
+
+interface Riser { back: number; forId: number }
+
 /** Seated people who must stand in the aisle so a newcomer can pass, and how many metres behind their row each one waits. */
-export function steppedOut(passengers: readonly { id: number; phase: Phase }[], seats: readonly Seat[], aisleY: number): Map<number, number> {
-  const out = new Map<number, number>();
+export function steppedOut(passengers: readonly { id: number; phase: Phase }[], seats: readonly Seat[], aisleY: number): Map<number, Riser> {
+  const out = new Map<number, Riser>();
   const depth = (id: number) => Math.abs(seats[id].y - aisleY);
   for (const { id, phase } of passengers) {
     if (phase !== 'shuffling' && phase !== 'sitting') continue;
     passengers
       .filter((o) => o.phase === 'seated' && seats[o.id].row === seats[id].row && seats[o.id].side === seats[id].side && depth(o.id) < depth(id))
       .sort((a, b) => depth(b.id) - depth(a.id)) // the aisle seat gets up first, so it ends up furthest back
-      .forEach((o, k) => out.set(o.id, 0.55 * (k + 1)));
+      .forEach((o, k) => out.set(o.id, { back: 0.55 * (k + 1), forId: id }));
   }
   return out;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampCamera, fitCamera, layoutBubbles, pickNearest, steppedOut, tickProgress, turnToward, zoomAt } from './layout.ts';
+import { clampCamera, fitCamera, layoutBubbles, pickNearest, steppedOut, tickProgress, timerProgress, turnToward, zoomAt } from './layout.ts';
 import type { Phase, Seat } from '../sim/types.ts';
 
 const world = { width: 23.3, height: 14.4 };
@@ -45,12 +45,20 @@ describe('interpolation', () => {
   });
 });
 
+it('fills the wheel on the sim clock and hides it on the release tick', () => {
+  const timer = { busySince: 5, busyUntil: 9 };
+  expect(timerProgress(timer, 5, 4.98)).toBe(0);
+  expect(timerProgress(timer, 7.05, 7)).toBe(0.5);
+  expect(timerProgress(timer, 9, 8.98)).toBeNull();
+  expect(timerProgress({ busySince: 0, busyUntil: 0 }, 0, -0.05)).toBeNull();
+});
+
 it('sends seated people nearer the aisle out for a newcomer, one behind the other', () => {
   const seat = (row: number, side: Seat['side'], y: number) => ({ row, side, y }) as Seat;
   const seats = [seat(4, 'left', 1), seat(4, 'left', 2), seat(4, 'left', 3), seat(4, 'right', 5), seat(5, 'left', 3)];
   const out = (...phases: Phase[]) => [...steppedOut(phases.map((phase, id) => ({ id, phase })), seats, 4)];
-  expect(out('shuffling', 'seated', 'seated', 'seated', 'seated')).toEqual([[1, 0.55], [2, 1.1]]);
-  expect(out('sitting', 'away', 'seated', 'seated', 'seated')).toEqual([[2, 0.55]]);
+  expect(out('shuffling', 'seated', 'seated', 'seated', 'seated')).toEqual([[1, { back: 0.55, forId: 0 }], [2, { back: 1.1, forId: 0 }]]);
+  expect(out('sitting', 'away', 'seated', 'seated', 'seated')).toEqual([[2, { back: 0.55, forId: 0 }]]);
   expect(out('seated', 'seated', 'shuffling', 'seated', 'seated')).toEqual([]);
 });
 
