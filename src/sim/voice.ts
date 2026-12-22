@@ -1,4 +1,4 @@
-import type { HiddenTrait, MoodReason, Passenger, PassengerState, Phase, Sim, VisibleTrait } from './types.ts';
+import type { Boost, HiddenTrait, MoodReason, Passenger, PassengerState, Phase, Sim, VisibleTrait } from './types.ts';
 import { hasShown, isHidden } from './traits.ts';
 
 /** Moments when a passenger may speak. */
@@ -6,9 +6,41 @@ export type Line =
   | 'hovering' | 'queueing' | 'lineJumped' | 'confused' | 'folding' | 'stowing' | 'tightFit' | 'forcingBag'
   | 'blocked' | 'blockedByBag' | 'blockedByCoat' | 'blockedByShuffle' | 'blockedByReturn'
   | 'bagRejected' | 'bagTaken' | 'binFull' | 'binHog' | 'restroom' | 'squeeze' | 'letMeIn'
-  | 'sprinting' | 'seated' | 'watching';
+  | 'sprinting' | 'seated' | 'watching' | Boost;
 
 const LINES: Record<Line, string[]> = {
+  fairTurn: [
+    'First here, first on. Lovely.',
+    'I was early, and it counted.',
+    'Being early paid off. Finally.',
+    'A fair line. I may tell people.',
+    'My turn, and it is my turn.',
+    'So the early train was worth it.',
+  ],
+  lookedAfter: [
+    'They called us first. Us!',
+    'Somebody thought of us.',
+    'Well, that was considerate.',
+    'No rush at all. How odd.',
+    'I could get used to this.',
+    'Whoever planned this, thank you.',
+  ],
+  clearRun: [
+    'That was... easy?',
+    'Nobody in the way. Suspicious.',
+    'Did not stop once.',
+    'Straight to my seat. Imagine.',
+    'Quickest aisle of my life.',
+    'Is everyone else on this flight?',
+  ],
+  easyStow: [
+    'In first time.',
+    'Right above my seat. Perfect.',
+    'Look at that. It just fits.',
+    'Room to spare up there.',
+    'One push, and done.',
+    'The bin and I get along.',
+  ],
   hovering: [
     "I'm not in line. I'm near it.",
     'Is this the line?',
@@ -250,13 +282,14 @@ export function announce(groupLabel: string, n: number): string {
 /** How passengers are named in text: seat, then first name. */
 export const nameOf = (p: Passenger): string => `${p.seat.row}${p.seat.letter} ${p.name.split(' ')[0]}`;
 
-export type Grievance = Exclude<MoodReason, 'seated'>;
+export type Grievance = Exclude<MoodReason, 'seated' | Boost>;
 
 /** What has cost this passenger mood, worst first. `lost` is positive. */
 export function grievances(st: PassengerState): { reason: Grievance; lost: number }[] {
   const lost = new Map<Grievance, number>();
   for (const { reason, delta } of st.moodLog) {
-    if (reason !== 'seated' && delta < 0) lost.set(reason, (lost.get(reason) ?? 0) - delta);
+    // Only grievances ever cost mood.
+    if (delta < 0) lost.set(reason as Grievance, (lost.get(reason as Grievance) ?? 0) - delta);
   }
   return [...lost].map(([reason, n]) => ({ reason, lost: n })).sort((a, b) => b.lost - a.lost);
 }

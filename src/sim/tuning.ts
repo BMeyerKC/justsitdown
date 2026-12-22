@@ -1,5 +1,7 @@
 // Every number that shapes the feel of the game. Change these by playing, not by theory.
 
+import type { Boost, MoodReason } from './types.ts';
+
 /** Fixed simulation step, in watch seconds. */
 export const TICK = 1 / 20;
 /** Airline seconds shown on the clock per watch second. */
@@ -53,7 +55,7 @@ export const RESTROOM_DELAY = { min: 3, max: 20 } as const;
 export const BUBBLE = { seconds: 2.5, atOnce: 5, complaintsBelow: 2, perPassenger: 6 } as const;
 
 export const MOOD = {
-  start: 82,
+  start: 78,
   lineJumped: -4, // per jump
   lineJumpedExcused: -0.3, // passed by someone with an obvious reason
   waitingPerSecond: -0.04, // at the gate after boarding opens
@@ -66,7 +68,15 @@ export const MOOD = {
   climbedOver: -2,
   rushed: -4,
   seated: 6,
+  fairTurn: 8,
+  lookedAfter: 10,
+  clearRun: 6,
+  easyStow: 3,
 } as const;
+/** Good things, which the renderer greets with a smile. */
+export const BOOSTS: readonly MoodReason[] = ['fairTurn', 'lookedAfter', 'clearRun', 'easyStow'] satisfies Boost[];
+/** Being stuck for longer than this many points of mood spoils a clear run. */
+export const CLEAR_RUN_LOSS = 0.5;
 /** People only mind being passed by someone who came this many seconds after them, and only up to a total loss. */
 export const LINE_JUMP = { noticedAfter: 10, maxLoss: 25 } as const;
 

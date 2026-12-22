@@ -3,7 +3,7 @@ import { createSim, runToEnd, stepSim } from './engine.ts';
 import type { Internal } from './engine/state.ts';
 import { regionalFlight, stressFlight } from './flights.ts';
 import { emptyRulebook } from './rules.ts';
-import { BODY_GAP, BUBBLE, LINE_JUMP, SECONDS, TICK } from './tuning.ts';
+import { BODY_GAP, BOOSTS, BUBBLE, LINE_JUMP, SECONDS, TICK } from './tuning.ts';
 import type { BagRules, CarryOn, Flight, Passenger, RuleCard, Rulebook, Sim } from './types.ts';
 import { makeWorld } from './world.ts';
 
@@ -341,4 +341,52 @@ test('402 passengers stay well under 2 ms a tick', () => {
   const start = performance.now();
   for (let i = 0; i < 6000; i++) stepSim(sim);
   expect((performance.now() - start) / 6000).toBeLessThan(2);
+});
+
+describe('boosts', () => {
+  const got = (sim: Sim, id: number) => sim.passengers[id].moodLog.map((e) => e.reason).filter((r) => BOOSTS.includes(r));
+  const board = (people: Parameters<typeof tinyFlight>[0], rulebook: Rulebook) =>
+    runToEnd(createSim({ ...tinyFlight(people), boardingOpensAt: 20 }, rulebook));
+  const latecomer = { arrivesAt: LINE_JUMP.noticedAfter };
+
+  test('a fair turn goes to people who came early and board before latecomers', () => {
+    const people = [{ seat: '1A' }, { seat: '2A', ...latecomer }];
+    expect(got(board(people, rowFirst(1)), 0)).toContain('fairTurn');
+    expect(got(board(people, rowFirst(2)), 0)).not.toContain('fairTurn');
+    expect(got(board(people, emptyRulebook()), 0)).not.toContain('fairTurn'); // nobody chose that order
+  });
+
+  test('watching a latecomer go first spoils a fair turn, unless they had an obvious reason', () => {
+    const order = byRows([1, 2, 3]);
+    order.cards.forEach((c, i) => (c.who = [{ kind: 'rows', from: i + 1, to: i + 1 }]));
+    const middle = (traits: Passenger['traits']) =>
+      got(board([{ seat: '1A', ...latecomer, traits }, { seat: '2A' }, { seat: '3A', ...latecomer }], order), 1);
+    expect(middle([])).not.toContain('fairTurn');
+    expect(middle(['needsTime'])).toContain('fairTurn');
+  });
+
+  test('those with an obvious reason like to be called ahead of the crowd', () => {
+    const people = [{ seat: '1A', traits: ['needsTime' as const] }, { seat: '2A' }, { seat: '3A' }];
+    expect(got(board(people, rowFirst(1)), 0)).toContain('lookedAfter');
+    expect(got(board(people, rowFirst(1)), 1)).not.toContain('lookedAfter');
+    expect(got(board(people, rowFirst(2)), 0)).not.toContain('lookedAfter');
+    expect(got(board(people, emptyRulebook()), 0)).not.toContain('lookedAfter');
+  });
+
+  test('a clear run is for people whom nobody held up', () => {
+    const sim = board([{ seat: '1A', traits: ['folder', 'hoverer'] }, { seat: '4A' }], emptyRulebook());
+    expect(got(sim, 0)).toContain('clearRun');
+    expect(got(sim, 1)).not.toContain('clearRun');
+  });
+
+  test('an easy stow is above the own row, and not beside another large bag', () => {
+    const stows = (people: Parameters<typeof tinyFlight>[0]) => {
+      const sim = board(people, emptyRulebook());
+      return people.filter((_, i) => got(sim, i).includes('easyStow')).length;
+    };
+    expect(stows([{ seat: '1A', carryOn: bag(1) }, { seat: '1B', carryOn: bag(2) }])).toBe(2);
+    expect(stows([{ seat: '1A', carryOn: bag(2) }, { seat: '1B', carryOn: bag(2) }])).toBeLessThan(2);
+    expect(stows([{ seat: '4A', carryOn: bag(2), traits: ['binHog'] }])).toBe(0);
+    expect(stows([{ seat: '1A' }])).toBe(0);
+  });
 });

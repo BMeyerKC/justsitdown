@@ -3,7 +3,7 @@ import { pointAt } from '../geometry.ts';
 import { ARRIVED_AT_LINE, BODY_GAP, CALL_NEXT_AT, CUT_IN, ELBOW_ROOM, LINE_JUMP, MOOD, RUN_FACTOR, SECONDS, TICK } from '../tuning.ts';
 import type { Point, Sim } from '../types.ts';
 import { announce } from '../voice.ts';
-import { charge, emit, EPS, feel, has, type Internal, moveBody, roll, speak } from './state.ts';
+import { charge, cheer, emit, EPS, feel, has, type Internal, moveBody, roll, speak } from './state.ts';
 
 export function stepGate(sim: Sim, w: Internal): void {
   const { flight, t } = sim;
@@ -343,6 +343,7 @@ function stepDesk(sim: Sim, w: Internal): void {
   st.scannedAt = t;
   emit(sim, 'scanned', i);
   if (!m.cut) annoyPassedOver(sim, w, i);
+  cheerForOrder(sim, w, i);
   w.line.shift();
   st.phase = 'walking';
   st.s = 0;
@@ -365,10 +366,23 @@ function annoyPassedOver(sim: Sim, w: Internal, jumper: number): void {
     if (w.minds[st.id].group === w.minds[jumper].group || stillAhead.includes(st.id)) continue;
     passed.push(st.id);
     const m = w.minds[st.id];
+    if (!excused) m.wronged = true;
     const loss = excused ? MOOD.lineJumpedExcused : MOOD.lineJumped;
     m.jumpLoss -= feel(sim, w, st.id, 'lineJumped', loss, LINE_JUMP.maxLoss - m.jumpLoss);
   }
   if (passed.length === 0) return;
   emit(sim, 'lineJumped', jumper);
   if (!excused) speak(sim, w, passed[Math.floor(roll(sim, w) * passed.length)], 'lineJumped');
+}
+
+/** The boarding order can please people too, but only when there is an order: with everyone in one group nobody was chosen. */
+function cheerForOrder(sim: Sim, w: Internal, i: number): void {
+  const { flight, passengers } = sim;
+  const me = flight.crowd[i];
+  const m = w.minds[i];
+  const later = passengers.filter((o) => w.minds[o.id].group > m.group);
+  const chosen = (['withKids', 'needsTime', 'frequentFlyer'] as const).some((t) => has(sim, i, t));
+  if (chosen && !m.late && later.length >= passengers.length / 2) cheer(sim, w, i, 'lookedAfter');
+  const passedLatecomers = later.some((o) => flight.crowd[o.id].arrivesAt - me.arrivesAt >= LINE_JUMP.noticedAfter);
+  if (me.arrivesAt < flight.boardingOpensAt && !m.wronged && passedLatecomers) cheer(sim, w, i, 'fairTurn');
 }

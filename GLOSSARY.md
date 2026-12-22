@@ -97,6 +97,10 @@ _Avoid_: Clue, hint
 How a passenger currently feels about their boarding.
 _Avoid_: Happiness, satisfaction, patience
 
+**Boost**:
+Something in the boarding that goes a passenger's way and raises their mood, such as a fair turn or a clear run to the seat. The rules decide who gets one.
+_Avoid_: Bonus, reward, perk
+
 **Line-jump**:
 Boarding ahead of a passenger from another boarding group who reached the gate noticeably earlier. The passed passenger resents it and loses mood, less so when the reason is obvious. Being passed by someone from the same boarding group is not a line-jump.
 _Avoid_: Cutting, overtaking

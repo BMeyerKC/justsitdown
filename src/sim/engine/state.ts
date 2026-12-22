@@ -1,6 +1,6 @@
 import { makeRng } from '../rng.ts';
-import { BODY_SPEED, BUBBLE, TICK } from '../tuning.ts';
-import type { JamCause, MoodReason, PassengerState, Seat, Sim, SimEventType, Trait } from '../types.ts';
+import { BODY_SPEED, BUBBLE, MOOD, TICK } from '../tuning.ts';
+import type { Boost, JamCause, MoodReason, PassengerState, Seat, Sim, SimEventType, Trait } from '../types.ts';
 import { say, type Line } from '../voice.ts';
 
 export const EPS = 1e-6;
@@ -22,6 +22,8 @@ export interface Mind {
   late: boolean;
   /** Walked past part of the line, and has been resented for it already. */
   cut: boolean;
+  /** Watched someone who came later board first, for no obvious reason. */
+  wronged: boolean;
   spotRoll: number;
   spot: number;
   hoverSlot: number;
@@ -132,6 +134,12 @@ export function feel(sim: Sim, w: Internal, i: number, reason: MoodReason, amoun
     st.moodLog.push({ t: sim.t, delta, reason });
   }
   return delta;
+}
+
+/** Something went their way. Now and then they say so. */
+export function cheer(sim: Sim, w: Internal, i: number, boost: Boost): void {
+  feel(sim, w, i, boost, MOOD[boost]);
+  if (i % 3 === 0) speak(sim, w, i, boost);
 }
 
 export function charge(sim: Sim, w: Internal, head: number, cause: JamCause, victim: number, seconds: number, onRoute = false): void {

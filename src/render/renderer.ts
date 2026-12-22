@@ -1,5 +1,5 @@
 import { Container, Graphics, GraphicsContext, Text, autoDetectRenderer, type Sprite } from 'pixi.js';
-import { BUBBLE, TICK, moodLevel } from '../sim/tuning.ts';
+import { BOOSTS, BUBBLE, TICK, moodLevel } from '../sim/tuning.ts';
 import type { Flight, Look, Passenger, PassengerState, Point, Rect, Seat, Sim } from '../sim/types.ts';
 import { seatOf } from '../sim/world.ts';
 import { COLORS, INK, SHOULDER, U, bakeArt, sprite, type Art, type Part } from './art.ts';
@@ -82,6 +82,10 @@ interface View extends Figure {
   waiting: number;
   /** Someone who just boarded ahead of them, and the real seconds left to glare. */
   grudge: { jumper: number; left: number } | null;
+  /** Real seconds left to smile about something that went their way. */
+  smile: number;
+  /** How much of their mood log we have seen. */
+  moodsRead: number;
   badge: Sprite;
   tag: Container | null;
   pin: Sprite;
@@ -337,7 +341,7 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
         seat: seatOf(next.world, p),
         from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, at: { x: 0, y: 0 }, shown: false,
         heading: 0, walked: 0, gait: 0, bagAt: { x: 0, y: 0 }, bagSlot: null, unmasked: false,
-        standing: false, standBack: 0, out: 0, jamSince: null, waiting: 0, grudge: null, pinSize: 0, pinBox: null, spoke: null,
+        standing: false, standBack: 0, out: 0, jamSince: null, waiting: 0, grudge: null, smile: 0, moodsRead: 0, pinSize: 0, pinBox: null, spoke: null,
       };
     });
   }
@@ -370,6 +374,7 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
     }
     for (const v of views) {
       const ps = s.passengers[v.p.id];
+      for (; v.moodsRead < ps.moodLog.length; v.moodsRead++) if (BOOSTS.includes(ps.moodLog[v.moodsRead].reason)) v.smile = LINGER;
       const to = { x: ps.x, y: ps.y };
       const shown = ps.phase !== 'away';
       if (shown && !v.shown) {
@@ -533,11 +538,14 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
       v.grudge.left -= dt;
       if (v.grudge.left <= 0) v.grudge = null;
     }
-    v.badge.visible = v.shown && (chosen || v.grudge !== null || level === 'annoyed' || level === 'furious');
+    if (ran > 0) v.smile = Math.max(0, v.smile - dt);
+    const smiling = v.smile > 0 && !v.grudge;
+    v.badge.visible = v.shown && (chosen || smiling || v.grudge !== null || level === 'annoyed' || level === 'furious');
     if (v.badge.visible) {
-      v.badge.texture = art[v.grudge && level !== 'furious' ? 'annoyed' : level]; // nobody smiles at being passed
+      v.badge.texture = art[smiling ? 'content' : v.grudge && level !== 'furious' ? 'annoyed' : level]; // nobody smiles at being passed
       // The sheet cell is about 85 units wide.
-      v.badge.scale.set(Math.max(18, 0.36 * camera.scale) / 80);
+      const pop = smiling ? 1 + 0.5 * Math.max(0, 1 - (LINGER - v.smile) / 0.4) * motion : 1;
+      v.badge.scale.set((pop * Math.max(18, 0.36 * camera.scale)) / 80);
       v.badge.position.set(at.x + 0.26 * camera.scale, at.y - 0.24 * camera.scale);
     }
     if (v.tag) {

@@ -193,7 +193,15 @@ export type Phase =
   | 'sitting' // moving from the aisle into the seat
   | 'seated';
 
+/** What cheers a passenger up. Each one is earned by the rulebook. */
+export type Boost =
+  | 'fairTurn' // came early and was not made to watch latecomers go first
+  | 'lookedAfter' // has an obvious reason to go first, and did
+  | 'clearRun' // got to their seat without being stuck
+  | 'easyStow'; // bag went straight in above their own row
+
 export type MoodReason =
+  | Boost
   | 'lineJumped' | 'waiting' | 'blocked' | 'confused' | 'bagTaken' | 'bagRejected'
   | 'squeezed' | 'climbedOver' | 'rushed' | 'seated';
 

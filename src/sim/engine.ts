@@ -32,6 +32,7 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
       riseAt: null,
       late: false,
       cut: false,
+      wronged: false,
       spotRoll: rolls.spot,
       spot: -1,
       hoverSlot: hoverer ? hoverers++ : -1,

@@ -19,7 +19,7 @@ export function regionalFlight(seed = 459): Flight {
     // Boarding with no rules just misses. Each star needs a better plan, see scripts/playtest.ts.
     moodFloor: 65,
     starSpareSeconds: 12,
-    starMood: 75,
+    starMood: 80,
     maxCards: 5,
   };
 }

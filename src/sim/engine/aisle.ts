@@ -4,10 +4,10 @@
 // The backward lane holds only people walking to a goal, plus whoever is handing over a bag, so it always drains.
 // The forward lane is held up only by timers, by the restroom (a timer), or by those waits for the backward lane.
 import { pointAt } from '../geometry.ts';
-import { BODY_GAP, CLEAR_OF_AISLE, MOOD, SECONDS, SIDE_BY_SIDE, SIDE_STEP, SQUEEZE_SPEED, TICK } from '../tuning.ts';
+import { BODY_GAP, CLEAR_OF_AISLE, CLEAR_RUN_LOSS, MOOD, SECONDS, SIDE_BY_SIDE, SIDE_STEP, SQUEEZE_SPEED, TICK } from '../tuning.ts';
 import type { JamCause, Sim } from '../types.ts';
 import type { Line } from '../voice.ts';
-import { charge, emit, EPS, feel, type Internal, type Mind, moveBody, roll, speak } from './state.ts';
+import { charge, cheer, emit, EPS, feel, type Internal, type Mind, moveBody, roll, speak } from './state.ts';
 
 export function stepAisle(sim: Sim, w: Internal): void {
   for (const st of sim.passengers) {
@@ -264,6 +264,7 @@ function finishStowing(sim: Sim, w: Internal, i: number): void {
   }
   if (m.bin >= 0) {
     const { row, side } = sim.flight.world.bins[m.bin];
+    if (row === sim.flight.crowd[i].seat.row && !isTightFit(sim, w, i)) cheer(sim, w, i, 'easyStow');
     m.bin = -1;
     st.carrying = false;
     st.bag = 'bin';
@@ -301,7 +302,10 @@ function stepSitting(sim: Sim, w: Internal, i: number): void {
   st.heading = Math.PI; // the nose of the plane
   sim.seatedCount++;
   emit(sim, 'seated', i);
-  if (!st.moodLog.some((e) => e.reason === 'seated')) feel(sim, w, i, 'seated', MOOD.seated);
+  if (!st.moodLog.some((e) => e.reason === 'seated')) {
+    feel(sim, w, i, 'seated', MOOD.seated);
+    if ((m.running.blocked?.delta ?? 0) > -CLEAR_RUN_LOSS) cheer(sim, w, i, 'clearRun');
+  }
   if (m.needsRestroom) m.restroomAt = sim.t + m.restroomDelay;
   st.seatedAt = sim.t;
   if (i % 2 === 0) speak(sim, w, i, 'seated');

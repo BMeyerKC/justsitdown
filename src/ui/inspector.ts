@@ -26,6 +26,10 @@ const REASONS: Record<MoodReason, string> = {
   climbedOver: 'Climbed over',
   rushed: 'Had to rush',
   seated: 'Finally sat down',
+  fairTurn: 'Came early, and it counted',
+  lookedAfter: 'Called ahead of the crowd',
+  clearRun: 'Clear run to the seat',
+  easyStow: 'Bag went straight in',
 };
 
 /** The three things that moved this mood most. */
