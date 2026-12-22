@@ -37,13 +37,13 @@ Rules that matter:
 ## Limits
 
 - Anyone can post made-up records that look valid. Results are for learning, not a leaderboard.
-- Google's own request logs may hold IP addresses for a limited time, apart from our records. Check this at setup and exclude them if so.
+- Google's own request logs can hold IP addresses for a limited time, apart from our records. The owner chose to say so in the README and not to exclude them.
 - Blaze has no hard spending cap. Set a budget alert.
 - Records are kept until the owner deletes them.
 
-## To prove first
+## Proved
 
-Firebase does not document that the visitor's country reaches a function. Deploy the function and check before relying on it. If it does not, leave country out: the time zone usually implies it.
+Firebase does not document that the visitor's country reaches a function. A test through a preview channel on 2026-12-22 showed that it does, in the `x-country-code` header.
 
 ## Approaches
 

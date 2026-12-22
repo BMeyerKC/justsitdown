@@ -37,7 +37,7 @@ The live game saves each boarding, to see which rulebooks people invent and whet
 - the time, the game version, the player's country and their browser's time zone
 - a random ID that links the boardings of one visit and is gone when the page closes
 
-It saves no names or IP addresses. `npm run dev` records nothing.
+It saves no names or IP addresses with them. Google, which hosts the game, keeps its own request logs for a short time, and those can include IP addresses. `npm run dev` records nothing.
 
 `functions` holds the Firebase function that checks and saves boardings. A new kind of card or bag rule must be added to `functions/record.js` too, or boardings that use it are not saved. Deploy it before the release that needs it:
 

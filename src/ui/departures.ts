@@ -15,7 +15,7 @@ export function createDepartures(root: HTMLElement, flights: readonly Flight[], 
   const title = el('h1', { tabIndex: -1, textContent: 'Just Sit Down' });
   const intro = el('p');
   const list = el('ol');
-  const note = el('p', 'departures-note', 'Boardings are recorded to improve the game: your rules, how it went, your country and your time zone. No names or IP addresses.');
+  const note = el('p', 'departures-note', 'Boardings are saved to improve the game: your rules, how it went, your country and your time zone. We don\'t save your name or IP address with them.');
   const board = el('section', { className: 'departures', ariaLabel: 'Departures', hidden: true }, el('div', {}, title, intro, list, note));
   root.append(board);
 
