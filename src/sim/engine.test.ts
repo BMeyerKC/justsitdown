@@ -264,6 +264,15 @@ describe('bags', () => {
   });
 });
 
+test('a window passenger goes in as soon as the seatmate is up, without a further wait', () => {
+  let ticks = 0;
+  const sim = runWatched(createSim(tinyFlight([{ seat: '1B' }, { seat: '1A', arrivesAt: 15 }]), emptyRulebook()), (s) => {
+    ticks += s.passengers[1].phase === 'shuffling' ? 1 : 0;
+  });
+  expect(sim.events.filter((e) => e.type === 'seatShuffle')).toHaveLength(1);
+  expect(Math.abs(ticks * TICK - SECONDS.getUp)).toBeLessThan(0.15);
+});
+
 test('a jam is blamed on the folder, not on the people queued behind', () => {
   const people = [
     { seat: '1A', walkSpeed: 1.6, carryOn: bag(2), traits: ['folder', 'hoverer'] satisfies Passenger['traits'] }, // first in line

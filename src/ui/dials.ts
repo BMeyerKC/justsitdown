@@ -22,7 +22,7 @@ const NOTES: {
     forceBag: 'Try to jam in a bag that will never fit',
     handBag: 'Hand a rejected bag over at the plane door',
     restroom: 'Time in the restroom',
-    shufflePerSeatmate: 'Wait for each seatmate who has to get up',
+    getUp: 'Seatmates get up and step into the aisle',
     sitDown: 'Move from the aisle into the seat',
     complainAfter: 'Standing still this long brings a complaint',
   },
@@ -109,7 +109,7 @@ const STEPS: Record<Step, [what: string, dial: string]> = {
   folding: ['Folds a coat', 'SECONDS.fold'],
   toRestroom: ['Walks to the restroom', 'walking speed'],
   inRestroom: ['In the restroom', 'SECONDS.restroom'],
-  shuffling: ['Waits for seatmates to get up', 'SECONDS.shufflePerSeatmate'],
+  shuffling: ['Waits for seatmates to get up', 'SECONDS.getUp'],
   sitting: ['Sits down', 'SECONDS.sitDown'],
   seated: ['Seated, waiting for everyone else', ''],
 };

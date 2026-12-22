@@ -145,7 +145,7 @@ function settleIn(sim: Sim, w: Internal, i: number): void {
       return;
     }
     st.phase = 'shuffling';
-    m.until = sim.t + SECONDS.shufflePerSeatmate * blockers.length;
+    m.until = sim.t + SECONDS.getUp;
     emit(sim, 'seatShuffle', i);
     speak(sim, w, i, 'letMeIn');
     for (const j of blockers) feel(sim, w, j, 'climbedOver', MOOD.climbedOver);

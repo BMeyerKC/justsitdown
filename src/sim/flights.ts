@@ -15,11 +15,11 @@ export function regionalFlight(seed = 6418): Flight {
     crowd: makeCrowd(world, seed, boardingOpensAt, departsAt),
     seed,
     boardingOpensAt,
-    departsAt: departsAt + 4, // arrivals stay tied to the round 30 minutes
+    departsAt: departsAt - 20.5, // arrivals stay tied to the round 30 minutes
     // Boarding with no rules just misses. Each star needs a better plan, see scripts/playtest.ts.
     moodFloor: 65,
-    starSpareSeconds: 12,
-    starMood: 80,
+    starSpareSeconds: 6,
+    starMood: 82,
     maxCards: 5,
   };
 }

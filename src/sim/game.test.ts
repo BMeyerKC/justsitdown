@@ -98,8 +98,7 @@ test('the rules decide how it goes, and no example is on a knife-edge', () => {
   expect(noRules.spareSeconds).toBeGreaterThan(-6); // less than one airline minute late
 
   const backToFront = recaps['back to front'];
-  expect(backToFront.spareSeconds).toBeGreaterThan(CLEAR.seconds);
-  expect(backToFront.averageMood).toBeLessThan(moodFloor - 1);
+  expect(backToFront.spareSeconds).toBeLessThan(noRules.spareSeconds - CLEAR.seconds); // sounds sensible, slower than no plan at all
 
   const windowsFirst = recaps['windows first'];
   expect(windowsFirst.spareSeconds).toBeGreaterThan(starSpareSeconds + CLEAR.seconds);
@@ -135,9 +134,9 @@ test('the ranking is not luck: it holds on average across other crowds', () => {
   const none = average('no rules');
   const frontToBack = average('front to back');
   expect(frontToBack.spare).toBeLessThan(none.spare - 10);
-  expect(frontToBack.mood).toBeLessThan(none.mood - 5);
-  expect(average('windows first').spare).toBeGreaterThan(frontToBack.spare + 20);
-  expect(average('back to front').mood).toBeLessThan(none.mood - 3);
+  expect(frontToBack.mood).toBeLessThan(none.mood - 4);
+  expect(average('windows first').spare).toBeGreaterThan(frontToBack.spare + 15);
+  expect(average('early arrivals first, sizer, limit 30').mood).toBeGreaterThan(average('sizer only').mood + 2);
   expect(average('sizer only').mood).toBeGreaterThan(none.mood + 5);
 });
 

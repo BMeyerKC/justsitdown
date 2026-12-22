@@ -16,7 +16,7 @@ Write the rules for boarding a plane, then watch opinionated passengers follow, 
 
 **Winning:** everyone is seated by the departure time and average mood stays above a minimum. That earns one star, with more for a faster time and a happier crowd.
 
-**Clock:** boarding typically opens 30 airline minutes before departure. Start at about 3 real minutes for those 30, then tune by playing. The first flight opens about 28 minutes before, so that boarding with no rules just misses. Clock speed and walking speed are separate settings.
+**Clock:** boarding typically opens 30 airline minutes before departure. Start at about 3 real minutes for those 30, then tune by playing. The first flight opens about 27 minutes before, so that boarding with no rules just misses. Clock speed and walking speed are separate settings.
 
 ## The rulebook
 
@@ -37,7 +37,7 @@ Write the rules for boarding a plane, then watch opinionated passengers follow, 
 
 - They are solid bodies that block, squeeze past and bump each other.
 - Some traits are visible and some are hidden. Hidden ones show small tells.
-- Line-jumps cost mood, less so when the reason is obvious. People only resent being passed by another boarding group, so that resentment always comes from the rules.
+- Line-jumps cost mood, less so when the reason is obvious. People only resent being passed by another boarding group, so that resentment always comes from the rules. It is a grumble, not a ruined trip: everyone boards in their correct turn, so the total loss per person is small.
 - Mood can also rise, and the rules decide when: a fair turn for people who came early, being called ahead of the crowd for those with an obvious reason, a clear run to the seat, and a bag that goes straight in above the owner's row. A quick smile shows it.
 - The waiting area mixes seating as real lounges do: a nook along two walls, units of four back to back, and two rows across that face each other, with small tables. In the open corner are a coffee cart, one charging post and a play rug.
 - While they wait, some people buy a coffee, charge a phone or pace on a call, and children run laps. Whoever is having a coffee poured when their group is called finishes that first. Restroom Runners always arrive with a coffee, which gives them away.
