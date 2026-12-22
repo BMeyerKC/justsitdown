@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.6.0](https://github.com/BMeyerKC/justsitdown/compare/v0.5.0...v0.6.0) (2026-12-22)
+
+
+### Features
+
+* add five bigger planes and put the plane above the airport ([#46](https://github.com/BMeyerKC/justsitdown/issues/46)) ([5d1dd24](https://github.com/BMeyerKC/justsitdown/commit/5d1dd24368a23428fd5213b2f290fa4270ca086f))
+
+
+### Bug Fixes
+
+* approach chairs from the front at the gate and in the cabin ([f6bfe16](https://github.com/BMeyerKC/justsitdown/commit/f6bfe16bac379ec24efba7e341d0d90b277b7c72))
+* walk in front of chairs before sitting down ([#39](https://github.com/BMeyerKC/justsitdown/issues/39)) ([f6bfe16](https://github.com/BMeyerKC/justsitdown/commit/f6bfe16bac379ec24efba7e341d0d90b277b7c72))
+
 ## [0.5.0](https://github.com/BMeyerKC/justsitdown/compare/v0.4.0...v0.5.0) (2026-12-22)
 
 
