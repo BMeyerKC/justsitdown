@@ -1,6 +1,6 @@
 // The view behind the scenes, for the browser console: every timing, what each passenger goes through, and dials to turn.
 import { airlineMinutes } from '../sim/clock.ts';
-import { BUBBLE, CALL, CONFUSION, LINE_JUMP, MOOD, RESTROOM_DELAY, SECONDS } from '../sim/tuning.ts';
+import { BUBBLE, CALL, CONFUSION, LINE_JUMP, MOOD, OUTINGS, RESTROOM_DELAY, SECONDS } from '../sim/tuning.ts';
 import type { Flight, Phase, Sim } from '../sim/types.ts';
 
 type Notes<T> = Record<keyof T, string>;
@@ -8,7 +8,7 @@ type Goals = Pick<Flight, 'departsAt' | 'moodFloor' | 'starSpareSeconds' | 'star
 
 const NOTES: {
   SECONDS: Notes<typeof SECONDS>; MOOD: Notes<typeof MOOD>; CALL: Notes<typeof CALL>; CONFUSION: Notes<typeof CONFUSION>;
-  LINE_JUMP: Notes<typeof LINE_JUMP>; RESTROOM_DELAY: Notes<typeof RESTROOM_DELAY>; BUBBLE: Notes<typeof BUBBLE>; GOALS: Notes<Goals>;
+  LINE_JUMP: Notes<typeof LINE_JUMP>; RESTROOM_DELAY: Notes<typeof RESTROOM_DELAY>; OUTINGS: Notes<typeof OUTINGS>; BUBBLE: Notes<typeof BUBBLE>; GOALS: Notes<Goals>;
 } = {
   SECONDS: {
     scan: 'Scan one boarding pass at the desk',
@@ -63,6 +63,15 @@ const NOTES: {
     maxLoss: 'Most mood that line-jumps can cost one person',
   },
   RESTROOM_DELAY: { min: 'Earliest a restroom runner gets up again (next boarding)', max: 'Latest (next boarding)' },
+  OUTINGS: {
+    coffeeChance: 'Share of people who get a coffee (next boarding)',
+    chargeChance: 'Share who charge a phone (next boarding)',
+    callChance: 'Share who pace on a call (next boarding)',
+    startWithin: 'Slowest person gets up this long after arriving, if settled by then (next boarding)',
+    coffee: 'Seconds to pour one coffee',
+    charge: 'Seconds at the charger',
+    call: 'Seconds on the phone',
+  },
   BUBBLE: {
     seconds: 'How long a speech bubble stays',
     atOnce: 'Most bubbles at once',
@@ -83,6 +92,7 @@ const STEPS: Record<Step, [what: string, dial: string]> = {
   away: ['Not at the airport gate yet', 'arrival time'],
   entering: ['Walks in and finds a place', 'walking speed'],
   waiting: ['Waits for their group', 'CALL.nextAt, CALL.riseDelayMax'],
+  roaming: ['Gets a coffee, charges, calls or runs laps', 'OUTINGS'],
   hovering: ['Hovers near the desk', ''],
   lining: ['Walks to the line', 'walking speed'],
   inLine: ['Stands in line', 'SECONDS.scan, SECONDS.sizer'],
@@ -143,7 +153,7 @@ export function createStopwatch() {
 }
 
 export function createDials(flight: Flight, stopwatch: ReturnType<typeof createStopwatch>) {
-  const groups = { SECONDS, MOOD, CALL, CONFUSION, LINE_JUMP, RESTROOM_DELAY, BUBBLE, GOALS: flight } as unknown as Record<string, Record<string, number>>;
+  const groups = { SECONDS, MOOD, CALL, CONFUSION, LINE_JUMP, RESTROOM_DELAY, OUTINGS, BUBBLE, GOALS: flight } as unknown as Record<string, Record<string, number>>;
   const all = Object.entries(NOTES).flatMap(([group, notes]) =>
     Object.entries(notes).map(([key, note]) => ({ dial: `${group}.${key}`, values: groups[group], key, original: groups[group][key], note })));
   const rows = (some = all) => some.map(({ dial, values, key, original, note }) => ({ dial, value: values[key], original, 'what it does': note }));

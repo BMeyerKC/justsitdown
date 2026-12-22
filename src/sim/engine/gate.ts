@@ -1,6 +1,6 @@
 // Everything before the jet bridge: waiting, calls, the line and the desk.
 import { pointAt } from '../geometry.ts';
-import { ARRIVED_AT_LINE, BODY_GAP, CALL, CUT_IN, ELBOW_ROOM, LINE_JUMP, MOOD, RUN_FACTOR, SECONDS, TICK } from '../tuning.ts';
+import { ARRIVED_AT_LINE, BODY_GAP, CALL, CUT_IN, ELBOW_ROOM, LINE_JUMP, MOOD, OUTINGS, RUN_FACTOR, SECONDS, TICK } from '../tuning.ts';
 import type { Point, Sim } from '../types.ts';
 import { announce } from '../voice.ts';
 import { charge, cheer, emit, EPS, feel, has, type Internal, moveBody, roll, speak } from './state.ts';
@@ -19,9 +19,14 @@ export function stepGate(sim: Sim, w: Internal): void {
     }
     if (st.scannedAt !== null) continue;
     if (t >= flight.boardingOpensAt) feel(sim, w, st.id, 'waiting', MOOD.waitingPerSecond * TICK);
-    if (st.phase === 'entering' || st.phase === 'waiting' || st.phase === 'hovering') {
-      if (m.riseAt !== null && t >= m.riseAt) {
+    if (st.phase === 'entering' || st.phase === 'waiting' || st.phase === 'roaming' || st.phase === 'hovering') {
+      const pouring = st.outing === 'coffee' && m.until > t; // nobody leaves without it
+      if (m.riseAt !== null && t >= m.riseAt && !pouring) {
         joinCall(sim, w, st.id);
+      } else if (st.phase === 'roaming') {
+        stepOuting(sim, w, crowdAt, st.id);
+      } else if (st.phase === 'waiting' && m.habit && m.riseAt === null && t >= m.outAt) {
+        startOuting(sim, w, st.id, flight.world.spots[m.spot].way.toReversed());
       } else if (st.phase === 'hovering') {
         const spot = hoverPoint(sim, m.hoverSlot);
         walk(sim, w, crowdAt, st.id, spot);
@@ -54,6 +59,8 @@ function arrive(sim: Sim, w: Internal, i: number): void {
     sim.passengers[i].phase = 'lining';
   } else {
     findPlace(sim, w, i);
+    // Coffee and running about come before sitting down. The rest waits until they have a chair.
+    if (m.habit === 'coffee' || m.habit === 'laps') startOuting(sim, w, i, []);
   }
 }
 
@@ -105,11 +112,92 @@ function joinCall(sim: Sim, w: Internal, i: number): void {
   if (m.spot >= 0) {
     w.spotTaken[m.spot] = false;
     const { way } = sim.flight.world.spots[m.spot];
-    m.way = way.slice(0, Math.max(0, way.length - m.way.length)).reverse(); // back out past the points already passed
+    if (sim.passengers[i].phase === 'roaming') m.way = leaveOuting(sim, w, i);
+    else m.way = way.slice(0, Math.max(0, way.length - m.way.length)).reverse(); // back out past the points already passed
   }
   if (sim.passengers[i].x < roundDesk(sim).x) m.way.push(roundDesk(sim));
   m.spot = -1;
   sim.passengers[i].phase = 'lining';
+}
+
+// ---------- Outings ----------
+
+/** As many as fit between the cart and the wall. */
+const COFFEE_LINE_MAX = 5;
+
+function startOuting(sim: Sim, w: Internal, i: number, out: Point[]): void {
+  const m = w.minds[i];
+  const st = sim.passengers[i];
+  const { corner, pacing } = sim.flight.world.services!;
+  if (m.habit === 'charge') {
+    const side = w.charging.indexOf(-1);
+    if (side < 0) return; // taken, so they keep an eye on it from their chair
+    w.charging[side] = i;
+  }
+  if (m.habit === 'coffee') {
+    if (w.coffeeLine.length >= COFFEE_LINE_MAX) return; // they may try again later
+    w.coffeeLine.push(i);
+  }
+  if (m.habit === 'call') w.pacers++;
+  st.phase = 'roaming';
+  st.outing = m.habit;
+  m.leg = (w.pacers % 2) as 0 | 1;
+  m.until = 0; // set once they get there
+  m.way = [...out, st.outing === 'call' ? pacing[m.leg] : corner];
+  m.habit = null;
+}
+
+function stepOuting(sim: Sim, w: Internal, crowdAt: Map<number, number[]>, i: number): void {
+  const m = w.minds[i];
+  const st = sim.passengers[i];
+  const { coffee, charger, play, pacing, corner } = sim.flight.world.services!;
+  const place = w.coffeeLine.indexOf(i);
+  const angle = Math.atan2(st.y - play.y, st.x - play.x) + 0.7;
+  const to: Point = st.outing === 'coffee' ? { x: coffee.x + place * BODY_GAP, y: coffee.y }
+    : st.outing === 'charge' ? { x: charger.x + (w.charging[0] === i ? -0.4 : 0.4), y: charger.y }
+    : st.outing === 'laps' ? { x: play.x + 0.85 * Math.cos(angle), y: play.y + 0.6 * Math.sin(angle) }
+    : pacing[m.leg];
+  const there = walk(sim, w, crowdAt, i, to);
+
+  if (st.outing === 'laps') {
+    if (roll(sim, w) < 0.12 * TICK) speak(sim, w, i, 'laps');
+    const { adult } = m;
+    if (adult !== null && sim.passengers[adult].phase === 'waiting' && roll(sim, w) < 0.08 * TICK) speak(sim, w, adult, 'minding');
+    return;
+  }
+  if (st.outing === 'call') {
+    if (m.until === 0 && m.way.length === 0) m.until = sim.t + OUTINGS.call;
+    if (there) m.leg = m.leg === 0 ? 1 : 0;
+    if (roll(sim, w) < 0.2 * TICK) speak(sim, w, i, 'call');
+  } else if (there && (st.outing === 'charge' || place === 0)) {
+    st.heading = -Math.PI / 2;
+    if (m.until === 0) {
+      m.until = sim.t + OUTINGS[st.outing!];
+      if (st.outing === 'charge') speak(sim, w, i, 'charge');
+    }
+  }
+  if (m.until === 0 || sim.t < m.until) return;
+  if (st.outing === 'coffee') {
+    st.cup = true;
+    speak(sim, w, i, 'coffee');
+  }
+  const back = st.outing === 'call' ? [] : [corner];
+  leaveOuting(sim, w, i);
+  st.phase = 'entering';
+  m.way = [...back, ...sim.flight.world.spots[m.spot].way];
+}
+
+/** Frees their place, and returns the way from there to the walkway. */
+function leaveOuting(sim: Sim, w: Internal, i: number): Point[] {
+  const m = w.minds[i];
+  const st = sim.passengers[i];
+  const { corner } = sim.flight.world.services!;
+  w.coffeeLine = w.coffeeLine.filter((j) => j !== i);
+  w.charging = w.charging.map((j) => (j === i ? -1 : j)) as [number, number];
+  st.outing = null;
+  m.until = 0;
+  if (m.way.length > 0) return m.way.slice(0, -1); // had not got there yet
+  return st.y < corner.y ? [{ x: Math.max(corner.x, st.x), y: corner.y }] : [];
 }
 
 function stepCalls(sim: Sim, w: Internal): void {
@@ -128,7 +216,7 @@ function stepCalls(sim: Sim, w: Internal): void {
   emit(sim, 'groupCalled', null);
   for (const st of sim.passengers) {
     const m = w.minds[st.id];
-    const waiting = st.phase === 'entering' || st.phase === 'waiting' || st.phase === 'hovering';
+    const waiting = st.phase === 'entering' || st.phase === 'waiting' || st.phase === 'roaming' || st.phase === 'hovering';
     if (waiting && (m.group === next || m.jumpAt === next)) m.riseAt = w.callDoneAt + m.riseDelay;
   }
 }
@@ -150,7 +238,7 @@ function bucketCrowd(sim: Sim): Map<number, number[]> {
 }
 
 function pace(sim: Sim, w: Internal, i: number): number {
-  return w.minds[i].speed * (has(sim, i, 'sprinter') ? RUN_FACTOR : 1);
+  return w.minds[i].speed * (has(sim, i, 'sprinter') || sim.passengers[i].outing === 'laps' ? RUN_FACTOR : 1);
 }
 
 /** Walks straight at the target, side-stepping bodies in the way. Never loses forward progress, so it always arrives. */
@@ -191,6 +279,8 @@ function walk(sim: Sim, w: Internal, crowdAt: Map<number, number[]>, i: number, 
   const from = { x: st.x, y: st.y };
   st.x = there ? to.x : st.x + (ux * forward - uy * 0.6 * side) * step;
   st.y = there ? to.y : Math.max(st.y + (uy * forward + ux * 0.6 * side) * step, Math.min(st.y, to.y)); // side-stepping never pushes anyone up into the chairs
+  // Nor down into the line, unless that is where they are going.
+  if (st.phase !== 'lining') st.y = Math.min(st.y, Math.max(from.y, to.y, roundDesk(sim).y));
   // Nor onto the desk: go along its top, or up its side to get there.
   if (st.x > desk.x && st.x < desk.x + desk.w && st.y > desk.y && st.y < desk.y + desk.h) {
     if (from.y <= desk.y) st.y = from.y;

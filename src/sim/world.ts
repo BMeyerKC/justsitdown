@@ -37,7 +37,7 @@ export function seatOf(world: World, p: Passenger): Seat {
 export const rowsAway = (bin: { row: number; lastRow: number }, row: number): number => Math.max(0, bin.row - row, row - bin.lastRow);
 
 /** A place for everyone: chairs for four in five, and room to stand beside or below them. `bottom` is where the walkway may start. */
-function makeSpots(total: number, width: number): { spots: Spot[]; tables: Point[]; bottom: number } {
+function makeSpots(total: number, width: number): { spots: Spot[]; tables: Point[]; bottom: number; services: World['services'] } {
   const [right, down, left, up] = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
   const wall = 0.75;
   const end = width - 1.7;
@@ -94,14 +94,24 @@ function makeSpots(total: number, width: number): { spots: Spot[]; tables: Point
     if (spots.length < chairs) column(x, left, open);
   }
 
-  let y = top;
+  // shortcut: only a lounge with one band of chairs has services, each band needs its own corner once bigger planes are playable.
+  const { x: corner, y: lane } = mouth(x - 0.8);
+  const services: World['services'] = top > 1 || end - x < 4.5 ? null : {
+    coffee: { x: end - 2.2, y: 1.6 },
+    charger: { x: end - 4.6, y: 1.3 },
+    play: { x: end - 3, y: 3 },
+    pacing: [{ x: 2.4, y: lane + 0.8 }, { x: 6, y: lane + 0.8 }],
+    corner: { x: corner, y: lane },
+  };
+
+  let y = services ? top + 1.25 : top;
   let from = x + 0.8;
   while (spots.length < total) {
     if (from !== 1.7 && y > top + UNIT * CHAIR_PITCH - 0.3) [from, y] = [1.7, mouth(0).y];
     for (let sx = from; sx <= end && spots.length < total; sx += STAND_PITCH) spots.push({ kind: 'stand', x: sx, y, heading: down, way: [] });
     y += STAND_PITCH;
   }
-  return { spots, tables, bottom: Math.max(top + (UNIT - 1) * CHAIR_PITCH, y - STAND_PITCH) };
+  return { spots, tables, bottom: Math.max(top + (UNIT - 1) * CHAIR_PITCH, y - STAND_PITCH), services };
 }
 
 /** Lounge on top, plane along the bottom with its nose to the left, jet bridge between them. */
@@ -112,7 +122,7 @@ export function makeWorld(cfg: PlaneConfig): World {
   const width = cabinEnd + 4.2;
 
   // The lounge, top to bottom: chairs, a walkway, then the lanes of the line. A big crowd makes it deeper.
-  const { spots, tables, bottom: spotsBottom } = makeSpots(seatTotal, width);
+  const { spots, tables, bottom: spotsBottom, services } = makeSpots(seatTotal, width);
   const right = width - 1.2;
   const lanes = Math.ceil((seatTotal * BODY_GAP) / (right - GATE_X + QUEUE_STEP));
   const gate: Point = { x: GATE_X, y: Math.max(6.6, spotsBottom + 2 + (lanes - 1) * QUEUE_STEP) };
@@ -185,6 +195,7 @@ export function makeWorld(cfg: PlaneConfig): World {
     desk: { x: gate.x - 1.9, y: gate.y - 0.45, w: 1.2, h: 0.7 },
     spots,
     tables,
+    services,
     hover: { x: gate.x - 2.4, y: gate.y - 0.35 }, // left of the desk
     queue,
     route,

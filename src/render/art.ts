@@ -108,6 +108,10 @@ const PARTS = {
     c.fillStyle = '#b9f1ff';
     c.fillRect(-3, -5, 6, 10);
   },
+  cup: (c) => {
+    shape(c, '#fff', () => c.arc(0, 0, 8, 0, TAU));
+    dot(c, 0, 0, 4.5);
+  },
   /** Held out in front, shoulders across the body. */
   coat: (c) => {
     shape(c, '#fff', () => {
