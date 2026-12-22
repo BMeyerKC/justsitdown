@@ -23,6 +23,8 @@ export const BODY_SPEED = 3;
 export const ELBOW_ROOM = 0.55;
 /** Close enough to a place in the line to have joined it. */
 export const ARRIVED_AT_LINE = 0.12;
+/** Someone let into the line stands this far to its side, and the person behind the gap holds back once they are this near. */
+export const CUT_IN = { beside: 0.55, noticedWithin: 2 } as const;
 /** Sideways step when squeezing past in the aisle. */
 export const SIDE_STEP = 0.2;
 /** Spacing of people drawn waiting side by side for a gap in the aisle. */
@@ -32,7 +34,7 @@ export const CLEAR_OF_AISLE = 0.08;
 
 export const SECONDS = {
   scan: 0.6,
-  sizer: 0.9, // added per carry-on when the sizer is on
+  sizer: 1, // added per carry-on when the sizer is on
   gateCheckTag: 3.5, // tagging a bag at the desk
   stowSmall: 2.4, // stowing times are multiplied by fumble
   stowLarge: 3,
@@ -48,7 +50,7 @@ export const SECONDS = {
 } as const;
 /** Seconds a restroom runner lasts after sitting down. */
 export const RESTROOM_DELAY = { min: 3, max: 20 } as const;
-export const BUBBLE = { seconds: 2.5, atOnce: 5, perPassenger: 6 } as const;
+export const BUBBLE = { seconds: 2.5, atOnce: 5, complaintsBelow: 2, perPassenger: 6 } as const;
 
 export const MOOD = {
   start: 82,
@@ -58,7 +60,7 @@ export const MOOD = {
   blockedPerSecond: -0.35, // stuck on the route
   confused: -6,
   bagTaken: -10, // too big, and they knew it
-  goodBagTaken: -26, // it would have fitted
+  goodBagTaken: -26, // its owner was sure it would fit
   bagRejected: -14,
   squeezed: -2,
   climbedOver: -2,

@@ -20,6 +20,8 @@ export interface Mind {
   riseAt: number | null;
   /** Arrived after their group was called. */
   late: boolean;
+  /** Walked past part of the line, and has been resented for it already. */
+  cut: boolean;
   spotRoll: number;
   spot: number;
   hoverSlot: number;
@@ -67,6 +69,9 @@ export interface Internal {
   binAt: { left: number; right: number }[];
   spotTaken: boolean[];
   line: number[];
+  /** Who in the line is holding back to let someone in ahead of them, or -1, and how big a gap they leave. */
+  cutAt: number;
+  cutRoom: number;
   callDoneAt: number;
   carryOnsAboard: number;
   /** Everyone on the route this tick. */
@@ -74,8 +79,10 @@ export interface Internal {
   /** How far the last person has got into the bridge. The desk waits for them to clear it. */
   tailS: number;
   restroomUser: number;
-  jamIndex: Map<number, { index: number; victims: Set<number> }>;
+  jamIndex: Map<string, { index: number; victims: Set<number> }>;
   bubbleEnds: number[];
+  /** How often each kind of line was spoken, so its variants are used up before any repeats. */
+  said: Partial<Record<Line, number>>;
   rolls: number;
   missed: boolean;
 }
@@ -94,11 +101,17 @@ export function emit(sim: Sim, type: SimEventType, passengerId: number | null, d
 export function speak(sim: Sim, w: Internal, i: number, line: Line): void {
   const m = w.minds[i];
   w.bubbleEnds = w.bubbleEnds.filter((end) => end > sim.t);
-  if (w.bubbleEnds.length >= BUBBLE.atOnce || sim.t - m.spokeAt < BUBBLE.perPassenger) return;
+  // The people causing a scene always get their line. Those complaining about it wait for some quiet.
+  if (line !== 'folding' && line !== 'bagRejected') {
+    const limit = line.startsWith('blocked') ? BUBBLE.complaintsBelow : BUBBLE.atOnce;
+    if (w.bubbleEnds.length >= limit || sim.t - m.spokeAt < BUBBLE.perPassenger) return;
+  }
+  const count = w.said[line] ?? 0;
+  w.said[line] = count + 1;
   const until = sim.t + BUBBLE.seconds;
   m.spokeAt = sim.t;
   w.bubbleEnds.push(until);
-  sim.passengers[i].bubble = { text: say(line, Math.floor(roll(sim, w) * 1000)), until };
+  sim.passengers[i].bubble = { text: say(line, sim.flight.seed + count), until };
 }
 
 /** Changes mood and returns the change that was applied. Losses are bigger for the impatient. */
@@ -121,25 +134,22 @@ export function feel(sim: Sim, w: Internal, i: number, reason: MoodReason, amoun
   return delta;
 }
 
-export function charge(sim: Sim, w: Internal, head: number, cause: JamCause, victim: number, seconds: number): void {
-  const key = head * CAUSES.length + CAUSES.indexOf(cause);
+export function charge(sim: Sim, w: Internal, head: number, cause: JamCause, victim: number, seconds: number, onRoute = false): void {
+  const key = `${head}:${cause}`;
   let entry = w.jamIndex.get(key);
   if (!entry) {
     entry = { index: sim.jams.length, victims: new Set() };
     w.jamIndex.set(key, entry);
-    sim.jams.push({ passengerId: head, cause, startedAt: sim.t, personSeconds: 0, victims: [] });
+    sim.jams.push({ passengerId: head, cause, startedAt: sim.t, personSeconds: 0, victims: [], aisleSeconds: {} });
   }
   const jam = sim.jams[entry.index];
   jam.personSeconds += seconds;
+  if (onRoute) jam.aisleSeconds[victim] = (jam.aisleSeconds[victim] ?? 0) + seconds;
   if (!entry.victims.has(victim)) {
     entry.victims.add(victim);
     jam.victims.push(victim);
   }
 }
-
-const CAUSES: JamCause[] = [
-  'stowing', 'folding', 'forcingBag', 'findingBin', 'bagToDoor', 'restroom', 'seatShuffle', 'sittingDown', 'slowWalking', 'desk',
-];
 
 /** Moves the drawn body towards a point at a limited speed. True on arrival. */
 export function moveBody(st: PassengerState, x: number, y: number, speed = BODY_SPEED): boolean {

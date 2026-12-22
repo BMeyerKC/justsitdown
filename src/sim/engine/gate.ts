@@ -1,6 +1,6 @@
 // Everything before the jet bridge: waiting, calls, the line and the desk.
 import { pointAt } from '../geometry.ts';
-import { ARRIVED_AT_LINE, BODY_GAP, CALL_NEXT_AT, ELBOW_ROOM, LINE_JUMP, MOOD, RUN_FACTOR, SECONDS, TICK } from '../tuning.ts';
+import { ARRIVED_AT_LINE, BODY_GAP, CALL_NEXT_AT, CUT_IN, ELBOW_ROOM, LINE_JUMP, MOOD, RUN_FACTOR, SECONDS, TICK } from '../tuning.ts';
 import type { Point, Sim } from '../types.ts';
 import { announce } from '../voice.ts';
 import { charge, emit, EPS, feel, has, type Internal, moveBody, roll, speak } from './state.ts';
@@ -115,7 +115,7 @@ function stepCalls(sim: Sim, w: Internal): void {
   sim.calledGroup = next;
   w.callDoneAt = sim.t + sim.plan.callSeconds;
   sim.announcement = { text: announce(label, next), until: w.callDoneAt };
-  emit(sim, 'groupCalled', null, label);
+  emit(sim, 'groupCalled', null);
   for (const st of sim.passengers) {
     const m = w.minds[st.id];
     const waiting = st.phase === 'entering' || st.phase === 'waiting' || st.phase === 'hovering';
@@ -195,20 +195,65 @@ function joinLine(sim: Sim, w: Internal, i: number): void {
   sim.passengers[i].phase = 'inLine';
 }
 
+/** An adult holds their place at the end of the line, or beside it, until their child has got up. */
+const awaitsChild = (w: Internal, i: number) => w.minds.some((c) => c.adult === i && c.riseAt !== null);
+
+const preBoards = (sim: Sim, w: Internal, i: number) => sim.plan.groups[w.minds[i].group].label === 'Pre-boarding';
+
+/** Pre-boarders walk past the line and are let in ahead of the first person from a later group, one family at a time. */
+function stepCutIns(sim: Sim, w: Internal, crowdAt: Map<number, number[]>, k: number, cutters: number[], children: number[]): void {
+  const ahead = w.minds[w.line[k - 1]].qs;
+  const beside = (n: number) => {
+    const { x, y, heading } = pointAt(sim.flight.world.queue, ahead + n * BODY_GAP);
+    return { x: x + Math.sin(heading) * CUT_IN.beside, y: y - Math.cos(heading) * CUT_IN.beside };
+  };
+  const away = (i: number, to: Point) => Math.hypot(sim.passengers[i].x - to.x, sim.passengers[i].y - to.y);
+  const next = beside(1);
+  let n = 1;
+  // Nearest first. The rest wait behind that one, beside the line.
+  for (const i of cutters.toSorted((a, b) => away(a, next) - away(b, next) || a - b)) {
+    const st = sim.passengers[i];
+    const kids = children.filter((c) => w.minds[c].adult === i);
+    const there = walk(sim, w, crowdAt, i, beside(n));
+    for (const c of kids) walk(sim, w, crowdAt, c, { x: st.x + 0.4, y: st.y - 0.4 });
+    if (n === 1 && away(i, next) < CUT_IN.noticedWithin) {
+      w.cutAt = w.line[k];
+      w.cutRoom = (kids.length + 2) * BODY_GAP;
+      if (there && !awaitsChild(w, i) && w.minds[w.cutAt].qs - ahead >= w.cutRoom - EPS) {
+        emit(sim, 'cutIn', i, `${w.line.length - k}`);
+        w.line.splice(k, 0, i, ...kids);
+        annoyPassedOver(sim, w, i);
+        [i, ...kids].forEach((j, place) => {
+          w.minds[j].qs = ahead + BODY_GAP * (place + 1);
+          w.minds[j].cut = true;
+          sim.passengers[j].phase = 'inLine';
+        });
+      }
+    }
+    n += 1 + kids.length;
+  }
+}
+
 function stepLining(sim: Sim, w: Internal, crowdAt: Map<number, number[]>, lining: number[]): void {
+  w.cutAt = -1;
   if (lining.length === 0) return;
   const { queue } = sim.flight.world;
   const follows = (i: number) => {
     const { adult } = w.minds[i];
     return adult !== null && sim.passengers[adult].phase === 'lining';
   };
-  const end = pointAt(queue, nextPlace(w));
-  const far = lining.map((i) => Math.hypot(sim.passengers[i].x - end.x, sim.passengers[i].y - end.y));
-  const order = lining
-    .map((i, k) => ({ i, d: far[k] }))
-    .filter(({ i }) => !follows(i))
-    .sort((a, b) => a.d - b.d || a.i - b.i);
   const children = lining.filter(follows);
+  let joiners = lining.filter((i) => !follows(i));
+  const k = w.line.findIndex((j, n) => n > 0 && !preBoards(sim, w, j) && w.minds[j].adult === null);
+  if (k > 0) {
+    stepCutIns(sim, w, crowdAt, k, joiners.filter((i) => preBoards(sim, w, i)), children);
+    joiners = joiners.filter((i) => !preBoards(sim, w, i));
+  }
+
+  const end = pointAt(queue, nextPlace(w));
+  const order = joiners
+    .map((i) => ({ i, d: Math.hypot(sim.passengers[i].x - end.x, sim.passengers[i].y - end.y) }))
+    .sort((a, b) => a.d - b.d || a.i - b.i);
 
   // Everyone aims for the place they expect to get, nearest first.
   let place = nextPlace(w);
@@ -217,7 +262,7 @@ function stepLining(sim: Sim, w: Internal, crowdAt: Map<number, number[]>, linin
     const st = sim.passengers[i];
     const to = pointAt(queue, place);
     walk(sim, w, crowdAt, i, to);
-    open &&= Math.hypot(st.x - to.x, st.y - to.y) < ARRIVED_AT_LINE;
+    open &&= Math.hypot(st.x - to.x, st.y - to.y) < ARRIVED_AT_LINE && !awaitsChild(w, i);
     if (open) joinLine(sim, w, i);
     place += BODY_GAP;
     for (const c of children) {
@@ -234,6 +279,7 @@ function stepLine(sim: Sim, w: Internal): void {
   for (const i of w.line) {
     const m = w.minds[i];
     const st = sim.passengers[i];
+    if (i === w.cutAt) front += w.cutRoom - BODY_GAP;
     if (m.qs > front) m.qs = Math.max(front, m.qs - pace(sim, w, i) * TICK);
     const to = pointAt(sim.flight.world.queue, m.qs);
     moveBody(st, to.x, to.y);
@@ -272,7 +318,7 @@ function stepDesk(sim: Sim, w: Internal): void {
     }
     emit(sim, 'wrongGroup', i);
     feel(sim, w, i, 'confused', MOOD.confused);
-    speak(sim, w, i, 'confused');
+    speak(sim, w, i, has(sim, i, 'hoverer') ? 'hovering' : 'confused');
     m.jumpAt = -1;
     w.line.shift();
     findPlace(sim, w, i);
@@ -294,7 +340,7 @@ function stepDesk(sim: Sim, w: Internal): void {
   if (bag) w.carryOnsAboard++;
   st.scannedAt = t;
   emit(sim, 'scanned', i);
-  annoyPassedOver(sim, w, i);
+  if (!m.cut) annoyPassedOver(sim, w, i);
   w.line.shift();
   st.phase = 'walking';
   st.s = 0;
@@ -304,21 +350,23 @@ function stepDesk(sim: Sim, w: Internal): void {
   w.tailS = 0;
 }
 
+/** For a jumper who is in the line. Nobody resents their own group: only a rule can put another group first. */
 function annoyPassedOver(sim: Sim, w: Internal, jumper: number): void {
   const { crowd } = sim.flight;
   const me = crowd[jumper];
   const excused = has(sim, jumper, 'withKids') || has(sim, jumper, 'needsTime');
+  const stillAhead = w.line.slice(0, w.line.indexOf(jumper));
   const passed: number[] = [];
   for (const st of sim.passengers) {
     const p = crowd[st.id];
     if (st.scannedAt !== null || st.phase === 'away' || me.arrivesAt - p.arrivesAt < LINE_JUMP.noticedAfter) continue;
-    if (p.partyId !== null && p.partyId === me.partyId) continue;
+    if (w.minds[st.id].group === w.minds[jumper].group || stillAhead.includes(st.id)) continue;
     passed.push(st.id);
     const m = w.minds[st.id];
     const loss = excused ? MOOD.lineJumpedExcused : MOOD.lineJumped;
     m.jumpLoss -= feel(sim, w, st.id, 'lineJumped', loss, LINE_JUMP.maxLoss - m.jumpLoss);
   }
   if (passed.length === 0) return;
-  emit(sim, 'lineJumped', jumper, `${passed.length}`);
+  emit(sim, 'lineJumped', jumper);
   if (!excused) speak(sim, w, passed[Math.floor(roll(sim, w) * passed.length)], 'lineJumped');
 }

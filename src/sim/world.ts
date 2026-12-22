@@ -109,7 +109,6 @@ export function makeWorld(cfg: PlaneConfig): World {
     route,
     bridgeWidth: 1.3,
     doorS: pathLength(route.slice(0, 3)) + (fuselage.y - bridgeY),
-    aisleStartS,
     rowS: Array.from({ length: cfg.rows }, (_, i) => aisleStartS + (FIRST_ROW_X + i * PITCH - DOOR_X)),
     restroomS: pathLength(route),
     restroom: { x: cabinEnd + 0.4, y: aisleY + AISLE_W / 2, w: 1.1, h: cabin.y + cabin.h - (aisleY + AISLE_W / 2) },

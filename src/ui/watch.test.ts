@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Flight, Passenger, PassengerState, Recap, Sim } from '../sim/types.ts';
-import { clockState, tickerLine } from './hud.ts';
-import { bagStatus, moodReasons } from './inspector.ts';
+import type { Flight, JamCause, Passenger, PassengerState, Recap, Sim } from '../sim/types.ts';
+import { clockState, jamLine, tickerLine } from './hud.ts';
+import { bagStatus, gateLine, moodReasons } from './inspector.ts';
 import { results } from './recapPanel.ts';
 
 const passenger = (over: Partial<Passenger> = {}) =>
@@ -26,6 +26,39 @@ describe('ticker', () => {
     expect(tickerLine(simWith(passenger()), { t: 0, type: 'departureMissed', passengerId: null })).toBeTruthy();
     expect(tickerLine(simWith(passenger()), { t: 0, type: 'binFull', passengerId: null })).toBeNull();
   });
+  it('counts the people a latecomer walked past', () => {
+    const line = (detail: string) => tickerLine(simWith(passenger()), { t: 0, type: 'cutIn', passengerId: 0, detail });
+    expect(line('8')).toBe('9C Dana walked past 8 people in the line.');
+    expect(line('1')).toBe('9C Dana walked past 1 person in the line.');
+  });
+});
+
+describe('jam line', () => {
+  const line = (phase: PassengerState['phase'], waiting: number, cause: JamCause = 'seatShuffle') =>
+    jamLine({ ...simWith(passenger()), passengers: [state({ phase }), ...Array.from({ length: waiting }, () => state({ blockedBy: 0 }))] }, { passengerId: 0, cause });
+  it('says what is going on and how many are waiting', () => {
+    expect(line('shuffling', 3)).toBe('9C Dana is waiting for a seatmate to get up. 3 people are waiting.');
+    expect(line('shuffling', 1)).toBe('9C Dana is waiting for a seatmate to get up.');
+  });
+  it('is silent once nobody is waiting any more', () => {
+    expect(line('stowing', 0, 'stowing')).toBeNull();
+  });
+  it('is silent about folding, which has its own line, and about people who are doing nothing', () => {
+    expect(line('folding', 3, 'folding')).toBeNull();
+    expect(line('walking', 3, 'slowWalking')).toBeNull();
+  });
+  it('does not blame what they are doing now for a jam they caused earlier', () => {
+    expect(line('sitting', 3, 'folding')).toBeNull();
+    expect(line('stowing', 3, 'desk')).toBeNull();
+  });
+});
+
+it('shows the boarding group and when someone reached the gate', () => {
+  const p = passenger();
+  const sim = (phase: PassengerState['phase']) =>
+    ({ flight: { crowd: [p] }, plan: { groups: [{ label: 'Group 2' }], groupIndexOf: [0] }, passengers: [state({ phase })] }) as unknown as Sim;
+  expect(gateLine(sim('away'), p)).toBe('Group 2. Not at the gate yet.');
+  expect(gateLine(sim('waiting'), p)).toMatch(/^Group 2\. [A-Z].*[^.]\.$/);
 });
 
 it('adds up mood reasons, biggest first, at most three', () => {
@@ -40,11 +73,29 @@ it('does not say that a sneaky bag is too big', () => {
   expect(bagStatus(passenger({ traits: ['sneakyBag'] }), state())).toBe('With them.');
 });
 
-it('never calls a late flight zero minutes late', () => {
-  const r = { spareSeconds: -0.05, onTime: false, averageMood: 54.9, moodFloor: 55, seatedCount: 50, total: 50, allSeated: true } as Recap;
-  expect(results(r)).toEqual([
-    { value: '0.1 min', label: 'late', ok: false },
-    { value: '54', label: 'average mood, needs 55', ok: false },
-    { value: '50 / 50', label: 'seated', ok: true },
-  ]);
+describe('recap results', () => {
+  const recap = (over: Partial<Recap> = {}) =>
+    ({ passed: true, onTime: true, spareSeconds: 18, starSpareSeconds: 12, averageMood: 80, starMood: 75, moodFloor: 55, seatedCount: 50, total: 50, allSeated: true, ...over }) as Recap;
+  const stars = (over: Partial<Recap>) => results(recap(over)).map((r) => r.star);
+
+  it('never calls a late flight zero minutes late', () => {
+    expect(results(recap({ passed: false, onTime: false, spareSeconds: -0.05, averageMood: 54.9 }))).toEqual([
+      { value: '0.1 min', label: 'late', ok: false, star: 'Star at 2 min: not yet' },
+      { value: '54', label: 'average mood, needs 55', ok: false, star: 'Star at 75: not yet' },
+      { value: '50 / 50', label: 'seated', ok: true },
+    ]);
+  });
+  it('says whether each extra star was won', () => {
+    expect(stars({})).toEqual(['Star at 2 min: won', 'Star at 75: won', undefined]);
+    expect(stars({ spareSeconds: 5, averageMood: 74.9 })).toEqual(['Star at 2 min: not yet', 'Star at 75: not yet', undefined]);
+    expect(stars({ passed: false, averageMood: 50 })[0]).toBe('Star at 2 min: only counts with a pass');
+    expect(stars({ passed: false, onTime: false, spareSeconds: -3 })[1]).toBe('Star at 75: only counts with a pass');
+  });
+  it('does not round a near miss up to the star target', () => {
+    expect(results(recap({ spareSeconds: 11.95 }))[0]).toMatchObject({ value: '1.9 min', star: 'Star at 2 min: not yet' });
+  });
+  it('compares with the previous result', () => {
+    const before = results(recap(), recap({ spareSeconds: -3, averageMood: 70.4 })).map((r) => r.before);
+    expect(before).toEqual(['Last time 0.5 min late', 'Last time 70', undefined]);
+  });
 });

@@ -1,4 +1,4 @@
-import type { Jam, JamCause, Passenger, Recap, Sim } from './types.ts';
+import type { Flight, Jam, JamCause, Passenger, Recap, Sim } from './types.ts';
 import { airlineMinutes } from './clock.ts';
 import { MOOD } from './tuning.ts';
 import { grievances, nameOf, type Grievance } from './voice.ts';
@@ -9,7 +9,7 @@ const TRIVIAL_PERSON_SECONDS = 6;
 const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 const people = (n: number): string => count(n, 'person', 'people');
 const minutes = (watchSeconds: number): string =>
-  count(Math.max(1, Math.round(airlineMinutes(watchSeconds))), 'airline minute');
+  count(Math.max(1, Math.round(airlineMinutes(watchSeconds))), 'minute');
 
 const ONES = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth',
   'eleventh', 'twelfth', 'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth'];
@@ -24,18 +24,24 @@ function ordinal(n: number): string {
 
 // ---------- Jams ----------
 
-const DID: Record<JamCause, string> = {
+const DID: Record<Exclude<JamCause, 'desk'>, string> = {
   stowing: 'wrestled a bag into a bin',
   folding: 'folded a coat',
   forcingBag: 'tried to force a bag into a bin that disagreed',
   findingBin: 'went looking for a bin with space',
   bagToDoor: 'carried a bag back to the door',
-  restroom: 'went to the restroom against the flow',
+  restroom: 'went to the restroom mid-boarding',
   seatShuffle: 'needed a seatmate to get up',
   sittingDown: 'took a while to sit down',
   slowWalking: 'set the walking pace',
-  desk: 'took a while at the desk',
 };
+
+function did(sim: Sim, { cause, passengerId }: Jam): string {
+  if (cause !== 'desk') return DID[cause];
+  return sim.events.some((e) => e.type === 'bagChecked' && e.passengerId === passengerId)
+    ? 'had a bag taken at the desk, as you asked'
+    : 'tried to board with the wrong group';
+}
 
 function worstJams(sim: Sim): Recap['jams'] {
   return sim.passengers
@@ -48,29 +54,35 @@ function worstJams(sim: Sim): Recap['jams'] {
     .slice(0, 3)
     .map(({ passengerId, jams, personSeconds }) => {
       const victims = new Set(jams.flatMap((j) => j.victims)).size;
-      const did = jams
+      const deeds = jams
         .filter((j) => j.personSeconds >= personSeconds / 4)
         .sort((a, b) => b.personSeconds - a.personSeconds)
         .slice(0, 2)
         .sort((a, b) => a.startedAt - b.startedAt)
-        .map((j) => DID[j.cause])
+        .map((j) => did(sim, j))
         .join(', then ');
-      const cost = `${victims === 1 ? '' : 'a combined '}${minutes(personSeconds)}`;
-      return { passengerId, personSeconds, text: `${nameOf(sim.flight.crowd[passengerId])} ${did}, costing ${people(victims)} ${cost}` };
+      const name = nameOf(sim.flight.crowd[passengerId]);
+      const cost = `${people(victims)} lost ${minutes(personSeconds)}${victims === 1 ? '' : ' between them'}.`;
+      return { passengerId, name, personSeconds, text: `${name} ${deeds}. ${cost}` };
     });
 }
 
 // ---------- Angriest ----------
 
+const earlierThan = (flight: Flight, p: Passenger): number => flight.crowd.filter((o) => o.arrivesAt < p.arrivesAt).length;
+
+export function gateOrder(flight: Flight, p: Passenger): string {
+  const earlier = earlierThan(flight, p);
+  const tied = flight.crowd.filter((o) => o.arrivesAt === p.arrivesAt).length > 1;
+  return tied && earlier === 0 ? 'was among the first at the gate' : `got to the gate ${ordinal(earlier + 1)}`;
+}
+
 function boardingOrder(sim: Sim, p: Passenger): string {
-  const { crowd } = sim.flight;
-  const earlier = crowd.filter((o) => o.arrivesAt < p.arrivesAt).length;
-  const tied = crowd.filter((o) => o.arrivesAt === p.arrivesAt).length > 1;
-  const reached = tied && earlier === 0 ? 'was among the first at the gate' : `got to the gate ${ordinal(earlier + 1)}`;
+  const reached = gateOrder(sim.flight, p);
   const { scannedAt } = sim.passengers[p.id];
   if (scannedAt === null) return `${reached}, never boarded`;
   const boarded = sim.passengers.filter((o) => o.scannedAt !== null && o.scannedAt < scannedAt).length;
-  return boarded > earlier ? `${reached}, boarded ${ordinal(boarded + 1)}` : 'watched others go ahead in line';
+  return boarded > earlierThan(sim.flight, p) ? `${reached}, boarded ${ordinal(boarded + 1)}` : 'watched others go ahead in line';
 }
 
 function complaint(sim: Sim, p: Passenger, reason: Grievance): string {
@@ -81,12 +93,15 @@ function complaint(sim: Sim, p: Passenger, reason: Grievance): string {
       return `waited ${minutes((sim.passengers[p.id].scannedAt ?? sim.t) - from)} at the gate`;
     }
     case 'blocked': {
-      const worst = sim.jams
-        .filter((j) => j.cause !== 'desk' && j.victims.includes(p.id))
-        .sort((a, b) => b.personSeconds - a.personSeconds)[0];
-      return worst ? `got stuck behind ${nameOf(sim.flight.crowd[worst.passengerId])}` : 'stood in a line that had stopped';
+      const lostTo = new Map<number, number>();
+      for (const j of sim.jams) {
+        const seconds = j.cause === 'desk' ? 0 : (j.aisleSeconds[p.id] ?? 0);
+        if (seconds > 0) lostTo.set(j.passengerId, (lostTo.get(j.passengerId) ?? 0) + seconds);
+      }
+      const worst = [...lostTo].sort((a, b) => b[1] - a[1])[0];
+      return worst ? `got stuck behind ${nameOf(sim.flight.crowd[worst[0]])}` : 'stood in a line that had stopped';
     }
-    case 'confused': return 'could not work out which group was boarding';
+    case 'confused': return 'was sent back at the desk';
     case 'bagTaken': return 'had a bag sent to the hold';
     case 'bagRejected': return 'had to carry a bag back to the door';
     case 'squeezed': return 'was squeezed past in the aisle';
@@ -103,7 +118,8 @@ function findAngriest(sim: Sim): Recap['angriest'] {
     .slice(0, 2)
     .map((g) => complaint(sim, p, g.reason))
     .join('; ');
-  return { passengerId: st.id, mood: st.mood, text: `${p.seat.row}${p.seat.letter}, ${p.name}: ${why || 'no complaints, just a face'}` };
+  const name = `${p.seat.row}${p.seat.letter}, ${p.name}`;
+  return { passengerId: st.id, name, mood: st.mood, text: `${name}: ${why || 'no complaints, just a face'}` };
 }
 
 // ---------- Headline and hint ----------
@@ -152,15 +168,19 @@ function problemOf(sim: Sim, jam: Jam): Problem | null {
     case 'stowing':
     case 'folding':
     case 'sittingDown': {
-      const deeper = jam.victims.filter((id) => crowd[id].seat.row > p.seat.row).length;
+      // Neighbouring rows get in each other's way in any order, so one row deeper is bunching.
+      const deeper = jam.victims.filter((id) => crowd[id].seat.row > p.seat.row + 1).length;
       return deeper * 2 > jam.victims.length ? 'frontFirst' : 'bunching';
     }
   }
 }
 
-function hintFor(sim: Sim, o: Outcome): string {
+function hintFor(sim: Sim, o: Outcome, angriest: Recap['angriest']): string {
   if (o.stars === 3) {
-    return sim.rulebook.cards.length > 1 ? 'That worked. See if it still works with one card fewer.' : 'That worked, so leave it alone.';
+    if (sim.rulebook.cards.length > 1) return 'That worked. See if it still works with one card fewer.';
+    return angriest.mood < 70
+      ? `That worked, though ${nameOf(sim.flight.crowd[angriest.passengerId])} would disagree.`
+      : 'That worked, so leave it alone.';
   }
 
   // A late flight is a matter of time only. Otherwise jams weigh double when they cost both time and mood.
@@ -226,7 +246,10 @@ export function buildRecap(sim: Sim): Recap {
     spareSeconds,
     averageMood,
     moodFloor: flight.moodFloor,
+    starSpareSeconds: flight.starSpareSeconds,
+    starMood: flight.starMood,
     jams: worstJams(sim),
   };
-  return { ...outcome, angriest: findAngriest(sim), headline: headlineFor(sim, outcome), hint: hintFor(sim, outcome) };
+  const angriest = findAngriest(sim);
+  return { ...outcome, angriest, headline: headlineFor(sim, outcome), hint: hintFor(sim, outcome, angriest) };
 }

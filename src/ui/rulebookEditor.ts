@@ -1,12 +1,15 @@
 import './rulebookEditor.css';
-import { cardReach, compileRulebook, describeCard, matches, rulebookWarnings } from '../sim/rules.ts';
+import { airlineMinutes } from '../sim/clock.ts';
+import { cardMatches, cardReach, compileRulebook, describeCard, rulebookWarnings } from '../sim/rules.ts';
 import { TRAITS } from '../sim/traits.ts';
 import { MAX_GROUPS } from '../sim/tuning.ts';
-import type { CardAction, Flight, RuleCard, Rulebook, Selector } from '../sim/types.ts';
+import type { BagRules, CardAction, Flight, Recap, RuleCard, Rulebook, Selector } from '../sim/types.ts';
 import { el } from './dom.ts';
+import { results } from './recapPanel.ts';
 
 export interface RulebookEditor {
-  show(): void;
+  /** `last` is the previous boarding's recap, repeated at the top of the panel. */
+  show(last?: Recap | null): void;
   hide(): void;
 }
 
@@ -60,7 +63,28 @@ export function confusionText(confusion: number, total: number): string {
   if (confusion <= 0) return 'Easy to follow. Nobody should get lost.';
   const level = confusion < 0.05 ? 'A bit to remember' : confusion < 0.1 ? 'Confusing' : 'Very confusing';
   const lost = Math.max(1, Math.round(confusion * total));
-  return `${level}. About ${people(lost)} may join the wrong group or stop to ask.`;
+  return `${level}. About ${people(lost)} may line up with the wrong group.`;
+}
+
+export function bagsText({ sizer, carryOnLimit, ownRowOnly }: BagRules): string {
+  const rules = [sizer && 'measured', carryOnLimit !== null && `limit ${carryOnLimit}`, ownRowOnly && 'own row only'];
+  return `Bags: ${rules.filter(Boolean).join(', ') || 'no rules set'}`;
+}
+
+export function lastTimeText(last: Recap): string {
+  const [time, mood] = results(last);
+  return `Last time: ${time.value} ${time.label}, mood ${mood.value}, ${last.stars} ${last.stars === 1 ? 'star' : 'stars'}.`;
+}
+
+/** Large bags take 2 units. With 2 units of bin space per seat in every row, a row can never fill up. */
+export function ownRowHint({ world }: Flight): string {
+  const roomy = world.rowS.every((_, i) => {
+    const space = world.bins.filter((b) => b.row === i + 1).reduce((sum, b) => sum + b.capacity, 0);
+    return space >= 2 * world.seats.filter((s) => s.row === i + 1).length;
+  });
+  return roomy
+    ? "Nobody puts a bag above someone else's row. On this plane, every row has room for its own."
+    : 'Nobody wanders off to find bin space. If the bin is full, the bag goes back to the door.';
 }
 
 const hasMiddleSeats = (flight: Flight) => flight.world.seats.some((s) => s.kind === 'middle');
@@ -97,7 +121,7 @@ function selectorMenu(flight: Flight): { heading: string; items: [label: string,
       items: [
         ['No carry-on', { kind: 'bag', bag: 'none' }],
         ['Any carry-on', { kind: 'bag', bag: 'any' }],
-        ['Big carry-on', { kind: 'bag', bag: 'big' }],
+        ['Carry-on looks too big', { kind: 'bag', bag: 'big' }],
       ],
     },
   ];
@@ -320,14 +344,11 @@ export function createRulebookEditor(
   // ---------- Boarding order section ----------
 
   const count = el('span', { className: 'rb-count' });
-  const higherWins = el('p', {
-    className: 'rb-note',
-    textContent: 'When two cards pick the same passenger, the higher card wins.',
-  });
+  const note = el('p', 'rb-note');
   const empty = el('p', {
     className: 'rb-empty',
     textContent:
-      'No cards yet, so everyone boards in the order they reached the gate. Add your first card or try an example.',
+      'No cards yet, so everyone is called at once and the quickest to the line goes first. Add your first card or try an example.',
   });
   const add = el('button', { type: 'button', textContent: 'Add a card' });
   add.addEventListener('click', () => {
@@ -412,14 +433,16 @@ export function createRulebookEditor(
     const plan = compileRulebook(book, flight);
     const warnings = rulebookWarnings(book, flight);
     const confusion = confusionText(plan.confusion, total);
+    const bags = bagsText(book.bags);
     const groups = plan.groups.map((g) => [g.label, String(g.passengerIds.length)] as const);
     // Only touch the live region when it says something new.
-    const next = JSON.stringify([groups, confusion, warnings]);
+    const next = JSON.stringify([groups, confusion, bags, warnings]);
     if (next === lastSummary) return;
     lastSummary = next;
     summary.replaceChildren(
       el('ol', {}, ...groups.map(([label, n]) => el('li', {}, `${label} `, el('b', {}, n)))),
       el('p', {}, confusion),
+      el('p', {}, bags),
     );
     if (warnings.length > 0) summary.append(el('ul', {}, ...warnings.map((w) => el('li', {}, w))));
   }
@@ -436,7 +459,7 @@ export function createRulebookEditor(
       const item = list.children[i];
       const n = reach[i].length;
       item.firstElementChild!.ariaLabel = `Card ${i + 1}: ${describeCard(card)}`;
-      const taken = flight.crowd.filter((p) => card.who.every((s) => matches(s, p, flight))).length - n;
+      const taken = flight.crowd.filter((p) => cardMatches(card, p, flight)).length - n;
       item.querySelector('.rb-reach')!.textContent =
         `Card ${i + 1} reaches ${n === 0 ? 'nobody' : people(n)}` + (taken > 0 ? `. A higher card has ${taken} more.` : '');
       item.querySelector<HTMLElement>('.rb-ticks')!.style.setProperty('--reach', String(n));
@@ -444,7 +467,11 @@ export function createRulebookEditor(
     count.textContent = `${book.cards.length} of ${flight.maxCards} cards`;
     add.disabled = book.cards.length >= flight.maxCards;
     empty.hidden = book.cards.length > 0;
-    higherWins.hidden = book.cards.length < 2;
+    note.hidden = book.cards.length === 0;
+    note.textContent =
+      (book.cards.length > 1
+        ? 'The group on the right sets when they board. Card order only settles ties: the higher card wins. '
+        : '') + 'Children board with their adult.';
     undo.hidden = replaced.length === 0;
     renderSummary();
     preview();
@@ -458,46 +485,53 @@ export function createRulebookEditor(
   // ---------- Panel ----------
 
   const title = el('h1', { tabIndex: -1, textContent: 'Just Sit Down' });
+  const spare = Math.round(airlineMinutes(flight.starSpareSeconds) * 10) / 10;
+  const opens = Math.round(airlineMinutes(flight.departsAt - flight.boardingOpensAt));
+  const lastTime = el('p', { className: 'rb-last-time', hidden: true });
+  const scroller = el(
+    'div',
+    { className: 'rb-scroll' },
+    el(
+      'header',
+      {},
+      title,
+      el('p', { className: 'rb-flight' }, el('b', {}, flight.name), el('span', {}, `${flight.planeName}, ${people(total)}`)),
+      el(
+        'p',
+        {},
+        `Get everyone seated before departure, with an average mood of at least ${flight.moodFloor} out of 100. ` +
+          `Extra stars: ${spare} minutes to spare, and mood ${flight.starMood}.`,
+      ),
+      el('p', {}, `Boarding opens about ${opens} minutes before departure.`),
+    ),
+    lastTime,
+    el('div', { className: 'rb-heading' }, el('h2', {}, 'Boarding order'), count),
+    examples,
+    note,
+    empty,
+    list,
+    add,
+    el('div', { className: 'rb-heading' }, el('h2', {}, 'Bags')),
+    bagSwitch(
+      'rb-sizer',
+      'Measure every carry-on',
+      'The sizer catches every oversized bag at the desk, but each carry-on takes about three times as long to scan.',
+      book.bags.sizer,
+      (on) => (book.bags.sizer = on),
+    ),
+    limitSwitch,
+    bagSwitch(
+      'rb-own-row',
+      'Bags above your own row only',
+      ownRowHint(flight),
+      book.bags.ownRowOnly,
+      (on) => (book.bags.ownRowOnly = on),
+    ),
+  );
   const panel = el(
     'section',
     { className: 'rb', ariaLabel: 'Rulebook', hidden: true },
-    el(
-      'div',
-      { className: 'rb-scroll' },
-      el(
-        'header',
-        {},
-        title,
-        el('p', { className: 'rb-flight' }, el('b', {}, flight.name), el('span', {}, `${flight.planeName}, ${people(total)}`)),
-        el(
-          'p',
-          {},
-          `Get everyone seated before departure, with an average mood of at least ${flight.moodFloor} out of 100.`,
-        ),
-      ),
-      el('div', { className: 'rb-heading' }, el('h2', {}, 'Boarding order'), count),
-      examples,
-      higherWins,
-      empty,
-      list,
-      add,
-      el('div', { className: 'rb-heading' }, el('h2', {}, 'Bags')),
-      bagSwitch(
-        'rb-sizer',
-        'Measure every carry-on',
-        'The sizer catches every oversized bag at the desk. The line moves slower.',
-        book.bags.sizer,
-        (on) => (book.bags.sizer = on),
-      ),
-      limitSwitch,
-      bagSwitch(
-        'rb-own-row',
-        'Bags above your own row only',
-        'Nobody wanders off to find bin space. If the bin is full, the bag goes back to the door.',
-        book.bags.ownRowOnly,
-        (on) => (book.bags.ownRowOnly = on),
-      ),
-    ),
+    scroller,
     el('div', { className: 'rb-bottom' }, el('h2', {}, 'Call order'), summary, start),
   );
 
@@ -526,8 +560,14 @@ export function createRulebookEditor(
 
   const stage = document.getElementById('stage');
   return {
-    show() {
+    show(last = null) {
       panel.hidden = false;
+      lastTime.hidden = !last;
+      if (last) {
+        lastTime.replaceChildren(el('b', {}, lastTimeText(last)), ` ${last.hint}`);
+        // Past the flight's introduction, which they have read by now.
+        scroller.scrollTop += lastTime.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 14;
+      }
       stage?.style.setProperty('--stage-inset-left', `${panel.offsetWidth}px`);
       title.focus({ preventScroll: true });
     },

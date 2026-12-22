@@ -1,6 +1,6 @@
 # Just Sit Down: design
 
-Status: awaiting final OK. Terms are defined in [GLOSSARY.md](../GLOSSARY.md). Technology choices are in [adr](adr).
+Status: approved. The first playable version is built and waiting for the director's verdict. Terms are defined in [GLOSSARY.md](../GLOSSARY.md). Technology choices are in [adr](adr).
 
 ## The idea
 
@@ -12,11 +12,11 @@ Write the rules for boarding a plane, then watch opinionated passengers follow, 
 2. Write the rulebook.
 3. Watch the boarding. Click passengers to see their thoughts, visible traits and mood. Pause, fast-forward or restart at any time.
 4. Use a few spot checks on suspicious bags. This is the only live action.
-5. Read the recap, change the rules and try again.
+5. Read the recap, which shows the star targets and the result of the previous rulebook. Then change the rules and try again.
 
 **Winning:** everyone is seated by the departure time and average mood stays above a minimum. That earns one star, with more for a faster time and a happier crowd.
 
-**Clock:** boarding typically opens 30 airline minutes before departure. Start at about 3 real minutes for those 30, then tune by playing. Clock speed and walking speed are separate settings.
+**Clock:** boarding typically opens 30 airline minutes before departure. Start at about 3 real minutes for those 30, then tune by playing. The first flight opens about 28 minutes before, so that boarding with no rules just misses. Clock speed and walking speed are separate settings.
 
 ## The rulebook
 
@@ -37,7 +37,10 @@ Write the rules for boarding a plane, then watch opinionated passengers follow, 
 
 - They are solid bodies that block, squeeze past and bump each other.
 - Some traits are visible and some are hidden. Hidden ones show small tells.
-- Line-jumps cost mood, less so when the reason is obvious.
+- Line-jumps cost mood, less so when the reason is obvious. People only resent being passed by another boarding group, so that resentment always comes from the rules.
+- Anyone called to board first walks past the people already in line, who let them in.
+- Children board with their adult, whatever the cards say about the child.
+- Seated passengers get up and stand in the aisle to let someone in.
 - Split parties try a seat swap. They may wait for a good moment, and the answer depends on the other passenger's traits, their mood and the seat offered.
 - In open seating, passengers choose seats by personality.
 
@@ -94,3 +97,11 @@ Zones, open seating, seat swaps, spot checks, the other planes, the remaining ch
 ## On hold
 
 Airline tycoon mode.
+
+## To decide after playing the first version
+
+- Should bins run out more often? Every row now has room for its own bags, so they rarely fill up.
+- Should more people crowd the desk when a group is called?
+- Should the view move to the cabin once everyone has been scanned?
+- Should couples who board apart mind it?
+- Passengers can be opened only with a mouse. Add a keyboard way before sharing the game.

@@ -6,6 +6,7 @@
 import { pointAt } from '../geometry.ts';
 import { BODY_GAP, CLEAR_OF_AISLE, MOOD, SECONDS, SIDE_BY_SIDE, SIDE_STEP, SQUEEZE_SPEED, TICK } from '../tuning.ts';
 import type { JamCause, Sim } from '../types.ts';
+import type { Line } from '../voice.ts';
 import { charge, emit, EPS, feel, type Internal, type Mind, moveBody, roll, speak } from './state.ts';
 
 export function stepAisle(sim: Sim, w: Internal): void {
@@ -14,10 +15,10 @@ export function stepAisle(sim: Sim, w: Internal): void {
     else if (st.phase === 'seated') stepSeated(sim, w, st.id);
     else if (st.phase === 'inRestroom') stepRestroom(sim, w, st.id);
   }
+  w.lane = sim.passengers.filter((st) => st.s !== null).map((st) => st.id);
   // Seated people pass comment, so the walk of one last person is never silent.
   const critic = sim.passengers[Math.floor(roll(sim, w) * sim.passengers.length)];
-  if (critic.phase === 'seated' && roll(sim, w) < 0.3 * TICK) speak(sim, w, critic.id, 'seated');
-  w.lane = sim.passengers.filter((st) => st.s !== null).map((st) => st.id);
+  if (critic.phase === 'seated' && w.lane.length > 0 && roll(sim, w) < 0.3 * TICK) speak(sim, w, critic.id, 'watching');
   for (const i of w.lane) act(sim, w, i);
 
   w.lane.sort((a, b) => at(sim, b) - at(sim, a) || a - b); // front first
@@ -144,7 +145,7 @@ function settleIn(sim: Sim, w: Internal, i: number): void {
     }
     st.phase = 'shuffling';
     m.until = sim.t + SECONDS.shufflePerSeatmate * blockers.length;
-    emit(sim, 'seatShuffle', i, `${blockers.length}`);
+    emit(sim, 'seatShuffle', i);
     speak(sim, w, i, 'letMeIn');
     for (const j of blockers) feel(sim, w, j, 'climbedOver', MOOD.climbedOver);
   }
@@ -156,7 +157,7 @@ function seatmatesInTheWay(sim: Sim, w: Internal, i: number): number[] {
   return sim.passengers
     .filter(({ id, phase }) => {
       const seat = w.seatOf[id];
-      return id !== i && (phase === 'seated' || phase === 'sitting') && seat.row === mine.row && seat.side === mine.side
+      return id !== i && id !== w.minds[i].adult && (phase === 'seated' || phase === 'sitting') && seat.row === mine.row && seat.side === mine.side
         && Math.abs(seat.y - aisleY) < Math.abs(mine.y - aisleY);
     })
     .map(({ id }) => id);
@@ -208,7 +209,7 @@ function dealWithBag(sim: Sim, w: Internal, i: number): void {
     startStowing(sim, w, i);
     return;
   }
-  emit(sim, 'binFull', i, `row ${row}`);
+  emit(sim, 'binFull', i);
   speak(sim, w, i, 'binFull');
   if (!sim.rulebook.bags.ownRowOnly) {
     const rows = sim.flight.world.rowS.length;
@@ -227,20 +228,21 @@ function dealWithBag(sim: Sim, w: Internal, i: number): void {
   rejectBag(sim, w, i);
 }
 
-/** Two large bags fit in one bin, but the second takes some persuading. */
+/** Two large bags fit in one bin, but the second takes some persuading. A bag still on its way there is not in the way yet. */
 function isTightFit(sim: Sim, w: Internal, i: number): boolean {
   const large = (id: number) => sim.flight.crowd[id].carryOn?.size === 2;
   const { bin } = w.minds[i];
   const { row, side } = sim.flight.world.bins[bin];
-  return large(i) && sim.passengers.some(({ id, bagBin }) =>
-    id !== i && large(id) && (w.minds[id].bin === bin || (bagBin?.row === row && bagBin.side === side)));
+  return large(i) && sim.passengers.some(({ id, phase, bagBin }) =>
+    id !== i && large(id) && ((phase === 'stowing' && w.minds[id].bin === bin) || (bagBin?.row === row && bagBin.side === side)));
 }
 
 function startStowing(sim: Sim, w: Internal, i: number): void {
   const m = w.minds[i];
   const p = sim.flight.crowd[i];
   let seconds = p.carryOn!.size === 1 ? SECONDS.stowSmall : SECONDS.stowLarge;
-  if (isTightFit(sim, w, i)) seconds += SECONDS.tightFit;
+  const tight = isTightFit(sim, w, i);
+  if (tight) seconds += SECONDS.tightFit;
   seconds *= p.fumble;
   if (m.personal && Math.abs(at(sim, i) - ownRowS(sim, i)) <= EPS) {
     m.personal = false;
@@ -248,7 +250,8 @@ function startStowing(sim: Sim, w: Internal, i: number): void {
   }
   sim.passengers[i].phase = 'stowing';
   m.until = sim.t + seconds;
-  if (i % 2 === 0) speak(sim, w, i, 'stowing');
+  if (tight) speak(sim, w, i, 'tightFit');
+  else if (i % 2 === 0) speak(sim, w, i, 'stowing');
 }
 
 function finishStowing(sim: Sim, w: Internal, i: number): void {
@@ -265,7 +268,7 @@ function finishStowing(sim: Sim, w: Internal, i: number): void {
     st.carrying = false;
     st.bag = 'bin';
     st.bagBin = { row, side };
-    emit(sim, 'stowed', i, `row ${row}`);
+    emit(sim, 'stowed', i);
   }
   st.phase = 'walking';
   m.errand = 'findingBin';
@@ -379,7 +382,7 @@ function moveLane(sim: Sim, w: Internal, lane: number[], toSqueezePast: number[]
       // Pushing against the flow is nobody else's fault.
       if (limit - pos >= wish) holder = m.dir === 1 ? passing : -1;
       if (holder >= 0) blame(w, m, holder, 1 - step / free);
-      if (m.lost > 0.5) st.blockedBy = holder;
+      if (m.lost > 0.5) st.blockedBy = m.head;
     } else if (st.phase === 'toRestroom' && !m.inSeat && w.restroomUser >= 0) {
       blame(w, m, w.restroomUser, 1);
     }
@@ -409,6 +412,15 @@ function causeOf(sim: Sim, w: Internal, i: number): JamCause {
   }
 }
 
+/** What people stuck behind each cause say about it. */
+const COMPLAINTS: Partial<Record<JamCause, Line>> = {
+  stowing: 'blockedByBag',
+  forcingBag: 'blockedByBag',
+  folding: 'blockedByCoat',
+  seatShuffle: 'blockedByShuffle',
+  bagToDoor: 'blockedByReturn',
+};
+
 function settleBlame(sim: Sim, w: Internal, forward: number[]): void {
   for (const i of w.lane) {
     const m = w.minds[i];
@@ -416,12 +428,13 @@ function settleBlame(sim: Sim, w: Internal, forward: number[]): void {
       m.blockedFor = 0;
       continue;
     }
-    charge(sim, w, m.head, causeOf(sim, w, m.head), i, m.lost * TICK);
+    const cause = causeOf(sim, w, m.head);
+    charge(sim, w, m.head, cause, i, m.lost * TICK, true);
     feel(sim, w, i, 'blocked', MOOD.blockedPerSecond * m.lost * TICK);
     m.blockedFor += m.lost * TICK;
     if (m.blockedFor > SECONDS.complainAfter) {
       m.blockedFor = -SECONDS.complainAfter;
-      speak(sim, w, i, 'blocked');
+      speak(sim, w, i, COMPLAINTS[cause] ?? 'blocked');
     }
   }
   const tail = forward[forward.length - 1];

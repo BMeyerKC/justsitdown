@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Passenger, PassengerState, Phase, Sim, Trait } from './types.ts';
 import { announce, say, thoughtOf, type Line } from './voice.ts';
 
-const LINES: Line[] = ['hovering', 'queueing', 'lineJumped', 'confused', 'blocked', 'folding', 'stowing', 'forcingBag', 'bagRejected',
-  'bagTaken', 'binFull', 'binHog', 'restroom', 'squeeze', 'letMeIn', 'sprinting', 'seated'];
+const LINES: Line[] = ['hovering', 'queueing', 'lineJumped', 'confused', 'blocked', 'blockedByBag', 'blockedByCoat',
+  'blockedByShuffle', 'blockedByReturn', 'folding', 'stowing', 'tightFit', 'forcingBag', 'bagRejected',
+  'bagTaken', 'binFull', 'binHog', 'restroom', 'squeeze', 'letMeIn', 'sprinting', 'seated', 'watching'];
 const PHASES: Phase[] = ['away', 'entering', 'waiting', 'hovering', 'lining', 'inLine', 'atDesk', 'walking', 'stowing', 'folding',
   'findingBin', 'bagToDoor', 'handingBag', 'toRestroom', 'inRestroom', 'shuffling', 'sitting', 'seated'];
 const TRAITS: Trait[] = ['withKids', 'frequentFlyer', 'needsTime', 'folder', 'hoverer', 'binHog', 'sprinter', 'restroomRunner', 'sneakyBag'];
@@ -52,20 +53,33 @@ describe('thoughtOf', () => {
     }
   });
 
-  it('names the head of the queue, not just the back in front', () => {
+  it('names the head of the jam', () => {
     const { sim, crowd, passengers } = fixture();
-    passengers[0].blockedBy = 1;
+    passengers[0].blockedBy = 2;
     passengers[1].blockedBy = 2;
     passengers[2].phase = 'folding';
-    expect(thoughtOf(sim, crowd[1])).toContain('3C Name2 is folding a coat');
-    expect(thoughtOf(sim, crowd[0])).toContain('because 3C Name2 is folding a coat');
+    expect(thoughtOf(sim, crowd[0])).toBe('3C Name2 is folding a coat.');
+    expect(thoughtOf(sim, crowd[1])).toBe('Nobody is moving, because 3C Name2 is folding a coat.');
   });
 
-  it('survives two passengers blocking each other', () => {
-    const { sim, crowd, passengers } = fixture(2);
-    passengers[0].blockedBy = 1;
-    passengers[1].blockedBy = 0;
-    expect(thoughtOf(sim, crowd[0])).toBeTruthy();
+  it('keeps a seated thought to a single line', () => {
+    const { sim, crowd, passengers } = fixture();
+    passengers[0].phase = 'seated';
+    crowd[0].traits = ['frequentFlyer'];
+    expect(thoughtOf(sim, crowd[0])).toBe('I have done this four times this week.');
+  });
+
+  it('stops hinting about a bag that is already in the hold', () => {
+    const { sim, crowd, passengers } = fixture();
+    for (const trait of ['sneakyBag', 'binHog'] as const) {
+      crowd[0].traits = [];
+      const plain = thoughtOf(sim, crowd[0]);
+      crowd[0].traits = [trait];
+      passengers[0].bag = 'withOwner';
+      expect(thoughtOf(sim, crowd[0])).not.toBe(plain);
+      passengers[0].bag = 'hold';
+      expect(thoughtOf(sim, crowd[0])).toBe(plain);
+    }
   });
 
   it('hints at a hidden trait first and admits it once shown', () => {
@@ -84,6 +98,6 @@ describe('thoughtOf', () => {
     sim.t = 500;
     expect(thoughtOf(sim, crowd[0])).not.toBe(calm);
     Object.assign(passengers[0], { mood: 20, moodLog: [{ t: 1, delta: -2, reason: 'blocked' }, { t: 1, delta: -30, reason: 'bagTaken' }] });
-    expect(thoughtOf(sim, crowd[0])).toContain('They took my bag');
+    expect(thoughtOf(sim, crowd[0])).toContain('Everything I needed was in that bag');
   });
 });

@@ -4,7 +4,7 @@ import { createSim, runToEnd, stepSim } from './engine.ts';
 import { regionalFlight, stressFlight } from './flights.ts';
 import { buildRecap } from './recap.ts';
 import { emptyRulebook } from './rules.ts';
-import type { BagRules, Phase, Recap, RuleCard, Rulebook, Selector, Sim } from './types.ts';
+import type { BagRules, Phase, Recap, RuleCard, Rulebook, Selector, Sim, VisibleTrait } from './types.ts';
 import { thoughtOf } from './voice.ts';
 
 const rows = (from: number, to: number): Selector => ({ kind: 'rows', from, to });
@@ -12,6 +12,9 @@ const inGroups = (who: Selector[], bags: Partial<BagRules> = {}): Rulebook => ({
   cards: who.map((s, i): RuleCard => ({ id: `${i}`, who: [s], action: { kind: 'group', group: i + 1 } })),
   bags: { ...emptyRulebook().bags, ...bags },
 });
+
+const first = (trait: VisibleTrait): RuleCard => ({ id: trait, who: [{ kind: 'trait', trait }], action: { kind: 'first' } });
+const early: RuleCard = { id: 'early', who: [{ kind: 'early' }], action: { kind: 'group', group: 1 } };
 
 const BOOKS: Record<string, Rulebook> = {
   'no rules': emptyRulebook(),
@@ -21,7 +24,12 @@ const BOOKS: Record<string, Rulebook> = {
     bags: { ...emptyRulebook().bags, sizer: true },
   },
   'windows first, sizer': inGroups([{ kind: 'seatKind', seatKind: 'window' }], { sizer: true }),
+  'windows first': inGroups([{ kind: 'seatKind', seatKind: 'window' }]),
+  'early arrivals first, sizer, limit 30': { cards: [early], bags: { sizer: true, carryOnLimit: 30, ownRowOnly: false } },
+  'sizer only': { cards: [], bags: { ...emptyRulebook().bags, sizer: true } },
+  'families and extra time first': { cards: [first('withKids'), first('needsTime')], bags: emptyRulebook().bags },
   'back to front': inGroups([rows(9, 13), rows(6, 8), rows(1, 5)]),
+  'front to back': inGroups([rows(1, 4), rows(5, 8), rows(9, 13)]),
   'front to back, strict bags': inGroups([rows(1, 5), rows(6, 8), rows(9, 13)], { ownRowOnly: true, carryOnLimit: 30 }),
 };
 
@@ -79,27 +87,56 @@ test('people have a thought in every phase', () => {
   for (const thoughts of thoughtIn.values()) for (const text of new Set(thoughts)) expectSane(text);
 });
 
-test('the rules decide how it goes', () => {
-  expect(recaps['no rules'].stars).toBe(1);
-  expect(recaps['windows first, sizer'].stars).toBe(2);
-  expect(recaps['early arrivals by the window first, sizer'].stars).toBe(3);
-  expect(recaps['back to front'].passed).toBe(false);
-  expect(recaps['front to back, strict bags'].spareSeconds).toBeLessThan(recaps['no rules'].spareSeconds);
+/** Clear of every threshold by this much, so that a small change elsewhere does not flip a result. */
+const CLEAR = { seconds: 0.3 * 6, mood: 0.7 };
+
+test('the rules decide how it goes, and no example is on a knife-edge', () => {
+  const { moodFloor, starMood, starSpareSeconds } = regionalFlight();
+  const noRules = recaps['no rules'];
+  expect(noRules.spareSeconds).toBeLessThan(-CLEAR.seconds);
+  expect(noRules.spareSeconds).toBeGreaterThan(-6); // less than one airline minute late
+
+  const backToFront = recaps['back to front'];
+  expect(backToFront.spareSeconds).toBeGreaterThan(CLEAR.seconds);
+  expect(backToFront.averageMood).toBeLessThan(moodFloor - 1);
+
+  const windowsFirst = recaps['windows first'];
+  expect(windowsFirst.spareSeconds).toBeGreaterThan(starSpareSeconds + CLEAR.seconds);
+  expect(windowsFirst.averageMood).toBeGreaterThan(moodFloor + CLEAR.mood);
+  expect(windowsFirst.averageMood).toBeLessThan(starMood - CLEAR.mood);
+
+  // These two pass, but too slowly for the time star.
+  for (const name of ['families and extra time first', 'sizer only']) {
+    expect(recaps[name].spareSeconds).toBeGreaterThan(CLEAR.seconds);
+    expect(recaps[name].spareSeconds).toBeLessThan(starSpareSeconds - CLEAR.seconds);
+    expect(recaps[name].averageMood).toBeGreaterThan(moodFloor + CLEAR.mood);
+  }
+
+  for (const name of ['early arrivals first, sizer, limit 30', 'early arrivals by the window first, sizer']) {
+    expect(recaps[name].spareSeconds).toBeGreaterThan(starSpareSeconds + CLEAR.seconds);
+    expect(recaps[name].averageMood).toBeGreaterThan(starMood + CLEAR.mood);
+  }
+
+  const others = Object.entries(recaps).filter(([name]) => !name.startsWith('front to back')).map(([, r]) => r);
+  expect(recaps['front to back'].spareSeconds).toBeLessThan(Math.min(...others.map((r) => r.spareSeconds)) - 6);
+  expect(recaps['front to back'].averageMood).toBeLessThan(Math.min(...others.map((r) => r.averageMood)) - 3);
+  const fastest = others.reduce((a, b) => (b.spareSeconds > a.spareSeconds ? b : a));
+  expect(fastest.averageMood).toBeLessThan(Math.max(...others.map((r) => r.averageMood)) - 5);
 });
 
 test('the ranking is not luck: it holds on average across other crowds', () => {
-  const seeds = [1, 2, 3, 4, 5, 6];
-  const average = (book: Rulebook) => {
-    const all = seeds.map((seed) => buildRecap(runToEnd(createSim(regionalFlight(seed), book))));
-    return { spare: all.reduce((sum, r) => sum + r.spareSeconds, 0) / all.length, stars: all.map((r) => r.stars) };
+  const average = (name: string) => {
+    const all = [1, 2, 3, 4, 5, 6].map((seed) => buildRecap(runToEnd(createSim(regionalFlight(seed), BOOKS[name]))));
+    const mean = (of: (r: Recap) => number) => all.reduce((sum, r) => sum + of(r), 0) / all.length;
+    return { spare: mean((r) => r.spareSeconds), mood: mean((r) => r.averageMood) };
   };
-  const none = average(emptyRulebook());
-  const frontToBack = average(inGroups([rows(1, 4), rows(5, 8), rows(9, 13)]));
-  const windowsFirst = average(inGroups([{ kind: 'seatKind', seatKind: 'window' }]));
+  const none = average('no rules');
+  const frontToBack = average('front to back');
   expect(frontToBack.spare).toBeLessThan(none.spare - 10);
-  expect(windowsFirst.spare).toBeGreaterThan(frontToBack.spare + 20);
-  expect(Math.max(...none.stars)).toBeLessThan(3);
-  expect(Math.max(...frontToBack.stars)).toBe(0);
+  expect(frontToBack.mood).toBeLessThan(none.mood - 5);
+  expect(average('windows first').spare).toBeGreaterThan(frontToBack.spare + 20);
+  expect(average('back to front').mood).toBeLessThan(none.mood - 3);
+  expect(average('sizer only').mood).toBeGreaterThan(none.mood + 5);
 });
 
 test('the 402-seat flight can finish before it departs', () => {

@@ -40,7 +40,17 @@ export function matches(selector: Selector, p: Passenger, flight: Flight): boole
   }
 }
 
-const cardMatches = (card: RuleCard, p: Passenger, flight: Flight) => card.who.every((s) => matches(s, p, flight));
+/** The grown-up a child walks behind, or null for everyone else. */
+export function adultOf(p: Passenger, crowd: Passenger[]): number | null {
+  if (p.look.body !== 'small' || p.partyId === null) return null;
+  return crowd.find((q) => q.partyId === p.partyId && q.look.body !== 'small')?.id ?? null;
+}
+
+/** Children board with their adult, so a card reaches a child exactly when it reaches the adult. */
+export function cardMatches(card: RuleCard, p: Passenger, flight: Flight): boolean {
+  const judged = flight.crowd[adultOf(p, flight.crowd) ?? p.id];
+  return card.who.every((s) => matches(s, judged, flight));
+}
 
 /** Who each card would apply to once higher cards have claimed theirs. Same order as rulebook.cards. */
 export function cardReach(rulebook: Rulebook, flight: Flight): number[][] {
@@ -161,7 +171,7 @@ function describeWho(who: Selector[]): string {
   const having: string[] = [];
   if (traits.includes('withKids')) having.push('kids');
   if (bags.includes('none')) having.push('no carry-on');
-  if (bags.includes('big')) having.push('a big carry-on');
+  if (bags.includes('big')) having.push('a carry-on that looks too big');
   else if (bags.includes('any')) having.push('a carry-on');
   const doing: string[] = [];
   if (traits.includes('needsTime')) doing.push('need extra time');

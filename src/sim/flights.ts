@@ -15,10 +15,10 @@ export function regionalFlight(seed = 459): Flight {
     crowd: makeCrowd(world, seed, boardingOpensAt, departsAt),
     seed,
     boardingOpensAt,
-    departsAt,
-    // Boarding with no rules just passes. Each star needs a better plan, see scripts/playtest.ts.
-    moodFloor: 60,
-    starSpareSeconds: 15,
+    departsAt: departsAt - 11, // arrivals stay tied to the round 30 minutes
+    // Boarding with no rules just misses. Each star needs a better plan, see scripts/playtest.ts.
+    moodFloor: 65,
+    starSpareSeconds: 12,
     starMood: 75,
     maxCards: 5,
   };
@@ -29,7 +29,7 @@ export function stressFlight(): Flight {
   const world = makeWorld({ rows: 67, left: ['A', 'B', 'C'], right: ['D', 'E', 'F'] });
   const seed = 402;
   const boardingOpensAt = 18;
-  const departsAt = 1360; // one aisle needs about 1215 with no rules
+  const departsAt = 1360; // one aisle needs about 1020 with no rules
   return {
     id: 'stress',
     name: 'Flight 402 to Everywhere',

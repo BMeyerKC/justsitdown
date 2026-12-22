@@ -24,12 +24,14 @@ const first: CardAction = { kind: 'first' };
 
 const books: Record<string, Rulebook> = {
   'no cards': book([]),
-  'back to front': book([[[rows(9, 13)], group(1)], [[rows(5, 8)], group(2)], [[rows(1, 4)], group(3)]]),
+  // The same rows as the example in the rulebook editor.
+  'back to front': book([[[rows(9, 13)], group(1)], [[rows(6, 8)], group(2)], [[rows(1, 5)], group(3)]]),
   'front to back': book([[[rows(1, 4)], group(1)], [[rows(5, 8)], group(2)], [[rows(9, 13)], group(3)]]),
   'windows first': book([[[window], group(1)]]),
   'reverse pyramid': book([[[window, rows(7, 13)], group(1)], [[window], group(2)], [[rows(7, 13)], group(3)]]),
   'windows odd/even': book([[[window, odd], group(1)], [[window, even], group(2)], [[odd], group(3)]]),
   'early first': book([[[early], group(1)]]),
+  'flyers first': book([[[{ kind: 'trait', trait: 'frequentFlyer' }], first]]),
   'kids + slow first': book([[[kids], first], [[slow], first]]),
   'sizer': book([], { sizer: true }),
   'limit 25': book([], { carryOnLimit: 25 }),
@@ -39,6 +41,7 @@ const books: Record<string, Rulebook> = {
     [[{ kind: 'bag', bag: 'none' }], group(3)], [[rows(8, 13)], group(4)],
   ]),
   'windows + sizer': book([[[window], group(1)]], { sizer: true }),
+  'early + sizer + limit 30': book([[[early], group(1)]], { sizer: true, carryOnLimit: 30 }),
   'early windows + sizer': book([[[window, early], group(1)], [[early], group(2)]], { sizer: true }),
 };
 

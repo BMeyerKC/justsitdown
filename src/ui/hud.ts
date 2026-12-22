@@ -1,8 +1,8 @@
 import './watch.css';
 import { airlineMinutes, countdown } from '../sim/clock.ts';
 import { moodLevel, type MoodLevel } from '../sim/tuning.ts';
-import type { Flight, Sim, SimEvent } from '../sim/types.ts';
-import { nameOf } from '../sim/voice.ts';
+import type { Flight, Jam, JamCause, Phase, Sim, SimEvent } from '../sim/types.ts';
+import { BLOCKER, nameOf } from '../sim/voice.ts';
 import { el, setAttr, setText, setWidth, svg } from './dom.ts';
 
 export interface Hud {
@@ -12,6 +12,10 @@ export interface Hud {
 }
 
 const SPEEDS = [1, 2, 4] as const;
+/** Long enough to read an announcement at 4x. */
+const ANNOUNCEMENT_MS = 2500;
+/** Combined seconds a jam must cost others before the ticker names its cause. */
+const NOTABLE_JAM = 60;
 
 // ---------- Shared by the three watching panels ----------
 
@@ -66,6 +70,8 @@ export function tickerLine(sim: Sim, event: SimEvent): string | null {
       return `${name} lined up with the wrong group.`;
     case 'bagChecked':
       return `${name}'s bag is going in the hold.`;
+    case 'cutIn':
+      return `${name} walked past ${event.detail === '1' ? '1 person' : `${event.detail} people`} in the line.`;
     case 'binFull':
       return `${name} found a full bin. Still looking.`;
     case 'bagRejected':
@@ -77,6 +83,24 @@ export function tickerLine(sim: Sim, event: SimEvent): string | null {
     default:
       return null;
   }
+}
+
+/** What someone is doing while they cause each jam. The other causes already got a ticker line when they started. */
+const DOING: Partial<Record<JamCause, Phase>> = {
+  stowing: 'stowing',
+  forcingBag: 'stowing',
+  findingBin: 'findingBin',
+  seatShuffle: 'shuffling',
+  sittingDown: 'sitting',
+};
+
+/** What this jam's culprit is doing to hold others up, or null when they have moved on or it is no news. */
+export function jamLine(sim: Sim, { passengerId, cause }: Pick<Jam, 'passengerId' | 'cause'>): string | null {
+  const { phase } = sim.passengers[passengerId];
+  if (phase !== DOING[cause]) return null;
+  const waiting = sim.passengers.filter((p) => p.blockedBy === passengerId).length;
+  if (waiting === 0) return null; // the jam is over, whatever they are doing now
+  return `${nameOf(sim.flight.crowd[passengerId])} ${BLOCKER[phase]}.${waiting > 1 ? ` ${waiting} people are waiting.` : ''}`;
 }
 
 // ---------- The HUD ----------
@@ -154,14 +178,16 @@ export function createHud(
   bar.append(clock, sign, seated, mood, controls);
 
   const announcement = el('div', 'hud-announcement');
-  announcement.setAttribute('role', 'status');
+  announcement.setAttribute('aria-hidden', 'true'); // mumbling; the status says it plainly
+  const status = el('div', 'hud-status');
+  status.setAttribute('role', 'status');
 
   const ticker = el('ul', 'hud-ticker');
   ticker.setAttribute('aria-label', 'Latest events');
   const tickerRows = [el('li'), el('li'), el('li')];
   ticker.append(...tickerRows);
 
-  const parts = [bar, announcement, ticker];
+  const parts = [bar, announcement, status, ticker];
   for (const part of parts) part.hidden = true;
   root.append(...parts);
 
@@ -183,10 +209,17 @@ export function createHud(
   let current: Sim | null = null;
   let eventsRead = 0;
   let lines: string[] = [];
+  let jamsTold = new Set<number>();
+  let heard: Sim['announcement'] = null;
+  let heardAt = 0;
+
+  const addLine = (line: string) => (lines = [...lines, line].slice(-tickerRows.length));
 
   return {
     show() {
       for (const part of parts) part.hidden = false;
+      // The button that started the boarding is gone, and focus with it.
+      if (!bar.contains(document.activeElement)) pause.focus();
     },
     hide() {
       for (const part of parts) part.hidden = true;
@@ -197,7 +230,8 @@ export function createHud(
       if (sim !== current) {
         current = sim;
         eventsRead = 0;
-        lines = [];
+        lines = ['Click anyone to see what they are thinking.'];
+        jamsTold = new Set();
         floorMark.style.left = `${flight.moodFloor}%`;
       }
 
@@ -212,6 +246,8 @@ export function createHud(
       const group = plan.groups[sim.calledGroup];
       setText(signCaption, group ? `Now boarding, ${sim.calledGroup + 1} of ${plan.groups.length}` : 'Boarding');
       setText(signGroup, group ? group.label : 'Not open yet');
+      // "General boarding" and "Final call" are announcements already.
+      setText(status, !group ? '' : group.label.startsWith('Group') ? `Now boarding ${group.label}` : group.label);
 
       const total = flight.crowd.length;
       setText(seatedCount, `${sim.seatedCount} / ${total}`);
@@ -229,11 +265,23 @@ export function createHud(
       speedButtons.forEach((b, i) => setAttr(b, 'aria-pressed', String(SPEEDS[i] === speed)));
 
       const said = sim.announcement;
-      setText(announcement, said && sim.t <= said.until ? said.text : '');
+      if (said !== heard) {
+        heard = said;
+        heardAt = performance.now();
+      }
+      const over = !said || (sim.t > said.until && performance.now() - heardAt >= ANNOUNCEMENT_MS);
+      setText(announcement, over ? '' : said.text);
 
       for (; eventsRead < sim.events.length; eventsRead++) {
         const line = tickerLine(sim, sim.events[eventsRead]);
-        if (line) lines = [...lines, line].slice(-tickerRows.length);
+        if (line) addLine(line);
+      }
+      for (const jam of sim.jams) {
+        if (jam.personSeconds < NOTABLE_JAM || jamsTold.has(jam.passengerId)) continue;
+        const line = jamLine(sim, jam);
+        if (!line) continue;
+        jamsTold.add(jam.passengerId);
+        addLine(line);
       }
       tickerRows.forEach((row, i) => setText(row, lines[i] ?? ''));
     },

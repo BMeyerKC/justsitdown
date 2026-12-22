@@ -21,6 +21,7 @@
 }
 .rb h1 { font: 400 34px/1.1 var(--display); outline: none; }
 .rb-flight { display: flex; flex-wrap: wrap; column-gap: 12px; padding: 6px 0 4px; }
+.rb-last-time { margin-top: 14px; padding: 8px 12px; background: #fff3cc; border-left: 6px solid var(--sign); }
 
 .rb-heading { display: flex; justify-content: space-between; align-items: baseline; margin: 22px 0 8px; }
 .rb-count, .rb-note { color: var(--ink-soft); }

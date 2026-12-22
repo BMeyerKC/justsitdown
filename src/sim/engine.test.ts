@@ -1,10 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { createSim, runToEnd, stepSim } from './engine.ts';
 import type { Internal } from './engine/state.ts';
-import { makeCrowd } from './crowd.ts';
 import { regionalFlight, stressFlight } from './flights.ts';
 import { emptyRulebook } from './rules.ts';
-import { BODY_GAP, LINE_JUMP, SECONDS, TICK } from './tuning.ts';
+import { BODY_GAP, BUBBLE, LINE_JUMP, SECONDS, TICK } from './tuning.ts';
 import type { BagRules, CarryOn, Flight, Passenger, RuleCard, Rulebook, Sim } from './types.ts';
 import { makeWorld } from './world.ts';
 
@@ -71,7 +70,7 @@ function runWatched(sim: Sim, each: (sim: Sim) => void = () => {}): Sim {
   expect(closest).toBeGreaterThan(BODY_GAP * 0.99);
   expect(fastest).toBeLessThan(3.2);
   expect(moodInRange).toBe(true);
-  expect(mostBubbles).toBeLessThanOrEqual(5);
+  expect(mostBubbles).toBeLessThanOrEqual(BUBBLE.atOnce + 2); // coat folders and rejected bags always get their line
   return sim;
 }
 
@@ -84,13 +83,37 @@ describe('everybody gets seated, with solid bodies and no teleporting', () => {
     'no rules': emptyRulebook(),
     'windows first, sizer': { ...windowsFirst, bags: { ...windowsFirst.bags, sizer: true } },
     'back to front': byRows([10, 7, 4, 1]),
+    'frequent flyers first': rules([{ who: [{ kind: 'trait', trait: 'frequentFlyer' }], action: { kind: 'first' } }]),
+    'families and extra time first, strict bags': rules([
+      { who: [{ kind: 'trait', trait: 'withKids' }], action: { kind: 'first' } },
+      { who: [{ kind: 'trait', trait: 'needsTime' }], action: { kind: 'first' } },
+    ], { sizer: true, carryOnLimit: 25, ownRowOnly: true }),
     'front to back, own row only': { ...byRows([1, 4, 7, 10]), bags: { sizer: false, carryOnLimit: 20, ownRowOnly: true } },
   };
-  test.each(Object.entries(books))('%s', (_, book) => {
+  test.each(Object.entries(books))('%s', (name, book) => {
+    let cutIns = 0;
     for (const seed of [1, 2, 3, 4]) {
-      const base = regionalFlight();
-      const flight = { ...base, seed, crowd: makeCrowd(base.world, seed, base.boardingOpensAt, base.departsAt) };
-      const sim = runWatched(createSim(flight, book));
+      const flight = regionalFlight(seed);
+      const strays = new Set<string>();
+      let read = 0;
+      const sim = runWatched(createSim(flight, book), (s) => {
+        const { line } = s.internal as Internal;
+        for (; read < s.events.length; read++) {
+          const { type, passengerId } = s.events[read];
+          if (type !== 'cutIn') continue;
+          cutIns++;
+          const upset = line.slice(0, line.indexOf(passengerId!))
+            .filter((i) => s.passengers[i].moodLog.some((e) => e.reason === 'lineJumped' && e.t === s.t));
+          expect(upset).toEqual([]); // still ahead, so nobody passed them
+        }
+        line.forEach((i, k) => {
+          const { adult } = minds(s)[i];
+          if (adult === null || !line.includes(adult)) return;
+          const between = line.slice(line.indexOf(adult) + 1, k);
+          if (k < line.indexOf(adult) || between.some((j) => minds(s)[j].adult !== adult)) strays.add(`${i} is not behind ${adult}`);
+        });
+      });
+      expect([...strays]).toEqual([]);
       expect(sim.seatedCount).toBe(50);
       expect(sim.passengers.every((p) => p.phase === 'seated' && p.seatedAt !== null)).toBe(true);
       expect(count(sim, 'allSeated')).toBe(1);
@@ -101,6 +124,7 @@ describe('everybody gets seated, with solid bodies and no teleporting', () => {
         expect(p.moodLog.filter((e) => e.reason === 'waiting').length).toBeLessThanOrEqual(1);
       }
     }
+    if (name === 'frequent flyers first') expect(cutIns).toBeGreaterThan(0);
   });
 });
 
@@ -152,6 +176,20 @@ describe('bags', () => {
     expect(Math.abs(stowSeconds(1, 2) - (stowSmall + stowLarge))).toBeLessThan(0.15);
     expect(Math.abs(stowSeconds(2, 1) - (stowSmall + stowLarge))).toBeLessThan(0.15);
     expect(Math.abs(stowSeconds(2, 2) - (2 * stowLarge + tightFit))).toBeLessThan(0.15);
+  });
+
+  test('a large bag that is still on its way to a bin does not slow down the one going in', () => {
+    const { stowLarge, tightFit } = SECONDS;
+    for (let seed = 1; seed <= 20; seed++) {
+      const flight = tinyFlight([{ seat: '3A', carryOn: bag(2) }, { seat: '1A', carryOn: bag(2) }], seed);
+      for (const bin of flight.world.bins) if (bin.row < 3) bin.capacity = 0;
+      let ticks = 0;
+      const sim = runWatched(createSim(flight, emptyRulebook()), (s) => {
+        ticks += s.passengers.filter((p) => p.phase === 'stowing').length;
+      });
+      expect(sim.passengers.map((p) => p.bagBin)).toEqual([{ row: 3, side: 'left' }, { row: 3, side: 'left' }]);
+      expect(Math.abs(ticks * TICK - (2 * stowLarge + tightFit))).toBeLessThan(0.15);
+    }
   });
 
   test('when the own row is full, a bag goes to the nearest row with space', () => {
@@ -223,6 +261,19 @@ test('a jam is blamed on the folder, not on the people queued behind', () => {
   expect(worst.victims.length).toBeGreaterThanOrEqual(mostHeldUp);
 });
 
+test('a jam keeps time lost on the route apart from time lost in the gate line', () => {
+  const heldUp = new Set<string>();
+  const sim = runWatched(createSim(regionalFlight(), byRows([1, 4, 7, 10])), (s) => {
+    for (const { id, s: along } of s.passengers) {
+      const { lost, head } = minds(s)[id];
+      if (along !== null && lost > 0) heldUp.add(`${head} held up ${id}`);
+    }
+  });
+  const charged = sim.jams.flatMap((j) => Object.keys(j.aisleSeconds).map((id) => `${j.passengerId} held up ${id}`));
+  expect(new Set(charged)).toEqual(heldUp);
+  expect(sim.jams.some((j) => j.cause !== 'desk' && j.victims.some((id) => !(id in j.aisleSeconds)))).toBe(true);
+});
+
 test('boarding ahead of someone who waited longer annoys them, less so with an obvious reason', () => {
   const loss = (traits: Passenger['traits'], arrivesAt: number = LINE_JUMP.noticedAfter) => {
     const people = [{ seat: '2A' }, { seat: '1A', arrivesAt, traits }];
@@ -253,6 +304,16 @@ test('a child walks directly behind their adult', () => {
   const sim = runWatched(createSim(flight, emptyRulebook()));
   const order = sim.events.filter((e) => e.type === 'scanned').map((e) => e.passengerId);
   expect(order.indexOf(7)).toBe(order.indexOf(6) + 1);
+});
+
+test('an adult who gets up first waits for their child before joining the line', () => {
+  for (const seed of [1660, 1710]) {
+    const sim = runToEnd(createSim(regionalFlight(seed), emptyRulebook()));
+    const order = sim.events.filter((e) => e.type === 'scanned').map((e) => e.passengerId!);
+    const children = minds(sim).flatMap(({ adult }, child) => (adult === null ? [] : [{ child, adult }]));
+    expect(children.length).toBeGreaterThan(0);
+    for (const { child, adult } of children) expect(order.indexOf(child)).toBe(order.indexOf(adult) + 1);
+  }
 });
 
 test('a missed departure is announced once and the sim gives up in the end', () => {

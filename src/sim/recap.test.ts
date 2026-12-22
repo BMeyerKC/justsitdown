@@ -17,8 +17,8 @@ function finished(edit: (sim: Sim) => void = () => {}): Sim {
   edit(sim);
   return sim;
 }
-const jam = (passengerId: number, cause: JamCause, personSeconds: number, victims: number[], startedAt = 0): Jam =>
-  ({ passengerId, cause, personSeconds, victims, startedAt });
+const jam = (passengerId: number, cause: JamCause, personSeconds: number, victims: number[], startedAt = 0, aisleSeconds: Record<number, number> = {}): Jam =>
+  ({ passengerId, cause, personSeconds, victims, startedAt, aisleSeconds });
 const lose = (sim: Sim, id: number, reason: MoodReason, delta: number) => {
   sim.passengers[id].moodLog.push({ t: 1, reason, delta });
   sim.passengers[id].mood += delta;
@@ -71,10 +71,21 @@ describe('jams', () => {
     ];
     const recap = buildRecap(finished((s) => s.jams.push(...jams)));
     expect(recap.jams.map((j) => j.passengerId)).toEqual([4, 8, 9]);
-    expect(recap.jams[0].personSeconds).toBe(37);
-    expect(recap.jams[0].text).toBe('5C Name4 folded a coat, then wrestled a bag into a bin, costing 3 people a combined 6 airline minutes');
-    expect(recap.jams[1].text).toBe('9C Name8 folded a coat, costing 1 person 5 airline minutes');
+    expect(recap.jams[0]).toMatchObject({ personSeconds: 37, name: '5C Name4' });
+    expect(recap.jams[0].text).toBe('5C Name4 folded a coat, then wrestled a bag into a bin. 3 people lost 6 minutes between them.');
+    expect(recap.jams[1].text).toBe('9C Name8 folded a coat. 1 person lost 5 minutes.');
     expect(buildRecap(finished((s) => s.jams.push(jam(1, 'desk', 5, [2])))).jams).toEqual([]);
+  });
+
+  it('says why someone held up the desk', () => {
+    const recap = buildRecap(finished((s) => {
+      s.jams.push(jam(4, 'desk', 30, [5, 6]), jam(8, 'desk', 20, [9, 10]));
+      s.events.push({ t: 1, type: 'bagChecked', passengerId: 4, detail: 'limit' });
+    }));
+    expect(recap.jams.map((j) => j.text)).toEqual([
+      '5C Name4 had a bag taken at the desk, as you asked. 2 people lost 5 minutes between them.',
+      '9C Name8 tried to board with the wrong group. 2 people lost 3 minutes between them.',
+    ]);
   });
 });
 
@@ -82,15 +93,36 @@ describe('angriest', () => {
   it('explains line-jumps by gate and boarding order, with the next biggest reason', () => {
     const recap = buildRecap(finished((s) => {
       s.passengers[0].scannedAt = 87.5; // after the 37 people scanned from t=51 to t=87 who came later
-      s.jams.push(jam(12, 'folding', 40, [0, 1]), jam(13, 'desk', 90, [0]));
+      s.jams.push(jam(12, 'folding', 40, [0, 1], 0, { 0: 9 }), jam(13, 'desk', 90, [0]));
       lose(s, 0, 'lineJumped', -20);
       lose(s, 0, 'blocked', -4);
       lose(s, 0, 'squeezed', -2);
       lose(s, 1, 'waiting', -10);
     }));
     expect(recap.angriest).toEqual({
-      passengerId: 0, mood: 44, text: '1C, Name0 X.: got to the gate first, boarded thirty-eighth; got stuck behind 13C Name12',
+      passengerId: 0, name: '1C, Name0 X.', mood: 44, text: '1C, Name0 X.: got to the gate first, boarded thirty-eighth; got stuck behind 13C Name12',
     });
+  });
+
+  it('blames whoever cost this passenger the most time, not the biggest jam', () => {
+    const recap = buildRecap(finished((s) => {
+      s.jams.push(
+        jam(12, 'folding', 90, [0, 1], 0, { 0: 2, 1: 88 }),
+        jam(14, 'stowing', 10, [0], 0, { 0: 5 }),
+        jam(14, 'sittingDown', 10, [0], 0, { 0: 5 }),
+        jam(15, 'stowing', 10, [0], 0, { 0: 8 }),
+      );
+      lose(s, 0, 'blocked', -20);
+    }));
+    expect(recap.angriest.text).toBe('1C, Name0 X.: got stuck behind 15C Name14');
+  });
+
+  it('blames nobody when only the gate line was held up', () => {
+    const recap = buildRecap(finished((s) => {
+      s.jams.push(jam(12, 'folding', 90, [0]));
+      lose(s, 0, 'blocked', -20);
+    }));
+    expect(recap.angriest.text).toBe('1C, Name0 X.: stood in a line that had stopped');
   });
 
   it('does not claim a unique first place when several were there from the start', () => {
@@ -108,6 +140,7 @@ describe('hint', () => {
   it('points at the biggest problem', () => {
     expect(hint((s) => s.jams.push(jam(2, 'stowing', 50, [20, 21]), jam(3, 'findingBin', 20, [4])))).toMatch(/front rows/);
     expect(hint((s) => s.jams.push(jam(20, 'stowing', 50, [18, 19])))).toMatch(/same few rows/);
+    expect(hint((s) => s.jams.push(jam(2, 'stowing', 50, [3])))).toMatch(/same few rows/); // one row deeper
     expect(hint((s) => s.jams.push(jam(2, 'bagToDoor', 50, [20])))).toMatch(/ran out of room/);
     expect(hint((s) => {
       s.flight.crowd[2].carryOn!.size = 3;
@@ -122,6 +155,17 @@ describe('hint', () => {
       lose(s, 2, 'confused', -1);
       s.jams.push(jam(2, 'desk', 50, [20]));
     })).toMatch(/6 groups/);
+  });
+
+  it('names whoever still disagrees after three stars', () => {
+    const won = (edit: (s: Sim) => void = () => {}) => hint((s) => {
+      s.passengers.forEach((p) => (p.seatedAt = 90));
+      allMood(s, 90);
+      edit(s);
+    });
+    expect(won((s) => lose(s, 7, 'waiting', -30))).toBe('That worked, though 8C Name7 would disagree.');
+    expect(won()).toBe('That worked, so leave it alone.');
+    expect(won((s) => (s.rulebook.cards = Array(2).fill({})))).toMatch(/one card fewer/);
   });
 
   it('weighs mood only when mood is what fell short', () => {

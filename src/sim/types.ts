@@ -48,8 +48,6 @@ export interface World {
   bridgeWidth: number;
   /** Arc length on `route` at the plane door, where a gate agent takes bags. */
   doorS: number;
-  /** Arc length on `route` where the aisle starts. */
-  aisleStartS: number;
   /** Arc length on `route` of each row; rowS[0] is row 1. */
   rowS: number[];
   restroomS: number;
@@ -222,7 +220,7 @@ export interface PassengerState {
   bagBin: { row: number; side: Side } | null;
   /** Arc length on world.route while on the jet bridge or in the aisle, else null. */
   s: number | null;
-  /** Who is directly in the way on the route, or null. Waiting in the line or for a seatmate does not count. */
+  /** The person at the head of the jam holding them up on the route, or null. Waiting in the line or for a seatmate does not count. */
   blockedBy: number | null;
   /** Speech bubble; hide once sim.t > until. */
   bubble: { text: string; until: number } | null;
@@ -235,7 +233,8 @@ export type SimEventType =
   | 'hovering' | 'groupCalled' | 'wrongGroup' | 'scanned'
   | 'bagChecked' // detail is 'oversized' or 'limit'
   | 'stowed' | 'binFull' | 'bagRejected' | 'folding' | 'restroom' | 'seatShuffle'
-  | 'lineJumped' // by passengerId; detail is how many people they passed
+  | 'cutIn' // by passengerId; detail is how many people in the line they walked past
+  | 'lineJumped' // passengerId boarded ahead of, or walked past, people who had waited longer
   | 'seated' // again after a restroom trip
   | 'allSeated' | 'departureMissed';
 
@@ -255,6 +254,8 @@ export interface Jam {
   personSeconds: number;
   /** Distinct passengers held up. */
   victims: number[];
+  /** Seconds each victim lost to this person on the route, by passenger id. Delay in the gate line is left out. */
+  aisleSeconds: Record<number, number>;
 }
 
 export interface Sim {
@@ -290,9 +291,13 @@ export interface Recap {
   spareSeconds: number;
   averageMood: number;
   moodFloor: number;
-  /** Worst first, at most 3. */
-  jams: { passengerId: number; text: string; personSeconds: number }[];
-  angriest: { passengerId: number; mood: number; text: string };
+  /** The flight's targets for the extra stars. */
+  starSpareSeconds: number;
+  starMood: number;
+  /** Worst first, at most 3. text always starts with name. */
+  jams: { passengerId: number; name: string; text: string; personSeconds: number }[];
+  /** text always starts with name. */
+  angriest: { passengerId: number; name: string; mood: number; text: string };
   /** One deadpan sentence for the headline. */
   headline: string;
   /** One concrete nudge drawn from what happened, never the full answer. */

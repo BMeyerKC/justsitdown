@@ -116,6 +116,36 @@ describe('compileRulebook', () => {
   });
 });
 
+describe('children', () => {
+  // 0 = 1A by the window, 1 = 1B on the aisle.
+  const flight = makeFlight(2, {
+    0: { partyId: 7, look: { body: 'small', skin: 0, hair: 0, hairStyle: 'short', top: 0 } },
+    1: { partyId: 7, traits: ['withKids'] },
+  });
+
+  it('are reached through their adult, not their own seat', () => {
+    expect(cardReach(book(card([window], group(1))), flight)).toEqual([[3, 4, 7]]);
+    expect(cardReach(book(card([aisle], group(1))), flight)).toEqual([[0, 1, 2, 5, 6]]);
+  });
+
+  it('get no group of their own from a card that fits only them', () => {
+    const onlyChild = book(card([window, rows(1, 1)], { kind: 'last' }));
+    const alone = { ...flight, crowd: flight.crowd.slice(0, 3) };
+    expect(compileRulebook(onlyChild, alone).groups.map((g) => g.label)).toEqual(['General boarding']);
+    expect(rulebookWarnings(onlyChild, alone)[0]).toMatch(/^Card 1 reaches nobody/);
+  });
+
+  it.each<[string, Selector]>([
+    ['window seats', window],
+    ['aisle seats', aisle],
+    ['adults with kids', { kind: 'trait', trait: 'withKids' }],
+    ['everyone', everyone],
+  ])('share a group with their adult when a card picks %s', (_, who) => {
+    const { groupIndexOf } = compileRulebook(book(card([who], group(1))), flight);
+    expect(groupIndexOf[0]).toBe(groupIndexOf[1]);
+  });
+});
+
 describe('descriptions', () => {
   it.each<[string, Selector[], CardAction]>([
     ['Window seats in rows 7-13 board in Group 2', [window, rows(13, 7)], group(2)],
@@ -127,7 +157,7 @@ describe('descriptions', () => {
     ['Odd rows within rows 1-6 board in Group 6', [rows(1, 6), { kind: 'rowParity', parity: 'odd' }], group(9)],
     ['Row 4 boards first', [rows(4, 4), { kind: 'rowParity', parity: 'even' }], { kind: 'first' }],
     ['Seats on the left side board first', [{ kind: 'side', side: 'left' }, everyone], { kind: 'first' }],
-    ['Passengers in rows 1-3 with a big carry-on board last', [{ kind: 'bag', bag: 'big' }, rows(1, 3)], { kind: 'last' }],
+    ['Passengers in rows 1-3 with a carry-on that looks too big board last', [{ kind: 'bag', bag: 'big' }, rows(1, 3)], { kind: 'last' }],
     ['Passengers with kids who also need extra time board first', [{ kind: 'trait', trait: 'needsTime' }, { kind: 'trait', trait: 'withKids' }], { kind: 'first' }],
     ['Frequent flyers who arrived early board first', [{ kind: 'early' }, { kind: 'trait', trait: 'frequentFlyer' }], { kind: 'first' }],
     ['Window seats that are also aisle seats board first', [window, aisle], { kind: 'first' }],

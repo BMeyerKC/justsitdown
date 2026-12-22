@@ -1,5 +1,5 @@
-// Pure helpers for the renderer: camera, interpolation, jam heads, picking and bubble placement.
-import type { Point, Rect } from '../sim/types.ts';
+// Pure helpers for the renderer: camera, interpolation, stepping out of a row, picking and bubble placement.
+import type { Phase, Point, Rect, Seat } from '../sim/types.ts';
 
 /** screen = world * scale + (x, y) */
 export interface Camera { x: number; y: number; scale: number }
@@ -43,27 +43,18 @@ export function turnToward(from: number, to: number, k: number): number {
   return from + diff * k;
 }
 
-/** Passengers who hold up others without being held up themselves. In a stand-off the lowest id is picked. */
-export function jamHeads(passengers: readonly { id: number; blockedBy: number | null }[]): Set<number> {
-  const heads = new Set<number>();
-  const visited = new Set<number>();
-  for (const p of passengers) {
-    if (p.blockedBy === null) continue;
-    const walk = new Set<number>();
-    let at = p.id;
-    for (let next: number | null = p.blockedBy; next !== null && !visited.has(at); next = passengers[at].blockedBy) {
-      visited.add(at);
-      walk.add(at);
-      at = next;
-    }
-    if (passengers[at].blockedBy === null) {
-      heads.add(at);
-    } else if (walk.has(at)) {
-      // Everyone from `at` onwards is on a loop.
-      heads.add(Math.min(...[...walk].slice([...walk].indexOf(at))));
-    }
+/** Seated people who must stand in the aisle so a newcomer can pass, and how many metres behind their row each one waits. */
+export function steppedOut(passengers: readonly { id: number; phase: Phase }[], seats: readonly Seat[], aisleY: number): Map<number, number> {
+  const out = new Map<number, number>();
+  const depth = (id: number) => Math.abs(seats[id].y - aisleY);
+  for (const { id, phase } of passengers) {
+    if (phase !== 'shuffling' && phase !== 'sitting') continue;
+    passengers
+      .filter((o) => o.phase === 'seated' && seats[o.id].row === seats[id].row && seats[o.id].side === seats[id].side && depth(o.id) < depth(id))
+      .sort((a, b) => depth(b.id) - depth(a.id)) // the aisle seat gets up first, so it ends up furthest back
+      .forEach((o, k) => out.set(o.id, 0.55 * (k + 1)));
   }
-  return heads;
+  return out;
 }
 
 export function pickNearest(items: Iterable<Point & { id: number }>, at: Point, radius: number): number | null {
@@ -91,9 +82,9 @@ export interface BubbleBox {
 
 const BUBBLE_GAP = 16; // px between the speaker and the bubble, room for the tail
 
-/** Places bubbles in order; each takes the first slot around its speaker that overlaps earlier ones least. */
-export function layoutBubbles(boxes: readonly BubbleBox[], view: Rect): { x: number; y: number; slot: number }[] {
-  const placed: Rect[] = [];
+/** Places bubbles in order; each takes the first slot around its speaker that overlaps earlier ones and `avoid` least. */
+export function layoutBubbles(boxes: readonly BubbleBox[], view: Rect, avoid: readonly Rect[] = []): { x: number; y: number; slot: number }[] {
+  const placed = [...avoid];
   return boxes.map((b) => {
     let best = { x: 0, y: 0, slot: 0 };
     let bestCost = Infinity;

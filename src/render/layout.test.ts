@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { clampCamera, fitCamera, jamHeads, layoutBubbles, pickNearest, tickProgress, turnToward, zoomAt } from './layout.ts';
+import { clampCamera, fitCamera, layoutBubbles, pickNearest, steppedOut, tickProgress, turnToward, zoomAt } from './layout.ts';
+import type { Phase, Seat } from '../sim/types.ts';
 
 const world = { width: 23.3, height: 14.4 };
 
@@ -44,14 +45,13 @@ describe('interpolation', () => {
   });
 });
 
-describe('jamHeads', () => {
-  const chain = (...blockedBy: (number | null)[]) => [...jamHeads(blockedBy.map((b, id) => ({ id, blockedBy: b })))];
-  it('finds the one person everyone waits for', () => expect(chain(null, 0, 1, 2, null)).toEqual([0]));
-  it('finds separate jams', () => expect(chain(null, 0, null, 2).sort()).toEqual([0, 2]));
-  it('ends when people block each other', () => {
-    expect(chain(1, 0)).toEqual([0]);
-    expect(chain(null, 3, 1, 2, 3)).toEqual([1]);
-  });
+it('sends seated people nearer the aisle out for a newcomer, one behind the other', () => {
+  const seat = (row: number, side: Seat['side'], y: number) => ({ row, side, y }) as Seat;
+  const seats = [seat(4, 'left', 1), seat(4, 'left', 2), seat(4, 'left', 3), seat(4, 'right', 5), seat(5, 'left', 3)];
+  const out = (...phases: Phase[]) => [...steppedOut(phases.map((phase, id) => ({ id, phase })), seats, 4)];
+  expect(out('shuffling', 'seated', 'seated', 'seated', 'seated')).toEqual([[1, 0.55], [2, 1.1]]);
+  expect(out('sitting', 'away', 'seated', 'seated', 'seated')).toEqual([[2, 0.55]]);
+  expect(out('seated', 'seated', 'shuffling', 'seated', 'seated')).toEqual([]);
 });
 
 it('picks the closest passenger within reach', () => {
@@ -78,6 +78,15 @@ describe('layoutBubbles', () => {
     spots.forEach((a, i) => spots.slice(i + 1).forEach((b) => {
       expect(Math.abs(a.x - b.x) >= 150 || Math.abs(a.y - b.y) >= 36).toBe(true);
     }));
+  });
+
+  it('does not cover an avoided rectangle when there is room elsewhere', () => {
+    const pin = { x: 390, y: 340, w: 25, h: 34 };
+    const [free] = layoutBubbles([box(400, 400)], view);
+    const [moved] = layoutBubbles([box(400, 400)], view, [pin]);
+    const covers = (b: { x: number; y: number }) => b.x < pin.x + pin.w && b.x + 150 > pin.x && b.y < pin.y + pin.h && b.y + 36 > pin.y;
+    expect(covers(free)).toBe(true);
+    expect(covers(moved)).toBe(false);
   });
 
   it('keeps its slot while that still works', () => {

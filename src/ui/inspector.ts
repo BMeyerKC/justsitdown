@@ -1,3 +1,4 @@
+import { gateOrder } from '../sim/recap.ts';
 import { TRAITS, hasShown, isHidden } from '../sim/traits.ts';
 import { moodLevel } from '../sim/tuning.ts';
 import type { MoodReason, Passenger, PassengerState, Sim } from '../sim/types.ts';
@@ -18,7 +19,7 @@ const REASONS: Record<MoodReason, string> = {
   lineJumped: 'Watched others go first',
   waiting: 'Waiting at the gate',
   blocked: 'Stuck behind people',
-  confused: 'Confused by the rules',
+  confused: 'Sent back at the desk',
   bagTaken: 'Bag taken at the gate',
   bagRejected: 'Bag did not fit',
   squeezed: 'Squeezed past',
@@ -38,6 +39,13 @@ export function moodReasons(log: PassengerState['moodLog']): { text: string; poi
     .slice(0, 3);
 }
 
+export function gateLine(sim: Sim, p: Passenger): string {
+  const { label } = sim.plan.groups[sim.plan.groupIndexOf[p.id]];
+  if (sim.passengers[p.id].phase === 'away') return `${label}. Not at the gate yet.`;
+  const order = gateOrder(sim.flight, p);
+  return `${label}. ${order[0].toUpperCase()}${order.slice(1)}.`;
+}
+
 export function bagStatus(p: Passenger, state: PassengerState): string {
   if (!p.carryOn) return p.personalItem ? 'No carry-on, just a personal item.' : 'No bags at all.';
   if (state.phase === 'bagToDoor') return 'Carrying it back to the door. It did not fit.';
@@ -52,7 +60,7 @@ export function bagStatus(p: Passenger, state: PassengerState): string {
     const rows = away === 1 ? '1 row' : `${away} rows`;
     return `In the bin above row ${state.bagBin.row}, ${rows} from their seat.`;
   }
-  return p.carryOn.looksBig ? 'With them. It looks big.' : 'With them.';
+  return p.carryOn.looksBig ? 'With them. It looks too big.' : 'With them.';
 }
 
 export function createInspector(root: HTMLElement, opts: { onClose: () => void }): Inspector {
@@ -71,8 +79,9 @@ export function createInspector(root: HTMLElement, opts: { onClose: () => void }
   const stub = el('div', 'pass-stub');
   const seatBox = el('div');
   seatBox.append(seat, seatKind);
+  const gate = el('p', 'pass-gate');
   const nameBox = el('div', 'pass-name-box');
-  nameBox.append(name, close);
+  nameBox.append(name, gate, close);
   stub.append(nameBox, seatBox);
 
   const thought = el('p', 'pass-thought');
@@ -139,6 +148,8 @@ export function createInspector(root: HTMLElement, opts: { onClose: () => void }
         setText(seatKind, `${seatOf(sim.flight.world, p).kind} seat`);
         body.scrollTop = 0;
       }
+
+      setText(gate, gateLine(sim, p));
 
       const thinks = performance.now() >= nextThoughtAt ? thoughtOf(sim, p) : thought.textContent;
       if (thinks !== thought.textContent) {

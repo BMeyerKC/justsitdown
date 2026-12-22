@@ -3,9 +3,10 @@ import { hasShown, isHidden } from './traits.ts';
 
 /** Moments when a passenger may speak. */
 export type Line =
-  | 'hovering' | 'queueing' | 'lineJumped' | 'confused' | 'blocked' | 'folding' | 'stowing' | 'forcingBag'
+  | 'hovering' | 'queueing' | 'lineJumped' | 'confused' | 'folding' | 'stowing' | 'tightFit' | 'forcingBag'
+  | 'blocked' | 'blockedByBag' | 'blockedByCoat' | 'blockedByShuffle' | 'blockedByReturn'
   | 'bagRejected' | 'bagTaken' | 'binFull' | 'binHog' | 'restroom' | 'squeeze' | 'letMeIn'
-  | 'sprinting' | 'seated';
+  | 'sprinting' | 'seated' | 'watching';
 
 const LINES: Record<Line, string[]> = {
   hovering: [
@@ -47,11 +48,9 @@ const LINES: Record<Line, string[]> = {
   ],
   blocked: [
     'Any day now.',
-    'Just sit down.',
     'I can see my seat from here.',
     "What's the holdup?",
     'Are we moving?',
-    "It's one bag.",
     'Take your time. Really.',
     'We all want to sit.',
     'And we wait.',
@@ -60,6 +59,39 @@ const LINES: Record<Line, string[]> = {
     '*sighs through nose*',
     'My arm has gone numb.',
     'Somebody say something.',
+  ],
+  blockedByBag: [
+    "It's one bag.",
+    'Turn it. No, the other way.',
+    'That bag is winning.',
+    'Handle down, maybe?',
+    'Does it have to go up there?',
+    'Is there a manual for that?',
+  ],
+  blockedByCoat: [
+    'Is that a coat?',
+    'Just sit down.',
+    'We are waiting for a coat.',
+    "It's a coat. Put it down.",
+    "That's a lot of care.",
+    'Nobody will see the creases.',
+    'Wear it. Just wear it.',
+  ],
+  blockedByShuffle: [
+    'Why was the aisle seat first?',
+    'Everybody up, then.',
+    'They only just sat down.',
+    'Nobody thought about this.',
+    'Knees. So many knees.',
+    'In, out, in again. Lovely.',
+  ],
+  blockedByReturn: [
+    'That bag again.',
+    "It's coming back. Why?",
+    'Did anyone measure that?',
+    'Goodbye again, bag.',
+    'It did not fit. We saw.',
+    'Make room for the bag.',
   ],
   folding: [
     'It creases.',
@@ -74,16 +106,23 @@ const LINES: Record<Line, string[]> = {
     'Wheels in or wheels out?',
     'One second.',
     'It goes in sideways.',
-    'Is this your coat?',
     'Nearly.',
     'Let me just turn it.',
     'Sorry. Sorry.',
-    "There's room if we shift this.",
     'Hang on, I need my charger.',
     'Handle down. Handle DOWN.',
-    'Whose bag is this?',
     "And it's in. Almost.",
     'Does this one close?',
+    'It was lighter at home.',
+    'Up you go.',
+  ],
+  tightFit: [
+    "Two big ones. It'll go.",
+    'Whose bag is this?',
+    'Breathe in, bag.',
+    "There's room if we shift this.",
+    'If yours moves over a bit...',
+    'Is this one yours?',
   ],
   forcingBag: [
     'It fit last time.',
@@ -117,7 +156,7 @@ const LINES: Record<Line, string[]> = {
     'Also full.',
     'Who has three coats up here?',
     'So where does mine go?',
-    'This one is all backpacks.',
+    "Two suitcases. That's it. Full.",
     "That's my row's bin.",
     'I was promised a bin.',
   ],
@@ -126,7 +165,7 @@ const LINES: Record<Line, string[]> = {
     'This row looks roomy.',
     "They're all the same bin.",
     "I'll grab it on the way out.",
-    'Nobody was using it.',
+    'There was a gap. I filled it.',
     "Bins don't have names on them.",
     'First one open. Lovely.',
   ],
@@ -137,7 +176,7 @@ const LINES: Record<Line, string[]> = {
     'I should have gone earlier.',
     'It was a large coffee.',
     'Is it free? Is it free?',
-    'Wrong way, I know.',
+    "Tell me there's no line.",
   ],
   squeeze: [
     'Sorry. Sorry. Sorry.',
@@ -169,12 +208,18 @@ const LINES: Record<Line, string[]> = {
   seated: [
     'Finally.',
     'That is my armrest.',
-    'Now nobody move.',
     'Headphones on.',
-    'And I am asleep.',
     'Made it. Could be worse.',
-    'Please stay empty, next seat.',
+    'Row found. Seat found. Done.',
+    'Belt on. Not moving.',
+  ],
+  watching: [
     "Why isn't anyone sitting down?",
+    'Now nobody move.',
+    'Nobody ask me to move.',
+    "I sat down. It's not hard.",
+    'Row numbers. Right there.',
+    "I'd have been faster.",
   ],
 };
 
@@ -285,7 +330,7 @@ const BY_PHASE: Record<Phase, string[]> = {
     'Goodbye, bag, and good luck.',
   ],
   toRestroom: [
-    'I know everyone is coming this way, but I am going that way.',
+    'Everyone else is looking for a seat, and I am looking for a door.',
     'This cannot wait for the seatbelt sign.',
     'I should have gone at the gate, and I am aware of that.',
   ],
@@ -307,27 +352,41 @@ const BY_PHASE: Record<Phase, string[]> = {
   seated: [
     'I am sitting down, and I recommend it.',
     'My work here is done, so now I judge the others.',
-    'If nobody else sits near me, I will consider this a success.',
+    'I have the armrest, and I intend to keep it.',
     'I have closed my eyes so that nobody asks me to move.',
+    'I would like it noted that I sat down quickly.',
+    "From here, this is somebody else's problem.",
   ],
 };
 
-const BLOCKER: Partial<Record<Phase, string>> = {
+/** What someone holding up the aisle is doing, to follow their name. */
+export const BLOCKER: Partial<Record<Phase, string>> = {
   stowing: 'is still putting a bag away',
   folding: 'is folding a coat',
   findingBin: 'is trying every bin on the plane',
   bagToDoor: 'is bringing a bag back out',
   handingBag: 'is handing over a bag',
-  toRestroom: 'is going to the restroom, against traffic',
+  toRestroom: 'is on the way to the restroom',
   inRestroom: 'is in the restroom',
   shuffling: 'is waiting for a seatmate to get up',
   sitting: 'is almost, but not quite, sitting',
 };
 
 const GRUMBLE: Record<Grievance, string[]> = {
-  lineJumped: ['I was here before most of these people.', 'I got here early, which was apparently a mistake.'],
+  lineJumped: [
+    'I was here before most of these people.',
+    'I got here early, which was apparently a mistake.',
+    'I was overtaken by people who were still parking.',
+    'I am told there was an order to this.',
+    'I am learning a lot about this airline.',
+  ],
   waiting: ['I have been at this gate long enough to vote here.', 'I have read every sign at this gate.'],
-  blocked: ['I have now stood on this plane longer than I will sit on it.', 'One person sits down slowly and we all suffer.'],
+  blocked: [
+    'I have now stood on this plane longer than I will sit on it.',
+    'One person sits down slowly and we all suffer.',
+    'I have memorised the back of one head.',
+    'That aisle moved at the speed of one person.',
+  ],
   confused: ['Nobody could tell me which group I was in.', 'That announcement was not made of words.'],
   bagTaken: ['They took my bag, and I will be bringing it up.', 'Everything I needed was in that bag.'],
   bagRejected: ['The whole plane watched me carry that bag back.', 'That bag has seen more of this aisle than the crew.'],
@@ -374,30 +433,24 @@ const LONG_WAIT = ['I could have driven there by now.', 'I have started to recog
 
 function situation(sim: Sim, p: Passenger, st: PassengerState): string {
   if (st.blockedBy !== null) {
-    // Follow the queue to the person everyone is actually waiting for.
-    let head = st.blockedBy;
-    for (let i = 0; i < sim.passengers.length; i++) {
-      const next = sim.passengers[head].blockedBy;
-      if (next === null || next === p.id) break;
-      head = next;
-    }
-    const who = sim.flight.crowd[head];
-    const doing = BLOCKER[sim.passengers[head].phase];
-    if (doing) return head === st.blockedBy ? `${nameOf(who)} ${doing}.` : `Nobody is moving, because ${nameOf(who)} ${doing}.`;
-    if (who.walkSpeed < p.walkSpeed) return `I could walk faster than ${nameOf(who)}, and it would get me nowhere.`;
+    const who = sim.flight.crowd[st.blockedBy];
+    const doing = BLOCKER[sim.passengers[st.blockedBy].phase];
+    if (doing) return pick([`${nameOf(who)} ${doing}.`, `Nobody is moving, because ${nameOf(who)} ${doing}.`], p.id);
+    if (who.walkSpeed < p.walkSpeed) return 'The aisle has one speed, and it is not mine.';
   }
   return pick(BY_PHASE[st.phase], p.id);
 }
 
 function aside(sim: Sim, p: Passenger, st: PassengerState): string | null {
   const worst = grievances(st)[0];
-  if (st.mood < 55 && worst) return pick(GRUMBLE[worst.reason], p.id);
+  if (st.mood < 55 && worst) return pick(GRUMBLE[worst.reason], p.id + st.phase.length);
 
   const hidden = p.traits.filter(isHidden);
   if (hidden.length > 0) {
     const trait = pick(hidden, p.id);
     if (hasShown(trait, p, sim)) return pick(HIDDEN[trait].shown, p.id);
-    if (st.phase !== 'seated') return pick(HIDDEN[trait].hint, p.id);
+    const bagGone = st.bag === 'hold' && (trait === 'sneakyBag' || trait === 'binHog');
+    if (st.phase !== 'seated' && !bagGone) return pick(HIDDEN[trait].hint, p.id);
   }
 
   const waitingSince = st.scannedAt ?? Math.max(p.arrivesAt, sim.flight.boardingOpensAt);
@@ -411,5 +464,6 @@ function aside(sim: Sim, p: Passenger, st: PassengerState): string | null {
 export function thoughtOf(sim: Sim, p: Passenger): string {
   const st = sim.passengers[p.id];
   const second = aside(sim, p, st);
+  if (second && st.phase === 'seated') return second;
   return second ? `${situation(sim, p, st)} ${second}` : situation(sim, p, st);
 }

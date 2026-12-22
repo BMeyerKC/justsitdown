@@ -2,9 +2,9 @@ import { stepAisle } from './engine/aisle.ts';
 import { findPlace, hoverPoint, stepGate } from './engine/gate.ts';
 import { emit, type Internal, type Mind } from './engine/state.ts';
 import { makeRng } from './rng.ts';
-import { compileRulebook } from './rules.ts';
+import { adultOf, compileRulebook } from './rules.ts';
 import { GIVE_UP_AFTER, HOVERER_JUMP_CHANCE, MOOD, RESTROOM_DELAY, RISE_DELAY_MAX, TICK } from './tuning.ts';
-import type { Flight, Passenger, Rulebook, Sim } from './types.ts';
+import type { Flight, Rulebook, Sim } from './types.ts';
 import { seatOf } from './world.ts';
 
 export function createSim(flight: Flight, rulebook: Rulebook): Sim {
@@ -19,7 +19,7 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
     const rolls = { jump: rng.next(), jumpTo: rng.next(), rise: rng.next(), spot: rng.next(), first: rng.next(), delay: rng.next() };
     const hoverer = p.traits.includes('hoverer');
     const adult = adults[i];
-    const group = plan.groupIndexOf[adult ?? i];
+    const group = plan.groupIndexOf[i];
     const family = crowd.filter((_, j) => (adults[j] ?? j) === (adult ?? i));
     const jumps = family.length === 1 && group > 0
       && rolls.jump < Math.max(plan.confusion, hoverer ? HOVERER_JUMP_CHANCE : 0);
@@ -31,6 +31,7 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
       riseDelay: hoverer ? 0 : RISE_DELAY_MAX * rolls.rise,
       riseAt: null,
       late: false,
+      cut: false,
       spotRoll: rolls.spot,
       spot: -1,
       hoverSlot: hoverer ? hoverers++ : -1,
@@ -69,6 +70,8 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
     binAt: [],
     spotTaken: world.spots.map(() => false),
     line: [],
+    cutAt: -1,
+    cutRoom: 0,
     callDoneAt: 0,
     carryOnsAboard: 0,
     lane: [],
@@ -76,6 +79,7 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
     restroomUser: -1,
     jamIndex: new Map(),
     bubbleEnds: [],
+    said: {},
     rolls: 0,
     missed: false,
   };
@@ -125,12 +129,6 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
     if (hoverSlot < 0) st.phase = 'waiting';
   }
   return sim;
-}
-
-/** The grown-up a child walks behind, or null for everyone else. */
-function adultOf(p: Passenger, crowd: Passenger[]): number | null {
-  if (p.look.body !== 'small' || p.partyId === null) return null;
-  return crowd.find((q) => q.partyId === p.partyId && q.look.body !== 'small')?.id ?? null;
 }
 
 /** Advances the sim by exactly one TICK. Does nothing once finishedAt is set. */

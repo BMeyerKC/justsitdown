@@ -1,30 +1,54 @@
 import { airlineMinutes } from '../sim/clock.ts';
-import type { Recap, Sim } from '../sim/types.ts';
+import type { Recap } from '../sim/types.ts';
 import { el, svg } from './dom.ts';
 import { createFace } from './hud.ts';
 
 export interface RecapPanel {
-  show(recap: Recap, sim: Sim): void;
+  /** `previous` is the result to compare with, from a different rulebook. */
+  show(recap: Recap, previous: Recap | null): void;
   hide(): void;
 }
 
 const STAR = 'M12 1.8 L15 8.6 L22.4 9.3 L16.8 14.2 L18.5 21.5 L12 17.6 L5.5 21.5 L7.2 14.2 L1.6 9.3 L9 8.6 Z';
 
-/** The three things that decide a pass, each with its own verdict. */
-export function results(r: Recap): { value: string; label: string; ok: boolean }[] {
-  const minutes = Math.round(airlineMinutes(Math.abs(r.spareSeconds)) * 10) / 10;
-  const late = r.spareSeconds < 0;
+const tenths = (watchSeconds: number): number => Math.round(airlineMinutes(watchSeconds) * 10) / 10;
+
+function timing({ spareSeconds, starSpareSeconds }: Recap): { value: string; label: string } {
+  // Rounding must not turn a near miss into "0 min late", or into a star that was not won.
+  if (spareSeconds < 0) return { value: `${Math.max(0.1, tenths(-spareSeconds))} min`, label: 'late' };
+  const nearMiss = spareSeconds < starSpareSeconds && tenths(spareSeconds) >= tenths(starSpareSeconds);
+  return { value: `${nearMiss ? Math.floor(airlineMinutes(spareSeconds) * 10) / 10 : tenths(spareSeconds)} min`, label: 'to spare' };
+}
+
+/** The three things that decide a pass, each with its own verdict. Time and mood can also win an extra star. */
+export function results(
+  r: Recap,
+  previous: Recap | null = null,
+): { value: string; label: string; ok: boolean; star?: string; before?: string }[] {
+  const star = (target: string, reached: boolean) =>
+    `Star at ${target}: ${!reached ? 'not yet' : r.passed ? 'won' : 'only counts with a pass'}`;
+  const before = previous && timing(previous);
   return [
-    // Rounding must not turn a near miss into "0 min late".
-    { value: `${late ? Math.max(0.1, minutes) : minutes} min`, label: late ? 'late' : 'to spare', ok: r.onTime },
-    { value: String(Math.floor(r.averageMood)), label: `average mood, needs ${r.moodFloor}`, ok: r.averageMood >= r.moodFloor },
+    {
+      ...timing(r),
+      ok: r.onTime,
+      star: star(`${tenths(r.starSpareSeconds)} min`, r.spareSeconds >= r.starSpareSeconds),
+      before: before ? `Last time ${before.value} ${before.label}` : undefined,
+    },
+    {
+      value: String(Math.floor(r.averageMood)),
+      label: `average mood, needs ${r.moodFloor}`,
+      ok: r.averageMood >= r.moodFloor,
+      star: star(String(r.starMood), r.averageMood >= r.starMood),
+      before: previous ? `Last time ${Math.floor(previous.averageMood)}` : undefined,
+    },
     { value: `${r.seatedCount} / ${r.total}`, label: 'seated', ok: r.allSeated },
   ];
 }
 
 export function createRecapPanel(
   root: HTMLElement,
-  opts: { onEditRules: () => void; onWatchAgain: () => void },
+  opts: { onEditRules: () => void; onWatchAgain: () => void; onPick: (passengerId: number) => void },
 ): RecapPanel {
   const dialog = el('dialog', 'recap');
   dialog.setAttribute('aria-labelledby', 'recap-title');
@@ -50,10 +74,9 @@ export function createRecapPanel(
 
   const body = el('div', 'recap-body');
   body.append(
-    headline, numbers,
+    headline, numbers, hint,
     el('h3', '', 'What held things up'), jams, noJams,
     el('h3', '', 'Angriest passenger'), angriest,
-    hint,
   );
 
   const edit = el('button', 'primary', 'Change the rules');
@@ -68,8 +91,17 @@ export function createRecapPanel(
   dialog.append(top, body, actions);
   root.append(dialog);
 
+  /** Text that starts with a passenger's name, with the name as a button that selects them. */
+  function named({ passengerId, name, text }: { passengerId: number; name: string; text: string }): (Node | string)[] {
+    const button = el('button', { type: 'button', className: 'recap-name' }, name);
+    button.addEventListener('click', () => opts.onPick(passengerId));
+    return [button, text.slice(name.length)];
+  }
+
+  const stage = document.getElementById('stage');
+
   return {
-    show(recap) {
+    show(recap, previous) {
       dialog.dataset.passed = String(recap.passed);
       title.textContent = recap.passed ? 'Passed' : 'Not passed';
       stars.replaceChildren(
@@ -80,27 +112,32 @@ export function createRecapPanel(
       );
       headline.textContent = recap.headline;
       numbers.replaceChildren(
-        ...results(recap).map(({ value, label, ok }) => {
+        ...results(recap, previous).map(({ value, label, ok, star, before }) => {
           const item = el('li', ok ? '' : 'missed');
           item.append(el('b', '', value), el('span', '', label), el('em', '', ok ? 'Met' : 'Missed'));
+          if (star) item.append(el('span', '', star));
+          if (before) item.append(el('span', '', before));
           return item;
         }),
       );
-      jams.replaceChildren(...recap.jams.map((j) => el('li', '', j.text)));
+      jams.replaceChildren(...recap.jams.map((j) => el('li', '', ...named(j))));
       jams.hidden = recap.jams.length === 0;
       noJams.hidden = !jams.hidden;
       face.set(recap.angriest.mood);
-      angriestText.textContent = `${recap.angriest.text}. Mood ${Math.floor(recap.angriest.mood)}.`;
+      angriestText.replaceChildren(...named(recap.angriest), `. Mood ${Math.floor(recap.angriest.mood)}.`);
       hint.textContent = recap.hint;
 
       // Not modal, so the player can still click passengers on the plane behind it.
       dialog.show();
+      // The renderer fits the plane into what is left beside the panel.
+      stage?.style.setProperty('--stage-inset-left', `${dialog.offsetLeft + dialog.offsetWidth + 8}px`);
       body.scrollTop = 0;
       // The title, not a button: someone may be tapping Space to pause as the boarding ends.
       title.focus();
     },
     hide() {
       dialog.close(); // also returns focus to where it was
+      stage?.style.removeProperty('--stage-inset-left');
     },
   };
 }

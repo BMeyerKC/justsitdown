@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { regionalFlight } from '../sim/flights.ts';
 import { emptyRulebook, rulebookWarnings } from '../sim/rules.ts';
-import type { Flight, RuleCard, Selector } from '../sim/types.ts';
+import type { Flight, Recap, RuleCard, Selector } from '../sim/types.ts';
 import { makeWorld } from '../sim/world.ts';
-import { clampInt, confusionText, exampleCards, nextCard } from './rulebookEditor.ts';
+import { bagsText, clampInt, confusionText, exampleCards, lastTimeText, nextCard, ownRowHint } from './rulebookEditor.ts';
 
 const flightWith = (left: string[], rows = 13) =>
   ({ world: makeWorld({ rows, left, right: ['X', 'Y'] }), maxCards: 5 }) as unknown as Flight;
@@ -51,9 +51,27 @@ describe('rulebook editor helpers', () => {
     expect(cards.map((c) => c.action)).toEqual([1, 2, 3, 4, 5].map((group) => ({ kind: 'group', group })));
   });
 
+  it('warns about full bins only on planes where a row can fill its own', () => {
+    expect(ownRowHint(flightWith(['A', 'B']))).toContain('room for its own');
+    expect(ownRowHint(flightWith(['A', 'B', 'C']))).toContain('back to the door');
+  });
+
   it('puts confusion in words with a head count', () => {
     expect(confusionText(0, 50)).toMatch(/^Easy/);
     expect(confusionText(0.01, 50)).toContain('About 1 passenger may');
     expect(confusionText(0.12, 50)).toMatch(/^Very confusing\. About 6 passengers/);
+  });
+
+  it('sums up the bag rules in one line', () => {
+    expect(bagsText(emptyRulebook().bags)).toBe('Bags: no rules set');
+    expect(bagsText({ sizer: true, carryOnLimit: 28, ownRowOnly: true })).toBe('Bags: measured, limit 28, own row only');
+    expect(bagsText({ sizer: false, carryOnLimit: 0, ownRowOnly: false })).toBe('Bags: limit 0');
+  });
+
+  it('repeats the last result, and never calls a near miss 0 min late', () => {
+    const last = (spareSeconds: number, averageMood: number, stars: Recap['stars']) =>
+      lastTimeText({ spareSeconds, averageMood, stars } as Recap);
+    expect(last(13.2, 61.9, 0)).toBe('Last time: 2.2 min to spare, mood 61, 0 stars.');
+    expect(last(-0.1, 70, 1)).toBe('Last time: 0.1 min late, mood 70, 1 star.');
   });
 });
