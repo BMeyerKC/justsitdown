@@ -177,6 +177,8 @@ export function createHud(
 
   bar.append(clock, sign, seated, mood, controls);
 
+  const flightName = el('div', 'hud-flight');
+
   const announcement = el('div', 'hud-announcement');
   announcement.setAttribute('aria-hidden', 'true'); // mumbling; the status says it plainly
   const status = el('div', 'hud-status');
@@ -187,7 +189,7 @@ export function createHud(
   const tickerRows = [el('li'), el('li'), el('li')];
   ticker.append(...tickerRows);
 
-  const parts = [bar, announcement, status, ticker];
+  const parts = [bar, flightName, announcement, status, ticker];
   for (const part of parts) part.hidden = true;
   root.append(...parts);
 
@@ -229,6 +231,7 @@ export function createHud(
       const { flight, plan } = sim;
       if (sim !== current) {
         current = sim;
+        setText(flightName, flight.name);
         eventsRead = 0;
         lines = ['Click anyone to see what they are thinking.'];
         jamsTold = new Set();

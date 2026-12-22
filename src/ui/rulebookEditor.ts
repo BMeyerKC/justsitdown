@@ -474,7 +474,7 @@ export function createRulebookEditor(
 
   // ---------- Panel ----------
 
-  const title = el('h1', { tabIndex: -1, textContent: 'Just Sit Down' });
+  const title = el('h1', { tabIndex: -1, textContent: flight.name });
   const spare = Math.round(airlineMinutes(flight.starSpareSeconds) * 10) / 10;
   const opens = Math.round(airlineMinutes(flight.departsAt - flight.boardingOpensAt));
   const lastTime = el('p', { className: 'rb-last-time', hidden: true });
@@ -484,7 +484,7 @@ export function createRulebookEditor(
     'header',
     { className: 'rb-sign', hidden: true },
     title,
-    el('p', {}, el('b', {}, flight.name), el('br'), `${flight.planeName}, ${people(total)}`, el('br'), `Boarding opens about ${opens} minutes before departure.`),
+    el('p', {}, `${flight.planeName}, ${people(total)}`, el('br'), `Boarding opens about ${opens} minutes before departure.`),
     el(
       'p',
       {},
