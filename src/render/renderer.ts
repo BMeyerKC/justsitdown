@@ -1,5 +1,5 @@
 import { Container, Graphics, GraphicsContext, Text, autoDetectRenderer, type Sprite } from 'pixi.js';
-import { BOOSTS, BUBBLE, TICK, moodLevel } from '../sim/tuning.ts';
+import { BOOSTS, BUBBLE, SECONDS, TICK, moodLevel } from '../sim/tuning.ts';
 import type { Flight, Look, Passenger, PassengerState, Point, Rect, Seat, Sim } from '../sim/types.ts';
 import { seatOf } from '../sim/world.ts';
 import { COLORS, INK, SHOULDER, U, bakeArt, sprite, type Art, type Part } from './art.ts';
@@ -19,7 +19,6 @@ export interface Renderer {
 const MAX_ZOOM = 240; // px per metre
 const LABEL_ZOOM = 34; // below this row numbers are too small to read
 const LINGER = 2; // real seconds that a bubble or an offended face stays at least, whatever the game speed
-const STEP_OUT = 0.6; // sim seconds to get up and into the aisle
 const HEAD_TURN = 1.2; // radians, about 70 degrees
 const FACES_NOSE = Math.PI;
 
@@ -413,7 +412,7 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
     const { aisleY } = flight!.world;
     const last = v.at;
     v.at = { x: v.from.x + (v.to.x - v.from.x) * progress, y: v.from.y + (v.to.y - v.from.y) * progress };
-    const stepOut = motion ? ran / STEP_OUT : 1;
+    const stepOut = motion && SECONDS.getUp > 0 ? ran / SECONDS.getUp : 1;
     v.out = Math.max(0, Math.min(1, v.out + (v.standing ? stepOut : -stepOut)));
     const out = v.out * v.out * (3 - 2 * v.out);
     v.at.x += (v.seat.x + v.standBack - v.at.x) * out;

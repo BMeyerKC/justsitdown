@@ -47,7 +47,7 @@ export const SECONDS = {
   forceBag: 5, // trying to jam in a bag that will not fit
   handBag: 2,
   restroom: 9,
-  shufflePerSeatmate: 5,
+  getUp: 0.6, // seatmates stepping into the aisle, all at once; the newcomer goes in as soon as they are out
   sitDown: 0.9,
   complainAfter: 5, // of standing still on the route
 } as const;

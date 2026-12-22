@@ -16,7 +16,7 @@ Write the rules for boarding a plane, then watch opinionated passengers follow, 
 
 **Winning:** everyone is seated by the departure time and average mood stays above a minimum. That earns one star, with more for a faster time and a happier crowd.
 
-**Clock:** boarding typically opens 30 airline minutes before departure. Start at about 3 real minutes for those 30, then tune by playing. The first flight opens about 28 minutes before, so that boarding with no rules just misses. Clock speed and walking speed are separate settings.
+**Clock:** boarding typically opens 30 airline minutes before departure. Start at about 3 real minutes for those 30, then tune by playing. The first flight opens about 27 minutes before, so that boarding with no rules just misses. Clock speed and walking speed are separate settings.
 
 ## The rulebook
 
