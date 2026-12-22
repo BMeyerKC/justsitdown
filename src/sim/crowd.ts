@@ -92,7 +92,8 @@ export function makeCrowd(world: World, seed: number, boardingOpensAt: number, d
     parties.push(party);
     return party;
   };
-  const rows = world.rowS.slice(1).map((_, i) => i + 1);
+  // Keep families in economy, where three adjacent seats fit on one side.
+  const rows = world.rowS.slice(1).map((_, i) => i + 1).filter((row) => row > world.firstClassRows);
   const familyRows = spread(rng, rows, share(mix.families));
   const coupleRows = spread(rng, rows.filter((r) => !familyRows.includes(r)), share(mix.couples));
   familyRows.forEach((row, i) => {

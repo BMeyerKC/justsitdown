@@ -6,7 +6,7 @@ import type { Boost, MoodReason } from './types.ts';
 /** Fixed simulation step, in watch seconds. */
 export const TICK = 1 / 20;
 /** Airline seconds shown on the clock per watch second. */
-export const CLOCK_RATE = 10;
+export const CLOCK_RATE = 4;
 /** Stop the boarding this long after a missed departure. */
 export const GIVE_UP_AFTER = 90;
 
@@ -67,6 +67,7 @@ export const MOOD = {
   bagRejected: -14,
   squeezed: -2,
   climbedOver: -2,
+  holdingIt: -1,
   rushed: -4,
   seated: 6,
   fairTurn: 8,

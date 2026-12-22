@@ -24,6 +24,7 @@ const REASONS: Record<MoodReason, string> = {
   bagRejected: 'Bag did not fit',
   squeezed: 'Squeezed past',
   climbedOver: 'Climbed over',
+  holdingIt: 'Holding it until takeoff',
   rushed: 'Had to rush',
   seated: 'Finally sat down',
   fairTurn: 'Came early, and it counted',
@@ -150,7 +151,9 @@ export function createInspector(root: HTMLElement, opts: { onClose: () => void }
         nextThoughtAt = 0;
         setText(name, p.name);
         setText(seat, `${p.seat.row}${p.seat.letter}`);
-        setText(seatKind, `${seatOf(sim.flight.world, p).kind} seat`);
+        const { world } = sim.flight;
+        const cabin = !world.firstClassRows ? '' : p.seat.row <= world.firstClassRows ? 'First class · ' : 'Economy · ';
+        setText(seatKind, `${cabin}${seatOf(world, p).kind} seat`);
         body.scrollTop = 0;
       }
 

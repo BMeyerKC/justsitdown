@@ -11,7 +11,7 @@ export interface Hud {
   update(sim: Sim, playback: { paused: boolean; speed: number }): void;
 }
 
-const SPEEDS = [1, 2, 4] as const;
+const SPEEDS = [1, 2, 4, 8, 16] as const;
 /** Long enough to read an announcement at 4x. */
 const ANNOUNCEMENT_MS = 2500;
 /** Combined seconds a jam must cost others before the ticker names its cause. */
@@ -201,7 +201,7 @@ export function createHud(
       if (target?.closest('button, a, summary')) return;
       e.preventDefault();
       opts.onPauseToggle();
-    } else if (e.key === '1' || e.key === '2' || e.key === '3') {
+    } else if (/^[1-5]$/.test(e.key)) {
       opts.onSpeed(SPEEDS[Number(e.key) - 1]);
     } else if (e.key.toLowerCase() === 'r') {
       opts.onRestart();
@@ -231,6 +231,7 @@ export function createHud(
       const { flight, plan } = sim;
       if (sim !== current) {
         current = sim;
+        ticker.classList.toggle('wide', flight.crowd.length > 50);
         setText(flightName, flight.name);
         eventsRead = 0;
         lines = ['Click anyone to see what they are thinking.'];
@@ -244,7 +245,8 @@ export function createHud(
       setAttr(clock, 'data-state', state);
       setText(clockCaption, CLOCK_CAPTION[state]);
       const minutes = Math.floor(Math.abs(airlineMinutes(flight.departsAt - sim.t)));
-      setAttr(clock, 'aria-label', state === 'late' ? `${minutes} minutes late` : `${minutes} minutes until departure`);
+      const duration = `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+      setAttr(clock, 'aria-label', state === 'late' ? `${duration} late` : `${duration} until departure`);
 
       const group = plan.groups[sim.calledGroup];
       setText(signCaption, group ? `Now boarding, ${sim.calledGroup + 1} of ${plan.groups.length}` : 'Boarding');

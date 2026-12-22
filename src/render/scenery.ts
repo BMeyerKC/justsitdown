@@ -6,16 +6,10 @@ import { COLORS, INK, U } from './art.ts';
 const WALL = { width: 6, color: INK, join: 'round' } as const;
 const LINE = { width: 4, color: INK, join: 'round', cap: 'round' } as const;
 
-/** Centre of the overhead strip on the bin's side: it sits on the wall, clear of the heads below. */
-const stripY = (world: World, bin: Bin) => {
-  const { cabin } = world;
-  return bin.side === 'left' ? cabin.y - 0.02 : cabin.y + cabin.h + 0.02;
-};
-
 /** Where a bag of `size` lies in its bin when `used` units were filled before it. */
-export function binSlot(world: World, bin: Bin, used: number, size: number): Point {
+export function binSlot(bin: Bin, used: number, size: number): Point {
   const unit = (bin.length - 0.06) / bin.capacity;
-  return { x: bin.x + (Math.min(used + size / 2, bin.capacity - size / 2) - bin.capacity / 2) * unit, y: stripY(world, bin) };
+  return { x: bin.x + (Math.min(used + size / 2, bin.capacity - size / 2) - bin.capacity / 2) * unit, y: bin.stripY };
 }
 
 export function buildScenery(world: World): { ground: Container; overhead: Graphics; labels: Container } {
@@ -28,7 +22,7 @@ export function buildScenery(world: World): { ground: Container; overhead: Graph
     return g;
   };
 
-  const { width, height, fuselage: hull, cabin, lounge, restroom, desk, gate, aisleY, bridgeWidth } = world;
+  const { width, height, fuselage: hull, cabin, lounge, desk, gate, bridgeWidth } = world;
   const top = hull.y;
   const bottom = hull.y + hull.h;
   const mid = hull.y + hull.h / 2;
@@ -122,25 +116,42 @@ export function buildScenery(world: World): { ground: Container; overhead: Graph
 
   // ---------- Cabin ----------
   box(cabin.x, cabin.y, cabin.w, cabin.h, 0.2).fill(COLORS.floor).stroke(LINE);
-  const aisleX = world.route[3].x - 0.5;
-  box(aisleX, aisleY - 0.32, restroom.x + restroom.w - aisleX, 0.64, 0.1).fill('#d3e2e4');
-  for (let x = aisleX + 0.2; x < restroom.x; x += 0.5) {
-    box(x, aisleY - 0.35, 0.16, 0.05);
-    box(x, aisleY + 0.3, 0.16, 0.05);
+  const doorX = world.route[2].x;
+  const aisleX = world.firstClassRows ? cabin.x + 0.4 : doorX - 0.5;
+  if (world.firstClassRows) {
+    box(cabin.x, cabin.y, doorX - cabin.x - 0.63, cabin.h, 0.2).fill('#def2e9').stroke(LINE);
+    box(doorX - 0.65, cabin.y, 1.3, world.aisles[1].aisleY - cabin.y, 0).fill('#d3e2e4');
   }
-  g.fill(COLORS.sign);
+  for (const { aisleY, restroom, index } of world.aisles) {
+    box(aisleX, aisleY - 0.32, restroom.x + restroom.w - aisleX, 0.64, 0.1).fill('#d3e2e4');
+    for (let x = aisleX + 0.2; x < restroom.x; x += 0.5) {
+      box(x, aisleY - 0.35, 0.16, 0.05);
+      box(x, aisleY + 0.3, 0.16, 0.05);
+    }
+    g.fill(COLORS.sign);
 
-  // Galley opposite the restroom.
-  const galleyH = aisleY - world.aisleWidth / 2 - cabin.y;
-  box(restroom.x, cabin.y, restroom.w, galleyH, 0.08).fill('#aebfcb').stroke(LINE);
-  for (const y of [0.3, 0.72]) box(restroom.x + 0.2, cabin.y + galleyH * y - 0.12, restroom.w - 0.4, 0.24, 0.05);
-  g.fill('#8fa3b2');
+    if (world.firstClassRows) {
+      for (const dir of [-1, 1]) {
+        const x = doorX + dir * 0.85;
+        poly([x + dir * 0.3, aisleY], [x - dir * 0.1, aisleY - 0.22], [x - dir * 0.1, aisleY + 0.22]).fill(INK);
+      }
+    }
+    if (index === 0) {
+      // Galley opposite the restroom.
+      const galleyH = aisleY - world.aisleWidth / 2 - cabin.y;
+      box(restroom.x, cabin.y, restroom.w, galleyH, 0.08).fill('#aebfcb').stroke(LINE);
+      for (const y of [0.3, 0.72]) box(restroom.x + 0.2, cabin.y + galleyH * y - 0.12, restroom.w - 0.4, 0.24, 0.05);
+      g.fill('#8fa3b2');
+    }
 
-  box(restroom.x, restroom.y, restroom.w, restroom.h, 0.08).fill('#d9eff3').stroke(LINE);
-  const loo = { x: restroom.x + restroom.w / 2, y: restroom.y + restroom.h - 0.32 };
-  box(loo.x - 0.24, loo.y + 0.1, 0.48, 0.18, 0.05).fill('#ffffff').stroke(LINE);
-  g.ellipse(loo.x * U, loo.y * U, 19, 23).fill('#ffffff').stroke(LINE);
-  g.ellipse(loo.x * U, loo.y * U, 9, 12).fill(COLORS.glass);
+  }
+  for (const { restroom } of world.paths) {
+    box(restroom.x, restroom.y, restroom.w, restroom.h, 0.08).fill('#d9eff3').stroke(LINE);
+    const loo = { x: restroom.x + restroom.w / 2, y: restroom.y + restroom.h - 0.32 };
+    box(loo.x - 0.24, loo.y + 0.1, 0.48, 0.18, 0.05).fill('#ffffff').stroke(LINE);
+    g.ellipse(loo.x * U, loo.y * U, 19, 23).fill('#ffffff').stroke(LINE);
+    g.ellipse(loo.x * U, loo.y * U, 9, 12).fill(COLORS.glass);
+  }
 
   // ---------- Lounge ----------
   box(lounge.x, lounge.y, lounge.w, lounge.h, 0.25).fill(COLORS.carpet).stroke(WALL);
@@ -222,12 +233,11 @@ export function buildScenery(world: World): { ground: Container; overhead: Graph
 
   // ---------- Jet bridge ----------
   // Drawn over both walls, which cuts the two doorways.
-  const doorX = world.route[2].x;
   const bridge = [{ x: gate.x, y: loungeBottom - 0.05 }, world.route[1], world.route[2], { x: doorX, y: cabin.y + 0.03 }];
   path(bridge).stroke({ width: (bridgeWidth + 0.12) * U, color: INK, join: 'miter' });
   path(bridge).stroke({ width: bridgeWidth * U, color: '#dbe4e9', join: 'miter' });
   const bridgeY = world.route[1].y;
-  for (let x = doorX + bridgeWidth / 2 + 0.3; x < gate.x - bridgeWidth / 2; x += 0.5) {
+  for (let x = Math.min(doorX, gate.x) + bridgeWidth / 2 + 0.3; x < Math.max(doorX, gate.x) - bridgeWidth / 2; x += 0.5) {
     path([{ x, y: bridgeY - bridgeWidth / 2 }, { x, y: bridgeY + bridgeWidth / 2 }]).stroke({ width: 3, color: '#b7c6cf' });
   }
 
@@ -237,7 +247,7 @@ export function buildScenery(world: World): { ground: Container; overhead: Graph
     if (kind === 'window') over.roundRect((x - 0.16) * U, (side === 'left' ? top + 0.04 : bottom - 0.13) * U, 32, 9, 4).fill(COLORS.glass);
   }
   for (const bin of world.bins) {
-    const y = stripY(world, bin);
+    const y = bin.stripY;
     over.roundRect((bin.x - bin.length / 2) * U, y * U - 18, bin.length * U, 36, 6)
       .fill({ color: '#dfeaf2', alpha: 0.6 })
       .stroke({ width: 3, color: INK, alpha: 0.75 });
@@ -253,6 +263,7 @@ export function buildScenery(world: World): { ground: Container; overhead: Graph
       resolution: 3,
       style: { fontFamily: ['B612', 'sans-serif'], fontWeight: '700', fontSize, fill: INK },
     });
+    t.scale.y = -1; // counter the vertical flip of the map
     t.position.set(x * U, y * U);
     parent.addChild(t);
   };
@@ -260,7 +271,21 @@ export function buildScenery(world: World): { ground: Container; overhead: Graph
     const seat = world.seats.find((s) => s.row === i + 1);
     if (seat) label(labels, String(i + 1), seat.x, bottom + 0.24, 26);
   });
-  for (const seat of world.seats) if (seat.row === 1) label(labels, seat.letter, seat.x - 0.5, seat.y, 24);
+  for (const seat of world.seats) {
+    if (seat.row === 1 || seat.row === world.firstClassRows + 1) {
+      label(labels, seat.letter, seat.x - (seat.aisle.direction === -1 ? 0.8 : 0.5), seat.y, 24);
+    }
+  }
+  if (world.firstClassRows) {
+    // Signs stay legible at the overview zoom, clear of the moving passengers.
+    const sign = (x: number, y: number, w: number, text: string, color: string) => {
+      box(x - w / 2, y - 0.38, w, 0.76, 0.13).fill(color).stroke(LINE);
+      label(ground, text, x, y, 52);
+    };
+    sign(doorX - 7.1, bridgeY, 4.5, '← FIRST', '#82dfbf');
+    sign(doorX + 9.2, bridgeY, 5.6, 'ECONOMY →', '#b6d4ff');
+    sign(doorX, mid, 1.35, '2L', COLORS.sign);
+  }
 
   return { ground, overhead: over, labels };
 }
@@ -285,7 +310,9 @@ export function buildBoard(world: World): { view: Container; show(plan: Sim['pla
   const next = text('B612 Mono', '700', 0.25, '#ffffff', w / 2, 1.35, 0.5);
   title.text = 'GATE 4';
   const view = new Container({ children: [frame, title, status, group, next] });
-  view.position.set((gate.x + bridgeWidth / 2 + 0.3) * U, (lounge.y + lounge.h + 0.22) * U);
+  view.scale.y = -1;
+  const boardX = Math.max(gate.x, world.route[2].x) + bridgeWidth / 2 + 0.3;
+  view.position.set(boardX * U, (lounge.y + lounge.h + 0.22 + h) * U);
   return {
     view,
     show({ groups }, called) {

@@ -12,7 +12,7 @@ const simWith = (p: Passenger) => ({ flight: { crowd: [p] } }) as unknown as Sim
 
 it('turns the clock over at five airline minutes and at departure', () => {
   const flight = { departsAt: 180 } as Flight;
-  expect([0, 149, 150, 180, 180.05].map((t) => clockState(flight, t))).toEqual(['normal', 'normal', 'final', 'final', 'late']);
+  expect([0, 104, 105, 180, 180.05].map((t) => clockState(flight, t))).toEqual(['normal', 'normal', 'final', 'final', 'late']);
 });
 
 describe('ticker', () => {
@@ -75,7 +75,7 @@ it('does not say that a sneaky bag is too big', () => {
 
 describe('recap results', () => {
   const recap = (over: Partial<Recap> = {}) =>
-    ({ passed: true, onTime: true, spareSeconds: 18, starSpareSeconds: 12, averageMood: 80, starMood: 75, moodFloor: 55, seatedCount: 50, total: 50, allSeated: true, ...over }) as Recap;
+    ({ passed: true, onTime: true, spareSeconds: 45, starSpareSeconds: 30, averageMood: 80, starMood: 75, moodFloor: 55, seatedCount: 50, total: 50, allSeated: true, ...over }) as Recap;
   const stars = (over: Partial<Recap>) => results(recap(over)).map((r) => r.star);
 
   it('never calls a late flight zero minutes late', () => {
@@ -92,10 +92,10 @@ describe('recap results', () => {
     expect(stars({ passed: false, onTime: false, spareSeconds: -3 })[1]).toBe('Star at 75: only counts with a pass');
   });
   it('does not round a near miss up to the star target', () => {
-    expect(results(recap({ spareSeconds: 11.95 }))[0]).toMatchObject({ value: '1.9 min', star: 'Star at 2 min: not yet' });
+    expect(results(recap({ spareSeconds: 29.95 }))[0]).toMatchObject({ value: '1.9 min', star: 'Star at 2 min: not yet' });
   });
   it('compares with the previous result', () => {
-    const before = results(recap(), recap({ spareSeconds: -3, averageMood: 70.4 })).map((r) => r.before);
+    const before = results(recap(), recap({ spareSeconds: -7.5, averageMood: 70.4 })).map((r) => r.before);
     expect(before).toEqual(['Last time 0.5 min late', 'Last time 70', undefined]);
   });
 });

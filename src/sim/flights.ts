@@ -1,6 +1,6 @@
 import type { Flight } from './types.ts';
 import { makeCrowd, type CrowdMix } from './crowd.ts';
-import { makeWorld } from './world.ts';
+import { makeWorld, type PlaneConfig } from './world.ts';
 
 const BOARDING_OPENS_AT = 18;
 const ALL_BAG_RULES = ['sizer', 'carryOnLimit', 'ownRowOnly'] as const;
@@ -8,16 +8,22 @@ const ALL_BAG_RULES = ['sizer', 'carryOnLimit', 'ownRowOnly'] as const;
 type Details = Omit<Flight, 'planeName' | 'world' | 'crowd' | 'boardingOpensAt'>;
 
 /** `arrivalsUntil` sets the pace at which the crowd turns up. It is apart from the departure time, so that tuning one leaves the other alone. */
-function commuter(details: Details, arrivalsUntil: number, mix: Partial<CrowdMix>): Flight {
-  const world = makeWorld({ rows: 7, left: ['A'], right: ['B', 'C'], lastRowLeftOnly: true });
+function makeFlight(planeName: string, config: PlaneConfig, arrivalsUntil: number, details: Details, mix: Partial<CrowdMix> = {}): Flight {
+  const world = makeWorld(config);
   const crowd = makeCrowd(world, details.seed, BOARDING_OPENS_AT, arrivalsUntil, mix);
-  return { ...details, planeName: 'Beechcrate 1900', world, crowd, boardingOpensAt: BOARDING_OPENS_AT };
+  return { ...details, planeName, world, crowd, boardingOpensAt: BOARDING_OPENS_AT };
+}
+
+function commuter(details: Details, arrivalsUntil: number, mix: Partial<CrowdMix>): Flight {
+  return makeFlight('Beechcrate 1900', {
+    rows: 7, left: ['A'], right: ['B', 'C'], lastRowLeftOnly: true,
+  }, arrivalsUntil, details, mix);
 }
 
 function regional(details: Details, mix: Partial<CrowdMix> = {}): Flight {
-  const world = makeWorld({ rows: 13, left: ['A', 'B'], right: ['C', 'D'], lastRowLeftOnly: true });
-  const crowd = makeCrowd(world, details.seed, BOARDING_OPENS_AT, BOARDING_OPENS_AT + 180, mix);
-  return { ...details, planeName: 'Bombastic SeeJay 200', world, crowd, boardingOpensAt: BOARDING_OPENS_AT };
+  return makeFlight('Bombastic SeeJay 200', {
+    rows: 13, left: ['A', 'B'], right: ['C', 'D'], lastRowLeftOnly: true,
+  }, BOARDING_OPENS_AT + 180, details, mix);
 }
 
 // Every seed and target below comes from trying many crowds: boarding with no rules just misses, and each star needs a
@@ -63,7 +69,7 @@ export const regionalFlight = (seed = 1015): Flight => regional({
   bagRules: ALL_BAG_RULES,
 });
 
-export const mondayFlight = (seed = 22): Flight => regional({
+export const mondayFlight = (seed = 169): Flight => regional({
   id: 'monday',
   name: 'Flight 6 to Newark',
   brief: 'Monday, 6 am. Frequent flyers everywhere, all of them in a hurry, and the sizer is out for repair.',
@@ -89,8 +95,56 @@ export const holidayFlight = (seed = 73): Flight => regional({
   bagRules: ALL_BAG_RULES,
 }, { families: 4, couples: 5, frequentFlyer: 3, binHog: 4, sneakyBag: 3, obviouslyBigBag: 2, carryOns: 46, largeBags: 26 });
 
+const shuttleFlight = (seed = 82) => makeFlight('Embraer E175', {
+  rows: 20, left: ['A', 'B'], right: ['C', 'D'],
+}, 240, {
+  id: 'shuttle', name: 'Flight 80 to Chicago', seed,
+  brief: 'Twenty rows of commuters. The early birds have already claimed every chair near the gate.',
+  departsAt: 213, moodFloor: 71, starSpareSeconds: 6, starMood: 80,
+  maxCards: 5, bagRules: ALL_BAG_RULES,
+}, { frequentFlyer: 14, families: 1 });
+
+const coastFlight = (seed = 220) => makeFlight('Airbus A220', {
+  rows: 24, left: ['A', 'B'], right: ['C', 'D', 'E'],
+}, 340, {
+  id: 'coast', name: 'Flight 220 to Seattle', seed,
+  brief: 'Two seats on the left, three on the right. Now the middle seats can get in the way, too.',
+  departsAt: 338, moodFloor: 64, starSpareSeconds: 15, starMood: 72,
+  maxCards: 5, bagRules: ALL_BAG_RULES,
+}, { couples: 6, folder: 4 });
+
+const islandFlight = (seed = 1) => makeFlight('Boeing 737-800', {
+  rows: 29, left: ['A', 'B', 'C'], right: ['D', 'E', 'F'],
+}, 460, {
+  id: 'island', name: 'Flight 737 to Honolulu', seed,
+  brief: 'Six across and one narrow aisle. Half the beach is coming along as carry-on luggage.',
+  departsAt: 417, moodFloor: 62, starSpareSeconds: 15, starMood: 67,
+  maxCards: 5, bagRules: ALL_BAG_RULES,
+}, { families: 4, carryOns: 44, largeBags: 25 });
+
+const atlanticFlight = (seed = 2) => makeFlight('Airbus A330', {
+  rows: 30, left: ['A', 'B'], center: ['C', 'D', 'E', 'F'], right: ['G', 'H'],
+}, 450, {
+  id: 'atlantic', name: 'Flight 330 to Dublin', seed,
+  brief: 'Two aisles share one door. Each half of the plane has its own bins. Keep both sides moving.',
+  departsAt: 387, moodFloor: 74, starSpareSeconds: 21, starMood: 78,
+  maxCards: 5, bagRules: ALL_BAG_RULES,
+}, { couples: 3, families: 1, frequentFlyer: 12 });
+
+const pacificFlight = (seed = 3) => makeFlight('Boeing 777-300ER', {
+  rows: 36, firstClassRows: 5, left: ['A', 'B', 'C'], center: ['D', 'E', 'F', 'G'], right: ['H', 'J', 'K'],
+}, 620, {
+  id: 'pacific', name: 'Flight 777 to Tokyo', seed,
+  brief: 'Board at door 2L. First class turns toward the nose (rows 1–5), economy toward the tail (rows 6–36). You decide who goes first.',
+  departsAt: 506, moodFloor: 68, starSpareSeconds: 21, starMood: 74,
+  maxCards: 5, bagRules: ALL_BAG_RULES,
+}, { couples: 2, families: 2, largeBags: 24 });
+
 /** In the order they are played. Each opens once the one before is passed. */
-export const puzzles = [firstFlight, familyFlight, regionalFlight, mondayFlight, holidayFlight];
+export const puzzles = [
+  firstFlight, familyFlight, regionalFlight, mondayFlight, holidayFlight,
+  shuttleFlight, coastFlight, islandFlight, atlanticFlight, pacificFlight,
+];
 
 /** A 402-seat plane used to prove that the browser can handle the biggest crowd. */
 export function stressFlight(): Flight {

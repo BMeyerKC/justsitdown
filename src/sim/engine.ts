@@ -23,6 +23,7 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
   const adults = crowd.map((p) => adultOf(p, crowd));
   let hoverers = 0;
 
+  const seats = crowd.map((p) => seatOf(world, p));
   const minds = crowd.map((p, i): Mind => {
     // Always the same draws per passenger, so a rule change never changes who people are.
     const rolls = { jump: rng.next(), jumpTo: rng.next(), rise: rng.next(), spot: rng.next(), first: rng.next(), delay: rng.next(), habit: rng.next(), out: rng.next() };
@@ -51,12 +52,11 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
       leg: 0,
       qs: 0,
       desk: 'scan',
-      until: 0,
       dir: 1,
       want: 1,
       goal: 0,
       lat: 0,
-      hogRow: p.traits.includes('binHog') && !rulebook.bags.ownRowOnly && p.carryOn !== null && p.carryOn.size < 3 ? 1 : 0,
+      hogRow: p.traits.includes('binHog') && !rulebook.bags.ownRowOnly && p.carryOn !== null && p.carryOn.size < 3 ? seats[i].aisle.entryRow : 0,
       bin: -1,
       forcing: false,
       personal: p.personalItem,
@@ -80,8 +80,8 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
   const internal: Internal = {
     tick: 0,
     minds,
-    seatOf: crowd.map((p) => seatOf(world, p)),
-    binAt: [],
+    seatOf: seats,
+    binAt: world.paths.map(() => []),
     spotTaken: world.spots.map(() => false),
     line: [],
     coffeeLine: [],
@@ -93,7 +93,7 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
     carryOnsAboard: 0,
     lane: [],
     tailS: Infinity,
-    restroomUser: -1,
+    restroomUser: world.paths.map(() => -1),
     jamIndex: new Map(),
     bubbleEnds: [],
     said: {},
@@ -101,7 +101,7 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
     missed: false,
   };
   world.bins.forEach((bin, i) => {
-    for (let row = bin.row; row <= bin.lastRow; row++) (internal.binAt[row] ??= { left: -1, right: -1 })[bin.side] = i;
+    for (let row = bin.row; row <= bin.lastRow; row++) (internal.binAt[bin.aisle][row] ??= { left: -1, right: -1 })[bin.side] = i;
   });
 
   const sim: Sim = {
@@ -112,6 +112,8 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
     passengers: crowd.map((p) => ({
       id: p.id,
       phase: 'away',
+      busySince: 0,
+      busyUntil: 0,
       x: world.entrance.x,
       y: world.entrance.y,
       heading: Math.PI,

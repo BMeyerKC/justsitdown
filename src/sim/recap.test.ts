@@ -18,7 +18,8 @@ function finished(edit: (sim: Sim) => void = () => {}): Sim {
   return sim;
 }
 const jam = (passengerId: number, cause: JamCause, personSeconds: number, victims: number[], startedAt = 0, aisleSeconds: Record<number, number> = {}): Jam =>
-  ({ passengerId, cause, personSeconds, victims, startedAt, aisleSeconds });
+  ({ passengerId, cause, personSeconds, victims, startedAt, aisleSeconds,
+    delaySeconds: Object.fromEntries(victims.map((id) => [id, personSeconds / victims.length])) });
 const lose = (sim: Sim, id: number, reason: MoodReason, delta: number) => {
   sim.passengers[id].moodLog.push({ t: 1, reason, delta });
   sim.passengers[id].mood += delta;
@@ -72,9 +73,19 @@ describe('jams', () => {
     const recap = buildRecap(finished((s) => s.jams.push(...jams)));
     expect(recap.jams.map((j) => j.passengerId)).toEqual([4, 8, 9]);
     expect(recap.jams[0]).toMatchObject({ personSeconds: 37, name: '5C Name4' });
-    expect(recap.jams[0].text).toBe('5C Name4 folded a coat, then wrestled a bag into a bin. 3 people lost 6 minutes between them.');
-    expect(recap.jams[1].text).toBe('9C Name8 folded a coat. 1 person lost 5 minutes.');
+    expect(recap.jams[0].text).toBe('5C Name4 folded a coat, then wrestled a bag into a bin. 3 people were held up. The longest wait was 72 seconds.');
+    expect(recap.jams[1].text).toBe('9C Name8 folded a coat. One person waited 120 seconds.');
     expect(buildRecap(finished((s) => s.jams.push(jam(1, 'desk', 5, [2])))).jams).toEqual([]);
+  });
+
+  it('reports the longest individual delay across causes, including time at the gate', () => {
+    const recap = buildRecap(finished((s) => {
+      s.jams.push(
+        { ...jam(4, 'folding', 20, [5, 6]), delaySeconds: { 5: 12, 6: 8 } },
+        { ...jam(4, 'stowing', 15, [5, 6], 1, { 5: 6.5, 6: 8.5 }), delaySeconds: { 5: 6.5, 6: 8.5 } },
+      );
+    }));
+    expect(recap.jams[0].text).toContain('2 people were held up. The longest wait was 74 seconds.');
   });
 
   it('says why someone held up the desk', () => {
@@ -83,8 +94,8 @@ describe('jams', () => {
       s.events.push({ t: 1, type: 'bagChecked', passengerId: 4, detail: 'limit' });
     }));
     expect(recap.jams.map((j) => j.text)).toEqual([
-      '5C Name4 had a bag taken at the desk, as you asked. 2 people lost 5 minutes between them.',
-      '9C Name8 tried to board with the wrong group. 2 people lost 3 minutes between them.',
+      '5C Name4 had a bag taken at the desk, as you asked. 2 people were held up. The longest wait was 60 seconds.',
+      '9C Name8 tried to board with the wrong group. 2 people were held up. The longest wait was 40 seconds.',
     ]);
   });
 });
@@ -137,8 +148,16 @@ describe('angriest', () => {
 
 describe('hint', () => {
   const hint = (edit: (s: Sim) => void) => buildRecap(finished(edit)).hint;
+  it('counts the same distinct people in the observation and the hold-up', () => {
+    const recap = buildRecap(finished((s) => {
+      s.jams.push(jam(2, 'stowing', 50, [20, 21]), jam(2, 'sittingDown', 5, [21, 22]));
+    }));
+    expect(recap.hint).toBe('All 3 people held up by 3C Name2 had seats farther back.');
+    expect(recap.jams[0].text).toContain('3 people were held up');
+  });
   it('points at the biggest problem', () => {
-    expect(hint((s) => s.jams.push(jam(2, 'stowing', 50, [20, 21]), jam(3, 'findingBin', 20, [4])))).toMatch(/front rows/);
+    expect(hint((s) => s.jams.push(jam(2, 'stowing', 50, [1, 20, 21]), jam(3, 'findingBin', 20, [4]))))
+      .toBe('2 of the 3 people held up by 3C Name2 had seats farther back.');
     expect(hint((s) => s.jams.push(jam(20, 'stowing', 50, [18, 19])))).toMatch(/same few rows/);
     expect(hint((s) => s.jams.push(jam(2, 'stowing', 50, [3])))).toMatch(/same few rows/); // one row deeper
     expect(hint((s) => s.jams.push(jam(2, 'bagToDoor', 50, [20])))).toMatch(/ran out of room/);

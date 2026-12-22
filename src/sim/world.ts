@@ -1,4 +1,4 @@
-import type { Bin, Passenger, Point, Seat, SeatKind, Side, Spot, World } from './types.ts';
+import type { Aisle, Bin, Passenger, Point, Seat, SeatKind, Side, Spot, World } from './types.ts';
 import { pathLength } from './geometry.ts';
 import { BIN_SPACES_PER_SEAT, BODY_GAP } from './tuning.ts';
 
@@ -8,13 +8,18 @@ export interface PlaneConfig {
   left: string[];
   /** Seat letters from aisle to window, e.g. ['C', 'D']. */
   right: string[];
+  /** Forward 1-2-1 rows included in rows, served from door 2L. */
+  firstClassRows?: number;
+  center?: [string, string, string, string];
   /** The last row can be missing its right-hand seats. */
   lastRowLeftOnly?: boolean;
 }
 
 const PITCH = 1.05;
+const FIRST_PITCH = 1.7;
 const SEAT_W = 0.66;
 const AISLE_W = 0.74;
+const CENTER_GAP = 0.84;
 const DOOR_X = 3.4;
 const FIRST_ROW_X = 5.6;
 const QUEUE_STEP = 0.85;
@@ -116,9 +121,17 @@ function makeSpots(total: number, width: number): { spots: Spot[]; tables: Point
 
 /** Lounge on top, plane along the bottom with its nose to the left, jet bridge between them. */
 export function makeWorld(cfg: PlaneConfig): World {
-  const seatTotal = cfg.rows * (cfg.left.length + cfg.right.length) - (cfg.lastRowLeftOnly ? cfg.right.length : 0);
-  const cabinH = (cfg.left.length + cfg.right.length) * SEAT_W + AISLE_W;
-  const cabinEnd = FIRST_ROW_X + (cfg.rows - 1) * PITCH + 0.9;
+  const across = cfg.left.length + cfg.right.length + (cfg.center?.length ?? 0);
+  const firstClassRows = cfg.firstClassRows ?? 0;
+  if (firstClassRows && (!cfg.center || firstClassRows >= cfg.rows)) throw new Error('Door 2L needs two aisles and an aft cabin');
+  const seatTotal = firstClassRows * 4 + (cfg.rows - firstClassRows) * across - (cfg.lastRowLeftOnly ? cfg.right.length : 0);
+  // Space for two overhead strips between the halves of the centre block.
+  const cabinH = across * SEAT_W + AISLE_W + (cfg.center ? AISLE_W + CENTER_GAP : 0);
+  const doorX = firstClassRows ? FIRST_ROW_X + firstClassRows * FIRST_PITCH + 0.7 : DOOR_X;
+  const rowX = (row: number) => row <= firstClassRows
+    ? FIRST_ROW_X + (row - 1) * FIRST_PITCH
+    : (firstClassRows ? doorX + 1.4 : FIRST_ROW_X) + (row - firstClassRows - 1) * PITCH;
+  const cabinEnd = rowX(cfg.rows) + 0.9;
   const width = cabinEnd + 4.2;
 
   // The lounge, top to bottom: chairs, a walkway, then the lanes of the line. A big crowd makes it deeper.
@@ -131,52 +144,85 @@ export function makeWorld(cfg: PlaneConfig): World {
   const wallH = 0.35;
   const fuselage = { x: 0.4, y: gate.y + 3.15, w: width - 0.8, h: cabinH + wallH * 2 };
   const cabin = { x: 2.4, y: fuselage.y + wallH, w: cabinEnd - 2.4 + 1.7, h: cabinH };
-  // "left" is the window side nearest the lounge, since the nose points to -x and y grows downwards.
+  // The renderer puts the A side nearest the lounge, below the nose-left plane.
   const aisleY = cabin.y + cfg.left.length * SEAT_W + AISLE_W / 2;
 
   const seats: Seat[] = [];
   const bins: Bin[] = [];
-  for (let row = 1; row <= cfg.rows; row++) {
-    const x = FIRST_ROW_X + (row - 1) * PITCH;
-    const sides: [Side, string[]][] = [['left', cfg.left]];
-    if (!(cfg.lastRowLeftOnly && row === cfg.rows)) sides.push(['right', cfg.right]);
-    for (const [side, letters] of sides) {
-      letters.forEach((letter, i) => {
-        const fromAisle = side === 'left' ? letters.length - 1 - i : i;
-        const offset = AISLE_W / 2 + SEAT_W * (fromAisle + 0.5);
-        // A seat on its own has both; people think of it as a window seat.
-        const kind: SeatKind = fromAisle === letters.length - 1 ? 'window' : fromAisle === 0 ? 'aisle' : 'middle';
-        seats.push({ row, letter, kind, side, x, y: aisleY + (side === 'left' ? -offset : offset) });
-      });
+  const aisles: Aisle[] = [];
+  const paths: Aisle[] = [];
+  function addAisle(aisleY: number, left: string[], right: string[], short: boolean, forwardLane?: number) {
+    const forward = forwardLane !== undefined;
+    const lane = forwardLane ?? aisles.length;
+    const start = forward ? 1 : firstClassRows + 1;
+    const end = forward ? firstClassRows : cfg.rows;
+    const pitch = forward ? FIRST_PITCH : PITCH;
+    const restroomX = forward ? cabin.x + 0.4 : cabinEnd + 0.4;
+    const route: Point[] = [
+      gate,
+      { x: gate.x, y: bridgeY },
+      { x: doorX, y: bridgeY },
+      { x: doorX, y: aisleY },
+      { x: restroomX + 0.5, y: aisleY },
+    ];
+    const aisleStartS = pathLength(route.slice(0, 4));
+    const aisle: Aisle = {
+      index: paths.length, lane, aisleY, route, turnS: aisleStartS,
+      direction: forward ? -1 : 1, entryRow: forward ? end : start,
+      rowS: Array.from({ length: cfg.rows }, (_, i) => aisleStartS + Math.abs(rowX(i + 1) - doorX)),
+      restroomS: pathLength(route),
+      restroom: { x: restroomX, y: aisleY + AISLE_W / 2, w: 1.1, h: forward ? 1.32 : right.length * SEAT_W },
+    };
+    paths.push(aisle);
+    if (!forward) aisles.push(aisle);
+    const outer = (side: Side) => !cfg.center || (side === 'left' ? lane === 0 : lane === 1);
+    const blockWidth = (side: Side, count: number) => forward ? (outer(side) ? 3 : 2) * SEAT_W : count * SEAT_W;
+    for (let row = start; row <= end; row++) {
+      const x = rowX(row);
+      const sides: [Side, string[]][] = [['left', left]];
+      if (!(short && row === cfg.rows)) sides.push(['right', right]);
+      for (const [side, letters] of sides) {
+        letters.forEach((letter, i) => {
+          const fromAisle = side === 'left' ? letters.length - 1 - i : i;
+          const offset = AISLE_W / 2 + blockWidth(side, letters.length) * (fromAisle + 0.5) / letters.length;
+          // A seat on its own has both; people think of it as a window seat.
+          const kind: SeatKind = outer(side) && fromAisle === letters.length - 1 ? 'window' : fromAisle === 0 ? 'aisle' : 'middle';
+          seats.push({ aisle, row, letter, kind, side, x, y: aisleY + (side === 'left' ? -offset : offset) });
+        });
+      }
+    }
+
+    // Each bin stretches over two rows. A side with an odd number of rows starts with a short one.
+    for (const [side, letters, rows] of [['left', left, end], ['right', right, end - (short ? 1 : 0)]] as const) {
+      const offset = AISLE_W / 2 + SEAT_W * 0.5;
+      const edge = aisleY + (side === 'left' ? -1 : 1) * (AISLE_W / 2 + blockWidth(side, letters.length));
+      const stripY = edge + (side === 'left' ? -1 : 1) * (outer(side) ? 0.02 : CENTER_GAP / 4);
+      for (let row = start; row <= rows; ) {
+        const span = row === start && (rows - start + 1) % 2 === 1 ? 1 : 2;
+        bins.push({
+          aisle: aisle.index, stripY,
+          row,
+          lastRow: row + span - 1,
+          side,
+          capacity: forward ? 2 * span : Math.floor(BIN_SPACES_PER_SEAT * span * letters.length),
+          x: rowX(row) + (span - 1) * pitch / 2,
+          y: aisleY + (side === 'left' ? -offset : offset),
+          length: span * pitch - 0.07,
+        });
+        row += span;
+      }
     }
   }
-
-  // Each bin stretches over two rows. A side with an odd number of rows starts with a short one.
-  for (const [side, letters, rows] of [['left', cfg.left, cfg.rows], ['right', cfg.right, cfg.rows - (cfg.lastRowLeftOnly ? 1 : 0)]] as const) {
-    const offset = AISLE_W / 2 + SEAT_W * 0.5;
-    for (let row = 1; row <= rows; ) {
-      const span = row === 1 && rows % 2 === 1 ? 1 : 2;
-      bins.push({
-        row,
-        lastRow: row + span - 1,
-        side,
-        capacity: Math.floor(BIN_SPACES_PER_SEAT * span * letters.length),
-        x: FIRST_ROW_X + (row - 1 + (span - 1) / 2) * PITCH,
-        y: aisleY + (side === 'left' ? -offset : offset),
-        length: span * PITCH - 0.07,
-      });
-      row += span;
+  if (cfg.center) {
+    addAisle(aisleY, cfg.left, cfg.center.slice(0, 2), false);
+    addAisle(cabin.y + cabinH - cfg.right.length * SEAT_W - AISLE_W / 2, cfg.center.slice(2), cfg.right, !!cfg.lastRowLeftOnly);
+    if (firstClassRows) {
+      addAisle(aisles[0].aisleY, [cfg.left[0]], [cfg.center[0]], false, 0);
+      addAisle(aisles[1].aisleY, [cfg.center[3]], [cfg.right[cfg.right.length - 1]], false, 1);
     }
-  }
-
-  const route: Point[] = [
-    gate,
-    { x: gate.x, y: bridgeY },
-    { x: DOOR_X, y: bridgeY },
-    { x: DOOR_X, y: aisleY },
-    { x: cabinEnd + 0.9, y: aisleY },
-  ];
-  const aisleStartS = pathLength(route.slice(0, 4));
+    seats.sort((a, b) => a.row - b.row || a.y - b.y);
+  } else addAisle(aisleY, cfg.left, cfg.right, !!cfg.lastRowLeftOnly);
+  const { route, rowS } = aisles[0];
 
   // The line runs right from the gate, then snakes upwards.
   const queue: Point[] = [gate];
@@ -202,12 +248,10 @@ export function makeWorld(cfg: PlaneConfig): World {
     route,
     bridgeWidth: 1.3,
     doorS: pathLength(route.slice(0, 3)) + (fuselage.y - bridgeY),
-    rowS: Array.from({ length: cfg.rows }, (_, i) => aisleStartS + (FIRST_ROW_X + i * PITCH - DOOR_X)),
-    restroomS: pathLength(route),
-    restroom: { x: cabinEnd + 0.4, y: aisleY + AISLE_W / 2, w: 1.1, h: cabin.y + cabin.h - (aisleY + AISLE_W / 2) },
+    aisles, paths, firstClassRows,
+    rowS,
     fuselage,
     cabin,
-    aisleY,
     aisleWidth: AISLE_W,
     seats,
     bins,

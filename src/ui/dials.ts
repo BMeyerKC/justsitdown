@@ -1,6 +1,6 @@
 // The view behind the scenes, for the browser console: every timing, what each passenger goes through, and dials to turn.
 import { airlineMinutes } from '../sim/clock.ts';
-import { BUBBLE, CALL, CONFUSION, LINE_JUMP, MOOD, OUTINGS, RESTROOM_DELAY, SECONDS } from '../sim/tuning.ts';
+import { BUBBLE, CALL, CLOCK_RATE, CONFUSION, LINE_JUMP, MOOD, OUTINGS, RESTROOM_DELAY, SECONDS } from '../sim/tuning.ts';
 import type { Flight, Phase, Sim } from '../sim/types.ts';
 
 type Notes<T> = Record<keyof T, string>;
@@ -38,6 +38,7 @@ const NOTES: {
     bagRejected: 'Bag did not fit in the plane',
     squeezed: 'Someone squeezed past',
     climbedOver: 'Had to get up again for a seatmate',
+    holdingIt: 'Had to wait until takeoff to use the restroom',
     rushed: 'Had to run for the flight',
     seated: 'Finally sat down',
     fairTurn: 'Boost: came early, and it counted',
@@ -169,7 +170,7 @@ export function createDials(flight: Flight, stopwatch: ReturnType<typeof createS
           'dials.steps()                  what passengers go through, and how long each step took this time',
           'dials.people()                 the crowd: walking speed, fumble, bags and hidden traits (spoilers)',
           '',
-          'Times are game seconds at 1x speed. One game second is 10 seconds on the airline clock.',
+          `Times are game seconds at 1x speed. One game second is ${CLOCK_RATE} seconds on the airline clock.`,
           'Changes last until you reload the page.',
         ].join('\n'),
       );

@@ -1,9 +1,9 @@
 import type { Flight, Jam, JamCause, Passenger, Recap, Sim } from './types.ts';
 import { airlineMinutes } from './clock.ts';
-import { MOOD } from './tuning.ts';
+import { CLOCK_RATE, MOOD } from './tuning.ts';
 import { grievances, nameOf, type Grievance } from './voice.ts';
 
-/** Combined delay below this (one airline minute) is not worth naming. */
+/** Combined delay below this (about half an airline minute) is not worth naming. */
 const TRIVIAL_PERSON_SECONDS = 6;
 
 const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
@@ -43,6 +43,24 @@ function did(sim: Sim, { cause, passengerId }: Jam): string {
     : 'tried to board with the wrong group';
 }
 
+function delaysByPassenger(jams: Jam[]): Map<number, number> {
+  const delays = new Map<number, number>();
+  for (const jam of jams) {
+    for (const id of jam.victims) {
+      delays.set(id, (delays.get(id) ?? 0) + jam.delaySeconds[id]);
+    }
+  }
+  return delays;
+}
+
+function impact(jams: Jam[]): string {
+  const delays = delaysByPassenger(jams);
+  const seconds = Math.round(Math.max(...delays.values()) * CLOCK_RATE);
+  const duration = seconds === 0 ? 'less than a second' : count(seconds, 'second');
+  if (delays.size === 1) return `One person waited ${duration}.`;
+  return `${people(delays.size)} were held up. The longest wait was ${duration}.`;
+}
+
 function worstJams(sim: Sim): Recap['jams'] {
   return sim.passengers
     .map(({ id }) => {
@@ -53,7 +71,6 @@ function worstJams(sim: Sim): Recap['jams'] {
     .sort((a, b) => b.personSeconds - a.personSeconds || a.passengerId - b.passengerId)
     .slice(0, 3)
     .map(({ passengerId, jams, personSeconds }) => {
-      const victims = new Set(jams.flatMap((j) => j.victims)).size;
       const deeds = jams
         .filter((j) => j.personSeconds >= personSeconds / 4)
         .sort((a, b) => b.personSeconds - a.personSeconds)
@@ -62,8 +79,7 @@ function worstJams(sim: Sim): Recap['jams'] {
         .map((j) => did(sim, j))
         .join(', then ');
       const name = nameOf(sim.flight.crowd[passengerId]);
-      const cost = `${people(victims)} lost ${minutes(personSeconds)}${victims === 1 ? '' : ' between them'}.`;
-      return { passengerId, name, personSeconds, text: `${name} ${deeds}. ${cost}` };
+      return { passengerId, name, personSeconds, text: `${name} ${deeds}. ${impact(jams)}` };
     });
 }
 
@@ -106,6 +122,7 @@ function complaint(sim: Sim, p: Passenger, reason: Grievance): string {
     case 'bagRejected': return 'had to carry a bag back to the door';
     case 'squeezed': return 'was squeezed past in the aisle';
     case 'climbedOver': return 'sat down, then had to get up again';
+    case 'holdingIt': return 'had to wait until takeoff to use the restroom';
     case 'rushed': return 'had to run for it';
   }
 }
@@ -210,7 +227,19 @@ function hintFor(sim: Sim, o: Outcome, angriest: Recap['angriest']): string {
   switch (worst) {
     case 'bins': return 'The bins ran out of room before the passengers ran out of bags.';
     case 'oversized': return 'Some of those bags were never going to fit, and the aisle was the worst place to find out.';
-    case 'frontFirst': return 'People in the front rows kept stopping while the back rows stood behind them.';
+    case 'frontFirst': {
+      const jam = sim.jams.filter((j) => problemOf(sim, j) === worst)
+        .sort((a, b) => b.personSeconds - a.personSeconds)[0];
+      const { crowd } = sim.flight;
+      const head = crowd[jam.passengerId];
+      const delays = delaysByPassenger(sim.jams.filter((j) => j.passengerId === head.id));
+      const beyond = [...delays.keys()].filter((id) => crowd[id].seat.row > head.seat.row).length;
+      if (delays.size === 1) return `The person held up by ${nameOf(head)} had a seat farther back.`;
+      const who = beyond === delays.size
+        ? `All ${people(beyond)}`
+        : `${beyond} of the ${people(delays.size)}`;
+      return `${who} held up by ${nameOf(head)} had seats farther back.`;
+    }
     case 'bunching': return 'Too many people needed the same few rows at once, so they stowed bags one at a time.';
     case 'seatmates': return 'People already sitting on the aisle kept getting up for people by the window.';
     case 'slow': return 'The aisle moves at the pace of whoever is in front, so look at who was behind.';

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { makeCrowd } from '../sim/crowd.ts';
 import { puzzles } from '../sim/flights.ts';
-import { bagsText, emptyRulebook, rulebookWarnings } from '../sim/rules.ts';
+import { bagsText, compileRulebook, emptyRulebook, rulebookWarnings } from '../sim/rules.ts';
 import type { Flight, Recap, RuleCard, Selector } from '../sim/types.ts';
 import { makeWorld } from '../sim/world.ts';
-import { clampInt, confusionText, exampleCards, lastTimeText, nextCard } from './rulebookEditor.ts';
+import { clampInt, confusionText, exampleCards, lastTimeText, nextCard, numberStack } from './rulebookEditor.ts';
 
 const flightWith = (left: string[], rows = 13) => {
   const world = makeWorld({ rows, left, right: ['X', 'Y'] });
@@ -54,6 +54,27 @@ describe('rulebook editor helpers', () => {
     expect(cards.map((c) => c.action)).toEqual([1, 2, 3, 4, 5].map((group) => ({ kind: 'group', group })));
   });
 
+  it('calls passengers in stack order after moving and removing cards', () => {
+    const flight = flightWith(['A', 'B']);
+    const cards = exampleCards(flight)[0].cards.map((card, i) => ({ ...card, id: String(i) }));
+    const plan = () => compileRulebook({ ...emptyRulebook(), cards }, flight).groups;
+    const [back, middle, front] = plan();
+    cards.unshift(cards.pop()!);
+    numberStack(cards);
+    expect(plan()).toEqual([
+      { ...front, label: 'Group 1' },
+      { ...back, label: 'Group 2' },
+      { ...middle, label: 'Group 3' },
+    ]);
+    cards.splice(1, 1);
+    numberStack(cards);
+    expect(plan()).toEqual([
+      { ...front, label: 'Group 1' },
+      { ...middle, label: 'Group 2' },
+      { ...back, label: 'General boarding' },
+    ]);
+  });
+
   it('puts confusion in words with a head count', () => {
     expect(confusionText(0, 50)).toMatch(/^Easy/);
     expect(confusionText(0.01, 50)).toContain('About 1 passenger may');
@@ -69,7 +90,7 @@ describe('rulebook editor helpers', () => {
   it('repeats the last result, and never calls a near miss 0 min late', () => {
     const last = (spareSeconds: number, averageMood: number, stars: Recap['stars']) =>
       lastTimeText({ spareSeconds, averageMood, stars } as Recap);
-    expect(last(13.2, 61.9, 0)).toBe('Last time: 2.2 min to spare, mood 61, 0 stars.');
+    expect(last(33, 61.9, 0)).toBe('Last time: 2.2 min to spare, mood 61, 0 stars.');
     expect(last(-0.1, 70, 1)).toBe('Last time: 0.1 min late, mood 70, 1 star.');
   });
 });

@@ -5,6 +5,11 @@ import { say, type Line } from '../voice.ts';
 
 export const EPS = 1e-6;
 
+export function startTimer(st: PassengerState, now: number, seconds: number): void {
+  st.busySince = now;
+  st.busyUntil = now + seconds;
+}
+
 type LogEntry = PassengerState['moodLog'][number];
 
 /** What the engine knows about a passenger beyond the public state. */
@@ -37,8 +42,6 @@ export interface Mind {
   /** Distance from the front along world.queue. */
   qs: number;
   desk: 'scan' | 'tag' | 'refuse';
-  /** Busy (scanning, stowing, folding...) until this time. */
-  until: number;
 
   /** Lane on the route: 1 with the flow, -1 against it, 0 tucked aside waiting for a gap. */
   dir: -1 | 0 | 1;
@@ -74,8 +77,8 @@ export interface Internal {
   tick: number;
   minds: Mind[];
   seatOf: Seat[];
-  /** Index in world.bins by row, then side. Neighbouring rows share a bin. -1 when that row has no such bin. */
-  binAt: { left: number; right: number }[];
+  /** Index in world.bins by aisle, row, then side. Neighbouring rows share a bin. -1 when that row has no such bin. */
+  binAt: { left: number; right: number }[][];
   spotTaken: boolean[];
   line: number[];
   coffeeLine: number[];
@@ -92,8 +95,8 @@ export interface Internal {
   lane: number[];
   /** How far the last person has got into the bridge. The desk waits for them to clear it. */
   tailS: number;
-  restroomUser: number;
-  jamIndex: Map<string, { index: number; victims: Set<number> }>;
+  restroomUser: number[];
+  jamIndex: Map<string, number>;
   bubbleEnds: number[];
   /** How often each kind of line was spoken, so its variants are used up before any repeats. */
   said: Partial<Record<Line, number>>;
@@ -156,19 +159,17 @@ export function cheer(sim: Sim, w: Internal, i: number, boost: Boost): void {
 
 export function charge(sim: Sim, w: Internal, head: number, cause: JamCause, victim: number, seconds: number, onRoute = false): void {
   const key = `${head}:${cause}`;
-  let entry = w.jamIndex.get(key);
-  if (!entry) {
-    entry = { index: sim.jams.length, victims: new Set() };
-    w.jamIndex.set(key, entry);
-    sim.jams.push({ passengerId: head, cause, startedAt: sim.t, personSeconds: 0, victims: [], aisleSeconds: {} });
+  let index = w.jamIndex.get(key);
+  if (index === undefined) {
+    index = sim.jams.length;
+    w.jamIndex.set(key, index);
+    sim.jams.push({ passengerId: head, cause, startedAt: sim.t, personSeconds: 0, victims: [], delaySeconds: {}, aisleSeconds: {} });
   }
-  const jam = sim.jams[entry.index];
+  const jam = sim.jams[index];
   jam.personSeconds += seconds;
+  if (!(victim in jam.delaySeconds)) jam.victims.push(victim);
+  jam.delaySeconds[victim] = (jam.delaySeconds[victim] ?? 0) + seconds;
   if (onRoute) jam.aisleSeconds[victim] = (jam.aisleSeconds[victim] ?? 0) + seconds;
-  if (!entry.victims.has(victim)) {
-    entry.victims.add(victim);
-    jam.victims.push(victim);
-  }
 }
 
 /** Moves the drawn body towards a point at a limited speed. True on arrival. */
