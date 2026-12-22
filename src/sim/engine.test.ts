@@ -135,21 +135,23 @@ describe('bags', () => {
     for (const bin of flight.world.bins) bin.capacity = 2;
     return flight;
   };
-  const stowSeconds = (seat: string, people: Parameters<typeof tinyFlight>[0]) => {
-    const flight = tinyFlight(people);
-    const id = flight.crowd.findIndex((p) => `${p.seat.row}${p.seat.letter}` === seat);
+  /** Time spent stowing by both people in 1A and 1B, whoever gets there first. */
+  const stowSeconds = (a: 1 | 2, b: 1 | 2) => {
     let ticks = 0;
-    const sim = runWatched(createSim(flight, emptyRulebook()), (s) => { if (s.passengers[id].phase === 'stowing') ticks++; });
-    expect(sim.passengers[id].bagBin?.row).toBe(flight.crowd[id].seat.row);
+    const sim = runWatched(createSim(tinyFlight([{ seat: '1A', carryOn: bag(a) }, { seat: '1B', carryOn: bag(b) }]), emptyRulebook()), (s) => {
+      ticks += s.passengers.filter((p) => p.phase === 'stowing').length;
+    });
+    expect(sim.passengers.map((p) => p.bagBin)).toEqual([{ row: 1, side: 'left' }, { row: 1, side: 'left' }]);
     return ticks * TICK;
   };
 
   test('only a large bag beside another large bag takes extra time', () => {
-    const second = (mine: 1 | 2, theirs: 1 | 2) =>
-      stowSeconds('1B', [{ seat: '1A', carryOn: bag(theirs) }, { seat: '1B', carryOn: bag(mine) }]);
-    expect(second(1, 1)).toBeCloseTo(second(1, 2));
-    expect(second(2, 1)).toBeGreaterThan(second(1, 1));
-    expect(second(2, 2) - second(2, 1)).toBeCloseTo(SECONDS.tightFit);
+    const { stowSmall, stowLarge, tightFit } = SECONDS;
+    expect(stowSmall).toBeLessThan(stowLarge);
+    expect(Math.abs(stowSeconds(1, 1) - 2 * stowSmall)).toBeLessThan(0.15);
+    expect(Math.abs(stowSeconds(1, 2) - (stowSmall + stowLarge))).toBeLessThan(0.15);
+    expect(Math.abs(stowSeconds(2, 1) - (stowSmall + stowLarge))).toBeLessThan(0.15);
+    expect(Math.abs(stowSeconds(2, 2) - (2 * stowLarge + tightFit))).toBeLessThan(0.15);
   });
 
   test('when the own row is full, a bag goes to the nearest row with space', () => {
