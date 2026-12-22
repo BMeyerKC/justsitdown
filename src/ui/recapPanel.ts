@@ -4,12 +4,20 @@ import { el, svg } from './dom.ts';
 import { createFace } from './hud.ts';
 
 export interface RecapPanel {
-  /** `previous` is the result to compare with, from a different rulebook. */
-  show(recap: Recap, previous: Recap | null): void;
+  /** `previous` is the result to compare with, from a different rulebook. `hasNext` says whether another flight follows this one. */
+  show(recap: Recap, previous: Recap | null, hasNext: boolean): void;
   hide(): void;
 }
 
 const STAR = 'M12 1.8 L15 8.6 L22.4 9.3 L16.8 14.2 L18.5 21.5 L12 17.6 L5.5 21.5 L7.2 14.2 L1.6 9.3 L9 8.6 Z';
+
+/** Three stars, the first `won` of them filled in. */
+export const starRow = (won: number): (Node | string)[] => [
+  ...[1, 2, 3].map((n) =>
+    svg('svg', { class: n <= won ? 'star won' : 'star', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: STAR })),
+  ),
+  el('span', '', `${won} of 3 stars`),
+];
 
 const tenths = (watchSeconds: number): number => Math.round(airlineMinutes(watchSeconds) * 10) / 10;
 
@@ -48,7 +56,7 @@ export function results(
 
 export function createRecapPanel(
   root: HTMLElement,
-  opts: { onEditRules: () => void; onWatchAgain: () => void; onPick: (passengerId: number) => void },
+  opts: { onEditRules: () => void; onWatchAgain: () => void; onNext: () => void; onPick: (passengerId: number) => void },
 ): RecapPanel {
   const dialog = el('dialog', 'recap');
   dialog.setAttribute('aria-labelledby', 'recap-title');
@@ -79,6 +87,9 @@ export function createRecapPanel(
     el('h3', '', 'Angriest passenger'), angriest,
   );
 
+  const next = el('button', 'primary');
+  next.type = 'button';
+  next.addEventListener('click', opts.onNext);
   const edit = el('button', 'primary', 'Change the rules');
   edit.type = 'button';
   edit.addEventListener('click', opts.onEditRules);
@@ -86,7 +97,7 @@ export function createRecapPanel(
   again.type = 'button';
   again.addEventListener('click', opts.onWatchAgain);
   const actions = el('div', 'recap-actions');
-  actions.append(edit, again);
+  actions.append(next, edit, again);
 
   dialog.append(top, body, actions);
   root.append(dialog);
@@ -101,15 +112,13 @@ export function createRecapPanel(
   const stage = document.getElementById('stage');
 
   return {
-    show(recap, previous) {
+    show(recap, previous, hasNext) {
       dialog.dataset.passed = String(recap.passed);
       title.textContent = recap.passed ? 'Passed' : 'Not passed';
-      stars.replaceChildren(
-        ...[1, 2, 3].map((n) =>
-          svg('svg', { class: n <= recap.stars ? 'star won' : 'star', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: STAR })),
-        ),
-        el('span', '', `${recap.stars} of 3 stars`),
-      );
+      stars.replaceChildren(...starRow(recap.stars));
+      next.hidden = !recap.passed;
+      next.textContent = hasNext ? 'Next flight' : 'All flights';
+      edit.className = recap.passed ? '' : 'primary';
       headline.textContent = recap.headline;
       numbers.replaceChildren(
         ...results(recap, previous).map(({ value, label, ok, star, before }) => {

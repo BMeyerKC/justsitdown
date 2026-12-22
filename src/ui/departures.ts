@@ -1,0 +1,48 @@
+import './departures.css';
+import type { Flight } from '../sim/types.ts';
+import { el } from './dom.ts';
+import { isOpen, type Stars } from './progress.ts';
+import { starRow } from './recapPanel.ts';
+
+export interface Departures {
+  show(stars: Stars): void;
+  hide(): void;
+}
+
+/** The departures board: every puzzle, the stars won on it, and which ones are open. */
+export function createDepartures(root: HTMLElement, flights: readonly Flight[], onPick: (flight: Flight) => void): Departures {
+  const ids = flights.map((f) => f.id);
+  const title = el('h1', { tabIndex: -1, textContent: 'Just Sit Down' });
+  const intro = el('p');
+  const list = el('ol');
+  const board = el('section', { className: 'departures', ariaLabel: 'Departures', hidden: true }, el('div', {}, title, intro, list));
+  root.append(board);
+
+  return {
+    show(stars) {
+      const won = ids.reduce((sum, id) => sum + (stars[id] ?? 0), 0);
+      intro.textContent = ids.every((id) => stars[id])
+        ? won === ids.length * 3 ? 'Everyone, everywhere, has sat down.' : 'Every flight has left. Some of the stars have not.'
+        : 'Write the boarding rules. Then watch people follow them, more or less.';
+      list.replaceChildren(...flights.map((flight, i) => {
+        const open = isOpen(ids, i, stars);
+        const best = stars[flight.id] ?? 0;
+        const button = el(
+          'button',
+          { type: 'button', disabled: !open },
+          el('b', {}, flight.name),
+          el('span', {}, `${flight.planeName}, ${flight.crowd.length} seats`),
+          el('span', 'departures-status', !open ? 'Delayed. Pass the flight above first.' : best ? 'Departed' : 'Now boarding'),
+          el('span', 'departures-stars', ...starRow(best)),
+        );
+        button.addEventListener('click', () => onPick(flight));
+        return el('li', {}, button);
+      }));
+      board.hidden = false;
+      title.focus({ preventScroll: true });
+    },
+    hide() {
+      board.hidden = true;
+    },
+  };
+}

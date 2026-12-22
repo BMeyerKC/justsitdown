@@ -1,9 +1,9 @@
 // Boards the regional flight with a range of rulebooks and prints how each went, then repeats them on other crowds
 // to show whether the ranking is luck, and times the stress flight. Use it to see what a tuning change does.
-// Run: npm run playtest
+// Run: npm run playtest, or npm run playtest -- monday for another puzzle (first, family, regional, monday or holiday)
 import { airlineMinutes } from '../src/sim/clock.ts';
 import { createSim, stepSim } from '../src/sim/engine.ts';
-import { regionalFlight, stressFlight } from '../src/sim/flights.ts';
+import { puzzles, stressFlight } from '../src/sim/flights.ts';
 import { buildRecap } from '../src/sim/recap.ts';
 import { emptyRulebook } from '../src/sim/rules.ts';
 import type { BagRules, CardAction, Flight, Rulebook, Selector } from '../src/sim/types.ts';
@@ -22,7 +22,7 @@ const kids: Selector = { kind: 'trait', trait: 'withKids' };
 const slow: Selector = { kind: 'trait', trait: 'needsTime' };
 const first: CardAction = { kind: 'first' };
 
-const books: Record<string, Rulebook> = {
+const allBooks: Record<string, Rulebook> = {
   'no cards': book([]),
   // The same rows as the example in the rulebook editor.
   'back to front': book([[[rows(9, 13)], group(1)], [[rows(6, 8)], group(2)], [[rows(1, 5)], group(3)]]),
@@ -41,6 +41,7 @@ const books: Record<string, Rulebook> = {
     [[{ kind: 'bag', bag: 'none' }], group(3)], [[rows(8, 13)], group(4)],
   ]),
   'windows + sizer': book([[[window], group(1)]], { sizer: true }),
+  'early + limit 30': book([[[early], group(1)]], { carryOnLimit: 30 }),
   'early + sizer + limit 30': book([[[early], group(1)]], { sizer: true, carryOnLimit: 30 }),
   'early windows + sizer': book([[[window, early], group(1)], [[early], group(2)]], { sizer: true }),
 };
@@ -66,7 +67,13 @@ function play(flight: Flight, rulebook: Rulebook) {
   };
 }
 
-const flight = regionalFlight();
+const wanted = process.argv[2] ?? 'regional';
+const build = puzzles.find((b) => b().id === wanted);
+if (!build) throw new Error(`There is no puzzle called ${wanted}. Try ${puzzles.map((b) => b().id).join(', ')}.`);
+const flight = build();
+// Leaves out what this gate does not offer.
+const books = Object.fromEntries(Object.entries(allBooks).filter(([, { cards, bags }]) =>
+  cards.length <= flight.maxCards && Object.entries(bags).every(([rule, on]) => !on || flight.bagRules.includes(rule as keyof BagRules))));
 console.log(
   `${flight.name}: watched from 0 to ${flight.departsAt} s. Mood floor ${flight.moodFloor}, stars at mood ${flight.starMood}` +
   ` and ${airlineMinutes(flight.starSpareSeconds).toFixed(1)} airline minutes to spare.\n`,
@@ -85,7 +92,7 @@ const seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 console.log(`\nThe same rulebooks on ${seeds.length} other crowds`);
 console.log('rulebook               spare min (worst..best)  mood  stars per crowd');
 for (const [name, rulebook] of Object.entries(books)) {
-  const recaps = seeds.map((seed) => play(regionalFlight(seed), rulebook).recap);
+  const recaps = seeds.map((seed) => play(build(seed), rulebook).recap);
   const spare = recaps.map((r) => airlineMinutes(r.spareSeconds)).sort((a, b) => a - b);
   const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
   console.log(

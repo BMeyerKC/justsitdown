@@ -2,27 +2,31 @@ import './ui/theme.css';
 import { version } from '../package.json';
 import { createRenderer } from './render/renderer.ts';
 import { createSim, stepSim } from './sim/engine.ts';
-import { regionalFlight, stressFlight } from './sim/flights.ts';
+import { puzzles, stressFlight } from './sim/flights.ts';
 import { buildRecap } from './sim/recap.ts';
 import { emptyRulebook } from './sim/rules.ts';
 import { TICK } from './sim/tuning.ts';
-import type { Recap, Rulebook, Sim } from './sim/types.ts';
+import type { Flight, Recap, Rulebook, Sim } from './sim/types.ts';
 import { createDials, createStopwatch } from './ui/dials.ts';
+import { createDepartures } from './ui/departures.ts';
 import { el } from './ui/dom.ts';
 import { createHud } from './ui/hud.ts';
 import { createInspector } from './ui/inspector.ts';
+import { loadStars, withResult } from './ui/progress.ts';
 import { createRecapPanel } from './ui/recapPanel.ts';
-import { createRulebookEditor } from './ui/rulebookEditor.ts';
+import { createRulebookEditor, type RulebookEditor } from './ui/rulebookEditor.ts';
 
 const stage = document.querySelector<HTMLElement>('#stage')!;
 const ui = document.querySelector<HTMLElement>('#ui')!;
 
 const stress = new URLSearchParams(location.search).has('stress');
-const flight = stress ? stressFlight() : regionalFlight();
+const flights = stress ? [stressFlight()] : puzzles.map((build) => build());
+let stars = loadStars();
 
 let rulebook: Rulebook = emptyRulebook();
+let flight: Flight = flights[0];
 let sim: Sim = createSim(flight, rulebook);
-let mode: 'editing' | 'watching' | 'recap' = 'editing';
+let mode: 'choosing' | 'editing' | 'watching' | 'recap' = 'editing';
 let paused = false;
 let speed = 1;
 let selected: number | null = null;
@@ -47,25 +51,59 @@ const hud = createHud(ui, {
   onEditRules: edit,
 });
 const inspector = createInspector(ui, { onClose: () => select(null) });
-const recapPanel = createRecapPanel(ui, { onEditRules: edit, onWatchAgain: watch, onPick: select });
-const editor = createRulebookEditor(ui, {
-  flight,
-  initial: rulebook,
-  onStart: (next) => {
-    rulebook = next;
-    watch();
-  },
-  onPreview: (ids) => renderer.highlightPassengerSeats(ids),
-});
+const recapPanel = createRecapPanel(ui, { onEditRules: edit, onWatchAgain: watch, onNext: next, onPick: select });
+const departures = createDepartures(ui, flights, open);
+let editor: RulebookEditor | null = null;
 
 const stopwatch = createStopwatch();
-const dials = createDials(flight, stopwatch);
-Object.assign(window, { dials });
+// All made before anything is tuned, so that each knows the original values and changes carry over between flights.
+const dialsOf = new Map(flights.map((f) => [f, createDials(f, stopwatch)]));
 console.info('Behind the scenes: type dials.help()');
 
 function select(id: number | null) {
   selected = id;
   renderer.select(id);
+}
+
+/** The departures board. */
+function choose() {
+  reset();
+  mode = 'choosing';
+  hud.hide();
+  editor?.hide();
+  departures.show(stars);
+}
+
+/** Opens a flight's rulebook. Coming back to the same flight keeps its cards. */
+function open(chosen: Flight) {
+  departures.hide();
+  if (!editor || chosen !== flight) {
+    editor?.remove();
+    flight = chosen;
+    rulebook = emptyRulebook();
+    last = previous = null;
+    lastRules = '';
+    editor = createRulebookEditor(ui, {
+      flight,
+      initial: rulebook,
+      onStart: (rules) => {
+        rulebook = rules;
+        watch();
+      },
+      onLeave: choose,
+      onPreview: (ids) => renderer.highlightPassengerSeats(ids),
+    });
+    Object.assign(window, { dials: dialsOf.get(flight) });
+  }
+  edit();
+}
+
+const following = () => flights[flights.indexOf(flight) + 1] as Flight | undefined;
+
+function next() {
+  const flightAfter = following();
+  if (flightAfter) open(flightAfter);
+  else choose();
 }
 
 function reset(rules = rulebook) {
@@ -80,7 +118,7 @@ function reset(rules = rulebook) {
 function watch() {
   reset();
   mode = 'watching';
-  editor.hide();
+  editor?.hide();
   hud.show();
 }
 
@@ -88,7 +126,7 @@ function edit() {
   reset(emptyRulebook()); // group tags from the old cards would mislead while they are being changed
   mode = 'editing';
   hud.hide();
-  editor.show(last);
+  editor?.show(last);
 }
 
 let lastFrame = performance.now();
@@ -106,13 +144,14 @@ function frame(now: number) {
     }
     if (sim.finishedAt !== null) {
       mode = 'recap';
-      dials.report(sim);
+      dialsOf.get(flight)?.report(sim);
       const recap = buildRecap(sim);
       // The editor gives identical cards new ids.
       const rules = JSON.stringify(rulebook, (key, value) => (key === 'id' ? undefined : value));
       if (rules !== lastRules) previous = last;
       lastRules = rules;
-      recapPanel.show(recap, previous);
+      stars = withResult(stars, flight.id, recap.stars);
+      recapPanel.show(recap, previous, following() !== undefined);
       last = recap;
     }
   }
@@ -121,6 +160,8 @@ function frame(now: number) {
   inspector.update(sim, selected);
 }
 
-edit();
-if (stress) watch();
+if (stress) {
+  open(flights[0]);
+  watch();
+} else choose();
 requestAnimationFrame(frame);

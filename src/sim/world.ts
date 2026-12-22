@@ -144,7 +144,8 @@ export function makeWorld(cfg: PlaneConfig): World {
       letters.forEach((letter, i) => {
         const fromAisle = side === 'left' ? letters.length - 1 - i : i;
         const offset = AISLE_W / 2 + SEAT_W * (fromAisle + 0.5);
-        const kind: SeatKind = fromAisle === 0 ? 'aisle' : fromAisle === letters.length - 1 ? 'window' : 'middle';
+        // A seat on its own has both; people think of it as a window seat.
+        const kind: SeatKind = fromAisle === letters.length - 1 ? 'window' : fromAisle === 0 ? 'aisle' : 'middle';
         seats.push({ row, letter, kind, side, x, y: aisleY + (side === 'left' ? -offset : offset) });
       });
     }
