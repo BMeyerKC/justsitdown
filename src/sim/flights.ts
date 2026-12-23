@@ -35,7 +35,7 @@ export const firstFlight = (seed = 267): Flight => commuter({
   brief: 'Nineteen seats and one aisle.',
   notice: 'Cards decide who boards when. Two are enough.',
   seed,
-  departsAt: 98,
+  departsAt: 100,
   moodFloor: 70,
   starSpareSeconds: 6,
   starMood: 85,
@@ -49,7 +49,7 @@ export const familyFlight = (seed = 157): Flight => commuter({
   brief: 'Families, and people who need a little longer.',
   notice: 'New: you can limit how many carry-ons come aboard.',
   seed,
-  departsAt: 107,
+  departsAt: 110.5,
   moodFloor: 70,
   starSpareSeconds: 9,
   starMood: 79,
@@ -72,7 +72,7 @@ export const regionalFlight = (seed = 11275): Flight => regional({
   bagRules: ALL_BAG_RULES,
 });
 
-export const mondayFlight = (seed = 169): Flight => regional({
+export const mondayFlight = (seed = 406): Flight => regional({
   id: 'monday',
   name: 'Flight 6 to Newark',
   brief: 'Monday, 6 am. Frequent flyers everywhere, all of them in a hurry.',
@@ -100,13 +100,13 @@ export const holidayFlight = (seed = 73): Flight => regional({
   bagRules: ALL_BAG_RULES,
 }, { families: 4, couples: 5, frequentFlyer: 3, binHog: 4, sneakyBag: 3, obviouslyBigBag: 2, carryOns: 46, largeBags: 26 });
 
-const shuttleFlight = (seed = 82) => makeFlight('Embraer E175', {
+const shuttleFlight = (seed = 194) => makeFlight('Embraer E175', {
   rows: 20, left: ['A', 'B'], right: ['C', 'D'], restrooms: { 0: ['left'], 20: ['left'] },
 }, 240, {
   id: 'shuttle', name: 'Flight 80 to Chicago', seed,
   brief: 'Twenty rows of commuters.',
   notice: 'The early birds have already claimed every chair near the gate.',
-  departsAt: 207, moodFloor: 71, starSpareSeconds: 6, starMood: 80,
+  departsAt: 208.5, moodFloor: 71, starSpareSeconds: 6, starMood: 80,
   maxCards: 5, bagRules: ALL_BAG_RULES,
 }, { frequentFlyer: 14, families: 1 });
 
@@ -126,7 +126,7 @@ const islandFlight = (seed = 1) => makeFlight('Boeing 737-800', {
   id: 'island', name: 'Flight 737 to Honolulu', seed,
   brief: 'Six across and one narrow aisle.',
   notice: 'Half the beach is coming along as carry-on luggage.',
-  departsAt: 422, moodFloor: 61, starSpareSeconds: 12, starMood: 66,
+  departsAt: 425.5, moodFloor: 61, starSpareSeconds: 12, starMood: 66,
   maxCards: 5, bagRules: ALL_BAG_RULES,
 }, { families: 4, carryOns: 44, largeBags: 25 });
 

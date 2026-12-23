@@ -21,7 +21,7 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
   const plan = compileRulebook(rulebook, flight);
   const rng = makeRng(flight.seed);
   const adults = crowd.map((p) => adultOf(p, crowd));
-  const gatherRng = makeRng(flight.seed + 16); // apart, so that crowds stay the same people. The offset was picked along with the seeds in flights.ts.
+  const gatherRng = makeRng(flight.seed + 310); // apart, so that crowds stay the same people. The offset was picked along with the seeds in flights.ts.
   let hoverers = 0;
 
   const seats = crowd.map((p) => seatOf(world, p));

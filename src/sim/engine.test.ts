@@ -437,6 +437,29 @@ describe('the next group', () => {
     expect(sim.seatedCount).toBe(sim.passengers.length);
   });
 
+  test('is about half standing when its call comes', () => {
+    let standing = 0;
+    let everyone = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const { sim, seen } = gathered(byRows([10, 7, 4, 1]), seed);
+      standing += seen.size;
+      everyone += sim.plan.groupIndexOf.filter((g) => g > 0).length;
+    }
+    expect(standing / everyone).toBeGreaterThan(0.4);
+    expect(standing / everyone).toBeLessThan(0.6);
+  });
+
+  test('goes to the desk without sitting down first when it gets to the gate late', () => {
+    const sim = createSim(regionalFlight(), byRows([10, 7, 4, 1]));
+    let straight = 0;
+    let before: string[] = [];
+    runWatched(sim, ({ passengers }) => {
+      straight += passengers.filter((p, i) => p.phase === 'hovering' && before[i] === 'entering').length;
+      before = passengers.map((p) => p.phase);
+    });
+    expect(straight).toBeGreaterThan(0);
+  });
+
   test('does not exist when everyone boards together', () => {
     expect(gathered(emptyRulebook()).seen.size).toBe(0);
   });

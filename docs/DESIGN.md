@@ -44,7 +44,7 @@ A [TU Delft field study, Table 2](https://repository.tudelft.nl/file/File_468fda
 - The waiting area mixes seating as real lounges do: a nook along two walls, units of four back to back, and two rows across that face each other, with small tables. In the open corner are a coffee cart, one charging post and a play rug.
 - While they wait, some people buy a coffee, charge a phone or pace on a call, and children run laps. Whoever is having a coffee poured when their group is called finishes that first. Restroom Runners always arrive with a coffee, which gives them away.
 - A board beside the jet bridge names the group being called and counts the small and large bags in the bins. With a carry-on limit, it also counts down the carry-ons there is still room for, then says that all of them are being checked.
-- When a group is called, about half of the next one gets up and stands around the desk. They set off at once when it is their turn. Families and people who need extra time stay seated.
+- When a group is called, about half of the next one, up to 12 people, stands around the desk. Those who get to the gate after that call go straight there instead of sitting down. They set off at once when it is their turn. Families and people who need extra time stay seated.
 - Anyone called to board first walks past the people already in line, who let them in.
 - Children board with their adult, whatever the cards say about the child.
 - Seated passengers get up and stand in the aisle to let someone in.
