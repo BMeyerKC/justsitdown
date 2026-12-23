@@ -1,0 +1,3 @@
+/* Just above the version. The event log leaves this corner free. */
+#ui > .sound { position: absolute; right: 12px; bottom: 26px; display: flex; gap: 6px; }
+.sound button { width: 88px; padding: 7px 0; border-width: 2px; font-size: 13px; }
