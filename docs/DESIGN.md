@@ -43,7 +43,7 @@ A [TU Delft field study, Table 2](https://repository.tudelft.nl/file/File_468fda
 - Mood can also rise, and the rules decide when: a fair turn for people who came early, being called ahead of the crowd for those with an obvious reason, a clear run to the seat, and a bag that goes straight in above the owner's row. A quick smile shows it.
 - The waiting area mixes seating as real lounges do: a nook along two walls, units of four back to back, and two rows across that face each other, with small tables. In the open corner are a coffee cart, one charging post and a play rug.
 - While they wait, some people buy a coffee, charge a phone or pace on a call, and children run laps. Whoever is having a coffee poured when their group is called finishes that first. Restroom Runners always arrive with a coffee, which gives them away.
-- A board beside the jet bridge names the group being called. With a carry-on limit, it also counts down the carry-ons there is still room for, then says that all of them are being checked.
+- A board beside the jet bridge names the group being called and counts the small and large bags in the bins. With a carry-on limit, it also counts down the carry-ons there is still room for, then says that all of them are being checked.
 - When a group is called, about half of the next one gets up and stands around the desk. They set off at once when it is their turn. Families and people who need extra time stay seated.
 - Anyone called to board first walks past the people already in line, who let them in.
 - Children board with their adult, whatever the cards say about the child.
@@ -67,7 +67,7 @@ A [TU Delft field study, Table 2](https://repository.tudelft.nl/file/File_468fda
 
 - Each passenger may bring one personal item and one carry-on. Most bring a carry-on.
 - Small bags are quick to stow and large ones only a little slower. A small and a large bag share a bin with no trouble. Large bags also share a bin, but each one after the first takes a bit longer.
-- A bin stretches over two rows on one side, so four people share six spaces. A small bag takes one and a large one two: three large bags fit, four do not. The two sides are out of step. When their own bin is full, people try the one across the aisle, then the nearest row with space.
+- A bin stretches over two rows on one side, so four people share six spaces. A small bag takes one and a large one two: three large bags fit, four do not. The two sides are out of step. When their own bin is full, people try the one across the aisle, then the nearest row with space. Beside the carry-on limit, the rules screen compares the bags this crowd brought with what the bins hold.
 - Bins fill up. A bag that does not fit goes back against the flow of people.
 - At the gate, only bags that look large are measured. Small ones go straight through.
 - An oversized bag caught at the gate slows the line and annoys its owner, but keeps the aisle clear. Some passengers hide one.

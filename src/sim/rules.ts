@@ -1,5 +1,5 @@
 import { CALL, CONFUSION, MAX_GROUPS } from './tuning.ts';
-import type { BagRules, BoardingGroup, BoardingPlan, Flight, Passenger, RuleCard, Rulebook, Selector } from './types.ts';
+import type { BagRules, BoardingGroup, BoardingPlan, Flight, Passenger, RuleCard, Rulebook, Selector, Sim } from './types.ts';
 import { seatOf } from './world.ts';
 
 export function emptyRulebook(): Rulebook {
@@ -214,6 +214,25 @@ export function describeCard({ who, action }: Omit<RuleCard, 'id'>): string {
 export function carryOnsLeft(limit: number, aboard: number): string {
   const left = limit - aboard;
   return left > 0 ? `Room for ${left} carry-on${left === 1 ? '' : 's'}` : 'Checking all carry-ons';
+}
+
+/** Oversized bags count as large, because some passengers hide one. */
+function smallAndLarge(crowd: Passenger[]): [small: number, large: number] {
+  const small = crowd.filter((p) => p.carryOn?.size === 1).length;
+  return [small, crowd.filter((p) => p.carryOn).length - small];
+}
+
+/** The carry-ons this crowd brought, next to what the bins hold. */
+export function bagRoomText({ crowd, world: { bins } }: Flight): string {
+  const [small, large] = smallAndLarge(crowd);
+  const hold = (size: number) => bins.reduce((sum, bin) => sum + Math.floor(bin.capacity / size), 0);
+  return `${small} small and ${large} large. The bins hold ${hold(1)} small or ${hold(2)} large. A large one takes two spaces.`;
+}
+
+/** What the gate board says about the bins. */
+export function stowedText({ flight, passengers }: Sim): string {
+  const [small, large] = smallAndLarge(flight.crowd.filter((p) => passengers[p.id].bag === 'bin'));
+  return `Stowed ${small} small, ${large} large`;
 }
 
 export function bagsText({ sizer, carryOnLimit, ownRowOnly }: BagRules): string {

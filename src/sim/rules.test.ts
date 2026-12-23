@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { cardReach, carryOnsLeft, compileRulebook, describeCard, emptyRulebook, matches, rulebookWarnings } from './rules.ts';
+import { bagRoomText, cardReach, carryOnsLeft, compileRulebook, describeCard, emptyRulebook, matches, rulebookWarnings, stowedText } from './rules.ts';
+import { createSim, runToEnd } from './engine.ts';
+import { familyFlight, regionalFlight } from './flights.ts';
 import { CALL, CONFUSION, MAX_GROUPS } from './tuning.ts';
 import type { CardAction, Flight, Passenger, RuleCard, Rulebook, Selector } from './types.ts';
 import { makeWorld } from './world.ts';
@@ -7,6 +9,21 @@ import { makeWorld } from './world.ts';
 it('counts down the carry-ons, then checks them all', () => {
   expect([0, 11, 12].map((aboard) => carryOnsLeft(12, aboard))).toEqual(['Room for 12 carry-ons', 'Room for 1 carry-on', 'Checking all carry-ons']);
   expect(carryOnsLeft(0, 0)).toBe('Checking all carry-ons');
+});
+
+it('compares the carry-ons with the room in the bins', () => {
+  expect(bagRoomText(familyFlight())).toBe('5 small and 12 large. The bins hold 28 small or 12 large. A large one takes two spaces.');
+  // Two of these are oversized. They count as large, so that the text does not give away a hidden one.
+  expect(bagRoomText(regionalFlight())).toBe('16 small and 24 large. The bins hold 75 small or 37 large. A large one takes two spaces.');
+});
+
+it('counts only the bags that are in a bin', () => {
+  const sim = createSim(familyFlight(), { cards: [], bags: { ...emptyRulebook().bags, carryOnLimit: 6 } });
+  expect(stowedText(sim)).toBe('Stowed 0 small, 0 large');
+  runToEnd(sim);
+  const [small, large] = stowedText(sim).match(/\d+/g)!.map(Number);
+  expect(small + large).toBe(6);
+  expect(large).toBe(sim.passengers.filter((p) => p.bag === 'bin' && sim.flight.crowd[p.id].carryOn!.size === 2).length);
 });
 
 const LETTERS = ['A', 'B', 'C', 'D']; // window, aisle, aisle, window

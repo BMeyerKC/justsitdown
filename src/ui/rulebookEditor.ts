@@ -1,6 +1,6 @@
 import './rulebookEditor.css';
 import { boardingMinutes, duration } from '../sim/clock.ts';
-import { bagsText, cardMatches, cardReach, compileRulebook, describeCard, rulebookWarnings } from '../sim/rules.ts';
+import { bagRoomText, bagsText, cardMatches, cardReach, compileRulebook, describeCard, rulebookWarnings } from '../sim/rules.ts';
 import { TRAITS } from '../sim/traits.ts';
 import type { BagRules, CardAction, Flight, Recap, RuleCard, Rulebook, Selector } from '../sim/types.ts';
 import { el } from './dom.ts';
@@ -404,7 +404,7 @@ export function createRulebookEditor(
   const limitSwitch = bagSwitch(
     'rb-limit',
     'Limit carry-ons',
-    `${people(carryOns)} brought one. Bags past the limit go in the hold, and their owners mind.`,
+    `${people(carryOns)} brought one: ${bagRoomText(flight)} Bags past the limit go in the hold, and their owners mind.`,
     book.bags.carryOnLimit !== null,
     (on) => {
       book.bags.carryOnLimit = on ? limit : null;
