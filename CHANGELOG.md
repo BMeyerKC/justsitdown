@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.0](https://github.com/BMeyerKC/justsitdown/compare/v0.7.0...v0.8.0) (2026-12-23)
+
+
+### Features
+
+* compare each boarding with everyone else's in the recap ([#75](https://github.com/BMeyerKC/justsitdown/issues/75)) ([33ee50b](https://github.com/BMeyerKC/justsitdown/commit/33ee50b93b399d14fcc6b3646747e383493931f6)), refs [#70](https://github.com/BMeyerKC/justsitdown/issues/70)
+* count down the carry-on limit on the gate board ([#69](https://github.com/BMeyerKC/justsitdown/issues/69)) ([cf078a2](https://github.com/BMeyerKC/justsitdown/commit/cf078a2bf30e6ff0bb1e1f0e398184f9d6ecbf37))
+* gather a bigger crowd by the desk ([#74](https://github.com/BMeyerKC/justsitdown/issues/74)) ([0e75513](https://github.com/BMeyerKC/justsitdown/commit/0e7551332ad16f97d86bdca132ffdad35bf3b0cb))
+* put what is new on each flight on a sign of its own ([#66](https://github.com/BMeyerKC/justsitdown/issues/66)) ([affd559](https://github.com/BMeyerKC/justsitdown/commit/affd5591bb3afa019f788e5bd92498e4ed59dd31))
+* show what the bins hold and how many bags are stowed ([#72](https://github.com/BMeyerKC/justsitdown/issues/72)) ([78d64e0](https://github.com/BMeyerKC/justsitdown/commit/78d64e0797ffd48fbf09f6bc2c6b8ecadc1c0e18))
+
 ## [0.7.0](https://github.com/BMeyerKC/justsitdown/compare/v0.6.0...v0.7.0) (2026-12-23)
 
 
