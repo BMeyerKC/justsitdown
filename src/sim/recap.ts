@@ -129,7 +129,8 @@ function complaint(sim: Sim, p: Passenger, reason: Grievance): string {
     case 'bagRejected': return 'had to carry a bag back to the door';
     case 'squeezed': return 'was squeezed past in the aisle';
     case 'climbedOver': return 'sat down, then had to get up again';
-    case 'holdingIt': return 'had to wait until takeoff to use the restroom';
+    case 'holdingIt':
+      return sim.flight.world.restrooms.length ? 'had to wait until takeoff to use the restroom' : 'found out that this plane has no restroom';
     case 'rushed': return 'had to run for it';
   }
 }

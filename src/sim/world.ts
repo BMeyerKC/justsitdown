@@ -1,6 +1,9 @@
-import type { Aisle, Bin, Passenger, Point, Seat, SeatKind, Side, Spot, World } from './types.ts';
+import type { Aisle, Bin, Passenger, Point, Rect, Restroom, Seat, SeatKind, Side, Spot, World } from './types.ts';
 import { pathLength } from './geometry.ts';
 import { BIN_SPACES_PER_SEAT, BODY_GAP } from './tuning.ts';
+
+/** A block of seats, seen from the back. A plane with one aisle has only left and right. */
+type Block = 'left' | 'centerLeft' | 'centerRight' | 'right';
 
 export interface PlaneConfig {
   rows: number;
@@ -13,6 +16,8 @@ export interface PlaneConfig {
   center?: [string, string, string, string];
   /** The last row can be missing its right-hand seats. */
   lastRowLeftOnly?: boolean;
+  /** Which blocks have a restroom behind each of these rows. Row 0 is the front door. By default there is one at the back on the right. */
+  restrooms?: Record<number, Block[]>;
 }
 
 const PITCH = 1.05;
@@ -22,6 +27,8 @@ const AISLE_W = 0.74;
 const CENTER_GAP = 0.84;
 const DOOR_X = 3.4;
 const FIRST_ROW_X = 5.6;
+/** Extra room between two rows with restrooms in between. */
+const RESTROOM_GAP = 1.2;
 const QUEUE_STEP = 0.85;
 const GATE_X = 9.2;
 // Gate seating, after a floor plan in FAA AC 150/5360-13: a nook along the walls, units back to back, and rows across.
@@ -128,9 +135,11 @@ export function makeWorld(cfg: PlaneConfig): World {
   // Space for two overhead strips between the halves of the centre block.
   const cabinH = across * SEAT_W + AISLE_W + (cfg.center ? AISLE_W + CENTER_GAP : 0);
   const doorX = firstClassRows ? FIRST_ROW_X + firstClassRows * FIRST_PITCH + 0.7 : DOOR_X;
+  const restroomsAfter = cfg.restrooms ?? { [cfg.rows]: ['right'] };
+  const gaps = Object.keys(restroomsAfter).map(Number).filter((row) => row > 0 && row < cfg.rows);
   const rowX = (row: number) => row <= firstClassRows
     ? FIRST_ROW_X + (row - 1) * FIRST_PITCH
-    : (firstClassRows ? doorX + 1.4 : FIRST_ROW_X) + (row - firstClassRows - 1) * PITCH;
+    : (firstClassRows ? doorX + 1.4 : FIRST_ROW_X) + (row - firstClassRows - 1) * PITCH + gaps.filter((after) => after < row).length * RESTROOM_GAP;
   const cabinEnd = rowX(cfg.rows) + 0.9;
   const width = cabinEnd + 4.2;
 
@@ -151,27 +160,27 @@ export function makeWorld(cfg: PlaneConfig): World {
   const bins: Bin[] = [];
   const aisles: Aisle[] = [];
   const paths: Aisle[] = [];
+  const restrooms: Restroom[] = [];
+  const galleys: Rect[] = [];
   function addAisle(aisleY: number, left: string[], right: string[], short: boolean, forwardLane?: number) {
     const forward = forwardLane !== undefined;
     const lane = forwardLane ?? aisles.length;
     const start = forward ? 1 : firstClassRows + 1;
     const end = forward ? firstClassRows : cfg.rows;
     const pitch = forward ? FIRST_PITCH : PITCH;
-    const restroomX = forward ? cabin.x + 0.4 : cabinEnd + 0.4;
     const route: Point[] = [
       gate,
       { x: gate.x, y: bridgeY },
       { x: doorX, y: bridgeY },
       { x: doorX, y: aisleY },
-      { x: restroomX + 0.5, y: aisleY },
+      { x: forward ? cabin.x + 0.9 : cabinEnd + 0.9, y: aisleY },
     ];
     const aisleStartS = pathLength(route.slice(0, 4));
     const aisle: Aisle = {
       index: paths.length, lane, aisleY, route, turnS: aisleStartS,
       direction: forward ? -1 : 1, entryRow: forward ? end : start,
       rowS: Array.from({ length: cfg.rows }, (_, i) => aisleStartS + Math.abs(rowX(i + 1) - doorX)),
-      restroomS: pathLength(route),
-      restroom: { x: restroomX, y: aisleY + AISLE_W / 2, w: 1.1, h: forward ? 1.32 : right.length * SEAT_W },
+      restrooms: [],
     };
     paths.push(aisle);
     if (!forward) aisles.push(aisle);
@@ -189,6 +198,28 @@ export function makeWorld(cfg: PlaneConfig): World {
           const kind: SeatKind = outer(side) && fromAisle === letters.length - 1 ? 'window' : fromAisle === 0 ? 'aisle' : 'middle';
           seats.push({ aisle, row, letter, kind, side, x, y: aisleY + (side === 'left' ? -offset : offset) });
         });
+      }
+    }
+
+    // Restrooms, and galleys in the blocks beside them.
+    const beside = (side: Side, x: number, w: number): Rect => {
+      const h = blockWidth(side, (side === 'left' ? left : right).length);
+      return { x, y: aisleY + (side === 'left' ? -AISLE_W / 2 - h : AISLE_W / 2), w, h };
+    };
+    const addRestroom = (area: Rect) => {
+      const restroom = { index: restrooms.length, s: aisleStartS + Math.abs(area.x + 0.5 - doorX), area };
+      restrooms.push(restroom);
+      aisle.restrooms.push(restroom);
+    };
+    if (forward) addRestroom(beside('right', cabin.x + 0.4, 1.1));
+    else {
+      const blocks: [Side, Block][] = [['left', lane === 0 ? 'left' : 'centerRight'], ['right', cfg.center && lane === 0 ? 'centerLeft' : 'right']];
+      for (const after of new Set([0, ...gaps, cfg.rows])) {
+        for (const [side, block] of blocks) {
+          const area = after === 0 ? beside(side, doorX + 0.68, 0.7) : after === cfg.rows ? beside(side, cabinEnd + 0.4, 1.1) : beside(side, rowX(after) + 0.62, 1);
+          if (restroomsAfter[after]?.includes(block)) addRestroom(area);
+          else if (after > 0) galleys.push(area);
+        }
       }
     }
 
@@ -248,7 +279,7 @@ export function makeWorld(cfg: PlaneConfig): World {
     route,
     bridgeWidth: 1.3,
     doorS: pathLength(route.slice(0, 3)) + (fuselage.y - bridgeY),
-    aisles, paths, firstClassRows,
+    aisles, paths, restrooms, galleys, firstClassRows,
     rowS,
     fuselage,
     cabin,
