@@ -75,7 +75,7 @@ const flight = build();
 const books = Object.fromEntries(Object.entries(allBooks).filter(([, { cards, bags }]) =>
   cards.length <= flight.maxCards && Object.entries(bags).every(([rule, on]) => !on || flight.bagRules.includes(rule as keyof BagRules))));
 console.log(
-  `${flight.name}: watched from 0 to ${flight.departsAt} s. Mood floor ${flight.moodFloor}, stars at mood ${flight.starMood}` +
+  `${flight.name}: watched from 0 to ${flight.departsAt} s. Stars for being on time, at mood ${flight.starMood}` +
   ` and ${airlineMinutes(flight.starSpareSeconds).toFixed(1)} airline minutes to spare.\n`,
 );
 console.log('rulebook               done s  spare min  mood  low  stars  rejected  lost p-min  quiet s  biggest jam');

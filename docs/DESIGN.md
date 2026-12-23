@@ -14,7 +14,7 @@ Write the rules for boarding a plane, then watch opinionated passengers follow, 
 4. Use a few spot checks on suspicious bags. This is the only live action.
 5. Read the recap, which shows the star targets and the result of the previous rulebook. Then change the rules and try again. Small graphs compare the time, the mood and the number of cards with everyone else's boardings of that flight.
 
-**Winning:** everyone is seated by the departure time and average mood stays above a minimum. That earns one star, with more for a faster time and a happier crowd.
+**Winning:** there are three stars, each earned on its own: everyone is seated by the departure time, everyone is seated with time to spare, and the average mood reaches a target. A late flight can still win the mood star once everyone is seated.
 
 At 1× playback the airline clock advances four seconds per real second. Players can speed up playback to 2×, 4×, 8× or 16×. The boarding window runs from the first call until everyone must be seated. The departures board rounds it to the nearest minute.
 
@@ -90,7 +90,7 @@ Restrooms are where real planes usually have them. The Beechcraft has none and t
 
 ## Puzzles
 
-Passing a flight opens the next. The best stars and the last rulebook of each flight are saved in the browser. A player who signs in also finds them on other devices. Nobody has to.
+Any star passes a flight and opens the next. The best stars and the last rulebook of each flight are saved in the browser. A player who signs in also finds them on other devices. Nobody has to.
 
 | Flight | Seats | What is new | The idea |
 |---|---|---|---|

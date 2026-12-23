@@ -26,29 +26,29 @@ function timing({ spareSeconds, starSpareSeconds }: Recap): { value: string; lab
   return { value: duration(spareSeconds, nearMiss ? Math.floor : Math.round), label: 'to spare' };
 }
 
-/** The three things that decide a pass, each with its own verdict. Time and mood can also win an extra star. */
+/** Time, mood and seats, each with its own verdict and the stars it can win. */
 export function results(
   r: Recap,
   previous: Recap | null = null,
-): { value: string; label: string; ok: boolean; star?: string; before?: string }[] {
-  const star = (target: string, reached: boolean) =>
-    `Star at ${target}: ${!reached ? 'not yet' : r.passed ? 'won' : 'only counts with a pass'}`;
+): { value: string; label: string; ok: boolean; stars: string[]; before?: string }[] {
+  const verdict = (won: boolean) => (won ? 'won' : 'not yet');
+  const happy = r.averageMood >= r.starMood;
   const before = previous && timing(previous);
   return [
     {
       ...timing(r),
       ok: r.onTime,
-      star: star(duration(r.starSpareSeconds), r.spareSeconds >= r.starSpareSeconds),
+      stars: [`On-time star: ${verdict(r.onTime)}`, `Star at ${duration(r.starSpareSeconds)}: ${verdict(r.spareSeconds >= r.starSpareSeconds)}`],
       before: before ? `Last time ${before.value} ${before.label}` : undefined,
     },
     {
       value: String(Math.floor(r.averageMood)),
-      label: `average mood, needs ${r.moodFloor}`,
-      ok: r.averageMood >= r.moodFloor,
-      star: star(String(r.starMood), r.averageMood >= r.starMood),
+      label: 'average mood',
+      ok: happy && r.allSeated,
+      stars: [`Star at ${r.starMood}: ${happy && !r.allSeated ? 'needs everyone seated' : verdict(happy)}`],
       before: previous ? `Last time ${Math.floor(previous.averageMood)}` : undefined,
     },
-    { value: `${r.seatedCount} / ${r.total}`, label: 'seated', ok: r.allSeated },
+    { value: `${r.seatedCount} / ${r.total}`, label: 'seated', ok: r.allSeated, stars: [] },
   ];
 }
 
@@ -121,10 +121,10 @@ export function createRecapPanel(
       edit.className = recap.passed ? '' : 'primary';
       headline.textContent = recap.headline;
       numbers.replaceChildren(
-        ...results(recap, previous).map(({ value, label, ok, star, before }) => {
+        ...results(recap, previous).map(({ value, label, ok, stars, before }) => {
           const item = el('li', ok ? '' : 'missed');
           item.append(el('b', '', value), el('span', '', label), el('em', '', ok ? 'Met' : 'Missed'));
-          if (star) item.append(el('span', '', star));
+          item.append(...stars.map((star) => el('span', '', star)));
           if (before) item.append(el('span', '', before));
           return item;
         }),

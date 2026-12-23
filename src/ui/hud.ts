@@ -143,9 +143,9 @@ export function createHud(
   const moodLine = el('div', 'hud-line');
   moodLine.append('Mood ', moodNumber, ' ', moodNote);
   const moodFill = el('div', 'bar-fill');
-  const floorMark = el('div', 'bar-floor');
+  const starMark = el('div', 'bar-star');
   const moodBar = el('div', 'bar');
-  moodBar.append(moodFill, floorMark);
+  moodBar.append(moodFill, starMark);
   const moodText = el('div', 'hud-mood-text');
   moodText.append(moodLine, moodBar);
   mood.append(face.node, moodText);
@@ -237,7 +237,8 @@ export function createHud(
         eventsRead = 0;
         lines = ['Click anyone to see what they are thinking.'];
         jamsTold = new Set();
-        floorMark.style.left = `${flight.moodFloor}%`;
+        starMark.style.left = `${flight.starMood}%`;
+        setText(moodNote, `star at ${flight.starMood}`);
       }
 
       const state = clockState(flight, sim.t);
@@ -263,9 +264,6 @@ export function createHud(
       const average = sim.passengers.reduce((sum, p) => sum + p.mood, 0) / total;
       face.set(average);
       setText(moodNumber, String(Math.floor(average)));
-      const low = average < flight.moodFloor;
-      setText(moodNote, low ? `too low, needs ${flight.moodFloor}` : `needs ${flight.moodFloor}`);
-      setAttr(mood, 'data-low', String(low));
       setWidth(moodFill, average);
 
       for (const b of [pause, ...speedButtons]) b.disabled = over;

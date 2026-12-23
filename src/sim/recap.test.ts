@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildRecap } from './recap.ts';
 import type { Jam, JamCause, MoodReason, Passenger, PassengerState, Sim } from './types.ts';
 
-/** 45 people in rows 1-45, all seated at t=100 with mood 70. Departs at 120; floor 60, stars at 20 s spare and mood 75. */
+/** 45 people in rows 1-45, all seated at t=100 with mood 70. Departs at 120; stars for that, at 25 s spare and at mood 75. */
 function finished(edit: (sim: Sim) => void = () => {}): Sim {
   const crowd = Array.from({ length: 45 }, (_, id) => ({
     id, name: `Name${id} X.`, seat: { row: id + 1, letter: 'C' }, arrivesAt: id, traits: [], carryOn: { size: 2 },
@@ -10,7 +10,7 @@ function finished(edit: (sim: Sim) => void = () => {}): Sim {
   const passengers = crowd.map(({ id }) => ({ id, mood: 70, moodLog: [], scannedAt: 50 + id, seatedAt: 100 })) as unknown as PassengerState[];
   const sim = {
     t: 100, finishedAt: 100, passengers, jams: [], events: [],
-    flight: { crowd, boardingOpensAt: 20, departsAt: 120, moodFloor: 60, starSpareSeconds: 25, starMood: 75 },
+    flight: { crowd, boardingOpensAt: 20, departsAt: 120, starSpareSeconds: 25, starMood: 75 },
     rulebook: { cards: [], bags: { sizer: false, carryOnLimit: null, ownRowOnly: false } },
     plan: { groups: [{ label: 'General boarding', passengerIds: [] }], callSeconds: 1.5 },
   } as unknown as Sim;
@@ -29,10 +29,11 @@ const lastSatAt = (sim: Sim, t: number) => (sim.passengers[3].seatedAt = t);
 
 describe('verdict', () => {
   it.each([
-    ['plain pass', 70, 100, 1],
-    ['exactly on the mood floor and the departure time', 60, 120, 1],
-    ['just under the mood floor', 59.9, 100, 0],
-    ['late', 90, 120.05, 0],
+    ['on time only', 70, 100, 1],
+    ['exactly on the departure time', 70, 120, 1],
+    ['fast, however low the mood', 10, 95, 2],
+    ['late', 70, 120.05, 0],
+    ['late but happy', 75, 120.05, 1],
     ['exactly on the time star', 70, 95, 2],
     ['exactly on the mood star', 75, 100, 2],
     ['both stars', 75, 95, 3],
@@ -59,8 +60,11 @@ describe('verdict', () => {
   });
 
   it('fails with one person standing, even before departure', () => {
-    const recap = buildRecap(finished((s) => (s.passengers[3].seatedAt = null)));
-    expect(recap).toMatchObject({ passed: false, onTime: false, seatedCount: 44 });
+    const recap = buildRecap(finished((s) => {
+      allMood(s, 90);
+      s.passengers[3].seatedAt = null;
+    }));
+    expect(recap).toMatchObject({ passed: false, stars: 0, onTime: false, seatedCount: 44 });
   });
 });
 

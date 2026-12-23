@@ -14,15 +14,15 @@ it('turns a dial by its short or full name, and puts it back', () => {
   const { stowSmall } = SECONDS;
   expect(dials.set('stowSmall', 1)).toBe(`SECONDS.stowSmall: ${stowSmall} -> 1 (original ${stowSmall})`);
   expect(SECONDS.stowSmall).toBe(1);
-  dials.set('GOALS.moodFloor', 10);
-  expect(flight.moodFloor).toBe(10);
+  dials.set('GOALS.starMood', 10);
+  expect(flight.starMood).toBe(10);
   dials.reset();
-  expect([SECONDS.stowSmall, flight.moodFloor]).toEqual([stowSmall, regionalFlight().moodFloor]);
+  expect([SECONDS.stowSmall, flight.starMood]).toEqual([stowSmall, regionalFlight().starMood]);
 });
 
 it('knows whether any dial is turned', () => {
   expect(dials.changed()).toBe(false);
-  dials.set('GOALS.moodFloor', 10);
+  dials.set('GOALS.starMood', 10);
   expect(dials.changed()).toBe(true);
   dials.reset();
   expect(dials.changed()).toBe(false);
