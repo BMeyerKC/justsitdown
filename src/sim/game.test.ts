@@ -92,7 +92,7 @@ test('people have a thought in every phase', () => {
 const CLEAR = { seconds: 0.3 * 6, mood: 0.7 };
 
 test('the rules decide how it goes, and no example is on a knife-edge', () => {
-  const { moodFloor, starMood, starSpareSeconds } = regionalFlight();
+  const { starMood, starSpareSeconds } = regionalFlight();
   const noRules = recaps['no rules'];
   expect(noRules.spareSeconds).toBeLessThan(-CLEAR.seconds);
   expect(noRules.spareSeconds).toBeGreaterThan(-12); // less than one airline minute late
@@ -102,7 +102,6 @@ test('the rules decide how it goes, and no example is on a knife-edge', () => {
 
   const windowsFirst = recaps['windows first'];
   expect(windowsFirst.spareSeconds).toBeGreaterThan(starSpareSeconds + CLEAR.seconds);
-  expect(windowsFirst.averageMood).toBeGreaterThan(moodFloor + CLEAR.mood);
   expect(windowsFirst.averageMood).toBeLessThan(starMood - CLEAR.mood);
 
   // Kind, but no quicker than having no rules.
@@ -113,7 +112,6 @@ test('the rules decide how it goes, and no example is on a knife-edge', () => {
   // Measuring bags passes, but one kind of rule alone is not enough for every star.
   const sizer = recaps['sizer only'];
   expect(sizer.spareSeconds).toBeGreaterThan(starSpareSeconds + CLEAR.seconds);
-  expect(sizer.averageMood).toBeGreaterThan(moodFloor + CLEAR.mood);
   expect(sizer.averageMood).toBeLessThan(starMood - CLEAR.mood);
 
   for (const name of ['early arrivals first, sizer, limit 30', 'early arrivals by the window first, sizer']) {

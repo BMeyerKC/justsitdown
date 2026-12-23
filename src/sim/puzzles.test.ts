@@ -78,7 +78,6 @@ describe.each(puzzles.map((build) => [build().name, build()] as const))('%s', (_
     // The old one-card solution should still pass both widebodies.
     if (flight.world.aisles.length === 2) expect(r.stars).toBe(2);
     expect(r.spareSeconds).toBeGreaterThan(CLEAR.seconds);
-    expect(r.averageMood).toBeGreaterThan(flight.moodFloor + CLEAR.mood);
   });
 
   it('can be won with every star', () => {
@@ -89,7 +88,7 @@ describe.each(puzzles.map((build) => [build().name, build()] as const))('%s', (_
   });
 });
 
-const starsFor = (id: string, rulebook: Rulebook) => buildRecap(runToEnd(createSim(puzzles.find((b) => b().id === id)!(), rulebook))).stars;
+const recapFor = (id: string, rulebook: Rulebook) => buildRecap(runToEnd(createSim(puzzles.find((b) => b().id === id)!(), rulebook)));
 
 it('sets a boarding window for each cabin size', () => {
   expect(puzzles.map((build) => {
@@ -149,9 +148,10 @@ it('boards both halves of the 777 at once and stores bags in the correct aisle',
 });
 
 it('does not let measuring bags alone win the holiday flight', () => {
-  expect(starsFor('holiday', book([], { sizer: true }))).toBe(0);
+  expect(recapFor('holiday', book([], { sizer: true })).stars).toBe(0);
 });
 
-it('punishes calling every frequent flyer first on a Monday', () => {
-  expect(starsFor('monday', book([[[trait('frequentFlyer')], { kind: 'first' }]]))).toBe(0);
+it('makes the plane late when every frequent flyer is called first on a Monday', () => {
+  // They can be happy enough for the mood star, but the plane still has to wait for them.
+  expect(recapFor('monday', book([[[trait('frequentFlyer')], { kind: 'first' }]])).onTime).toBe(false);
 });

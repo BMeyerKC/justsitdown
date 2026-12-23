@@ -170,7 +170,6 @@ function headlineFor(sim: Sim, o: Outcome): string {
       worst ? `The plane left late, and ${worst} would like to move on.` : 'The plane left late, for no single reason.',
     ]);
   }
-  if (!o.passed) return pick(['On time, and nobody is speaking to you.', 'The plane left on time, full of people writing reviews.']);
   if (o.stars === 3) return pick(['Early, seated and almost cheerful, which makes the crew suspicious.', 'Everyone sat down, and some of them would do it again.']);
   if (o.spareSeconds >= sim.flight.starSpareSeconds) return pick(['Fast, if not friendly.', 'Everyone sat down early and in a bit of a mood.']);
   if (o.averageMood >= sim.flight.starMood) return pick(['Everyone was happy, and the pilot was looking at a watch.', 'A lovely boarding, and quite a long one.']);
@@ -209,7 +208,7 @@ function hintFor(sim: Sim, o: Outcome, angriest: Recap['angriest']): string {
   }
 
   // A late flight is a matter of time only. Otherwise jams weigh double when they cost both time and mood.
-  const moodShort = o.onTime && o.averageMood < (o.passed ? sim.flight.starMood : sim.flight.moodFloor);
+  const moodShort = o.onTime && o.averageMood < sim.flight.starMood;
   const jamWeight = Number(o.spareSeconds < sim.flight.starSpareSeconds) + Number(moodShort);
   const size = new Map<Problem, number>();
   const add = (problem: Problem, amount: number) => size.set(problem, (size.get(problem) ?? 0) + amount);
@@ -270,19 +269,19 @@ export function buildRecap(sim: Sim): Recap {
   const spareSeconds = flight.departsAt - (allSeated ? Math.max(...sat) : (sim.finishedAt ?? sim.t));
   const onTime = allSeated && spareSeconds >= 0;
   const averageMood = passengers.reduce((sum, p) => sum + p.mood, 0) / total;
-  const passed = onTime && averageMood >= flight.moodFloor;
-  const extra = Number(spareSeconds >= flight.starSpareSeconds) + Number(averageMood >= flight.starMood);
+  // Each star is earned on its own, so a late flight can still win the one for mood.
+  const stars = [onTime, spareSeconds >= flight.starSpareSeconds, allSeated && averageMood >= flight.starMood]
+    .filter(Boolean).length as Recap['stars'];
 
   const outcome: Outcome = {
-    passed,
-    stars: passed ? ((1 + extra) as 1 | 2 | 3) : 0,
+    passed: stars > 0,
+    stars,
     onTime,
     allSeated,
     seatedCount: sat.length,
     total,
     spareSeconds,
     averageMood,
-    moodFloor: flight.moodFloor,
     starSpareSeconds: flight.starSpareSeconds,
     starMood: flight.starMood,
     jams: worstJams(sim),

@@ -4,7 +4,7 @@ import { BUBBLE, CALL, CLOCK_RATE, CONFUSION, LINE_JUMP, MOOD, OUTINGS, RESTROOM
 import type { Flight, Phase, Sim } from '../sim/types.ts';
 
 type Notes<T> = Record<keyof T, string>;
-type Goals = Pick<Flight, 'departsAt' | 'moodFloor' | 'starSpareSeconds' | 'starMood'>;
+type Goals = Pick<Flight, 'departsAt' | 'starSpareSeconds' | 'starMood'>;
 
 const NOTES: {
   SECONDS: Notes<typeof SECONDS>; MOOD: Notes<typeof MOOD>; CALL: Notes<typeof CALL>; CONFUSION: Notes<typeof CONFUSION>;
@@ -81,7 +81,6 @@ const NOTES: {
   },
   GOALS: {
     departsAt: 'Departure, in seconds from the start',
-    moodFloor: 'Average mood needed to pass',
     starSpareSeconds: 'Seconds to spare for the time star',
     starMood: 'Average mood for the mood star',
   },
