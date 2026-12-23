@@ -522,6 +522,7 @@ export function createRulebookEditor(
     { className: 'rb-scroll' },
     lastTime,
     el('p', 'rb-brief', flight.brief),
+    ...(flight.notice ? [el('div', 'rb-notice', el('h2', {}, 'Gate notice'), el('p', {}, flight.notice))] : []),
     el('div', { className: 'rb-heading' }, el('h2', {}, 'Boarding order'), count),
     examples,
     note,

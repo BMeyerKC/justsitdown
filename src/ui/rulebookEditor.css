@@ -32,6 +32,8 @@
 .rb-last-time { margin-top: 14px; padding: 8px 12px; background: #fff3cc; border-left: 6px solid var(--sign); }
 
 .rb-brief { margin-top: 16px; font-size: 16px; }
+.rb-notice { margin-top: 12px; padding: 12px 14px; font-size: 16px; font-weight: 700; background: var(--sign); border: var(--line); border-radius: var(--radius); }
+.rb-notice h2 { margin-bottom: 4px; font: 400 18px/1.2 var(--display); text-transform: uppercase; }
 .rb-sign button { flex: none; }
 
 .rb-heading { display: flex; justify-content: space-between; align-items: baseline; margin: 22px 0 8px; }
