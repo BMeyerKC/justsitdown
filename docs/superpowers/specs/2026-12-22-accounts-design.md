@@ -1,6 +1,6 @@
 # Accounts: design
 
-Status: waiting for approval.
+Status: approved.
 
 ## Why
 
@@ -72,7 +72,7 @@ Google sign-in uses a popup. The sign-in address is the game's own domain, so Go
 
 For reaching the database, a function was preferred to the browser talking to Firestore: it reuses the existing checks, keeps the database closed and adds less to the download.
 
-**Same Firebase project (proposed).** brandonmeyer.me shares it. Visitors there see no change, but the two share one user list and one name in Google's window and in emails. If brandonmeyer.me ever lets signed-in people do something, it must name who, because every player would count as signed in. A separate project avoids this, but hosting, the function and the saved boardings should move with it.
+**Same Firebase project (chosen by the owner).** brandonmeyer.me shares it. Visitors there see no change, but the two share one user list and one name in Google's window and in emails. If brandonmeyer.me ever lets signed-in people do something, it must name who, because every player would count as signed in. A separate project avoids this, but hosting, the function and the saved boardings should move with it.
 
 ## Owner's setup, before the release
 
