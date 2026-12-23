@@ -494,8 +494,7 @@ export function createRulebookEditor(
     el(
       'p',
       {},
-      `Get everyone seated before departure, with an average mood of at least ${flight.moodFloor} out of 100. ` +
-        `Extra stars: ${duration(flight.starSpareSeconds)} to spare, and mood ${flight.starMood}.`,
+      `Get everyone seated. One star each for being on time, ${duration(flight.starSpareSeconds)} to spare, and an average mood of ${flight.starMood}.`,
     ),
     leave,
   );

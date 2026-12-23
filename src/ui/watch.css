@@ -11,7 +11,7 @@
 
 .bar { position: relative; height: 10px; border: 2px solid var(--ink); border-radius: 5px; background: var(--paper); }
 .bar-fill { height: 100%; border-radius: 2px; background: var(--go); }
-.bar-floor { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1.5px; background: var(--ink); }
+.bar-star { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1.5px; background: var(--ink); }
 
 #ui > .load-error {
   position: absolute;
@@ -71,8 +71,6 @@
 .hud-mood { display: flex; align-items: center; gap: 8px; }
 .hud-mood-text { width: 192px; }
 .hud-note { font-size: 12px; color: var(--ink-soft); }
-.hud-mood[data-low='true'] .hud-note { color: var(--ink); font-weight: 700; }
-.hud-mood[data-low='true'] .bar-fill { background: var(--vest); }
 
 .hud-controls { display: flex; gap: 6px; margin-left: auto; }
 .hud-controls button { padding: 9px 10px; font-size: 14px; }

@@ -27,7 +27,7 @@ Stopping a passenger in the jet bridge to inspect their bag. The player gets onl
 _Avoid_: Search, inspection
 
 **Puzzle**:
-A set flight with a goal to meet. Passing it opens the next one.
+A set flight with three stars to earn. Any star passes it and opens the next one.
 _Avoid_: Level, mission, stage
 
 **Departures Board**:

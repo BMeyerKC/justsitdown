@@ -48,7 +48,7 @@ function makeFlight(rows: number, change: Record<number, Partial<Passenger>> = {
   return {
     id: 't', name: 't', planeName: 't', crowd, seed: 1, boardingOpensAt: 10, departsAt: 100,
     world: makeWorld({ rows, left: ['A', 'B'], right: ['C', 'D'] }),
-    moodFloor: 50, starSpareSeconds: 10, starMood: 70, maxCards: 4, brief: '', bagRules: [],
+    starSpareSeconds: 10, starMood: 70, maxCards: 4, brief: '', bagRules: [],
   };
 }
 

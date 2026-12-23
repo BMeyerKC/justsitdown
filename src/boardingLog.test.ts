@@ -30,7 +30,7 @@ it('sends the rules at the start, and the same boarding with its outcome at the 
     cards: [{ who: [{ kind: 'early' }], action: { kind: 'group', group: 1 } }],
     bags: rulebook.bags, dialsChanged: false, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   });
-  const { headline: _, hint: __, onTime: ___, allSeated: ____, moodFloor: _____, starSpareSeconds: ______, starMood: _______, ...result } = recap;
+  const { headline: _, hint: __, onTime: ___, allSeated: ____, starSpareSeconds: _____, starMood: ______, ...result } = recap;
   expect(sent[1]).toEqual({ ...sent[0], id, visitId, result });
 });
 

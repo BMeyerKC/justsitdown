@@ -165,9 +165,7 @@ export interface Flight {
   seed: number;
   boardingOpensAt: number;
   departsAt: number;
-  /** Average mood (0-100) needed to pass. */
-  moodFloor: number;
-  /** Extra stars: seated by this many watch seconds before departure / average mood at least this. */
+  /** Stars beside the one for being on time: seated by this many watch seconds before departure / average mood (0-100) at least this. */
   starSpareSeconds: number;
   starMood: number;
   maxCards: number;
@@ -368,6 +366,7 @@ export interface Sim {
 // ---------- Recap ----------
 
 export interface Recap {
+  /** At least one star. */
   passed: boolean;
   stars: 0 | 1 | 2 | 3;
   onTime: boolean;
@@ -377,8 +376,7 @@ export interface Recap {
   /** Negative when late. Watch seconds. */
   spareSeconds: number;
   averageMood: number;
-  moodFloor: number;
-  /** The flight's targets for the extra stars. */
+  /** The flight's targets for the time and mood stars. */
   starSpareSeconds: number;
   starMood: number;
   /** Worst first, at most 3. text always starts with name. */
