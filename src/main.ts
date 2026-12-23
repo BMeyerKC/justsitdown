@@ -1,7 +1,7 @@
 import './ui/theme.css';
 import { version } from '../package.json';
 import { createSound } from './audio/sound.ts';
-import { createBoardingLog, postBoarding } from './boardingLog.ts';
+import { createBoardingLog, fetchScores, postBoarding, type Scores } from './boardingLog.ts';
 import { createRenderer } from './render/renderer.ts';
 import { createSim, stepSim } from './sim/engine.ts';
 import { puzzles, stressFlight } from './sim/flights.ts';
@@ -16,6 +16,7 @@ import { createHud } from './ui/hud.ts';
 import { createInspector } from './ui/inspector.ts';
 import { loadStars, withResult } from './ui/progress.ts';
 import { createRecapPanel } from './ui/recapPanel.ts';
+import { scoreGraphs } from './ui/scoreGraphs.ts';
 import { createRulebookEditor, type RulebookEditor } from './ui/rulebookEditor.ts';
 
 const stage = document.querySelector<HTMLElement>('#stage')!;
@@ -38,6 +39,8 @@ let last: Recap | null = null;
 let lastRules = '';
 /** The last recap from a different rulebook, so that watching again does not compare a boarding with itself. */
 let previous: Recap | null = null;
+/** How everyone did on this flight. Null until the server answers, and when it cannot. */
+let scores: Scores | null = null;
 
 /** What hangs over the map, in the map's own pixels: both fill the window from its top left corner. */
 const covers = () =>
@@ -98,6 +101,11 @@ function open(chosen: Flight) {
     rulebook = emptyRulebook();
     last = previous = null;
     lastRules = '';
+    scores = null;
+    // The same builds that record boardings.
+    if (log) void fetchScores(chosen).then((answer) => {
+      if (flight === chosen) scores = answer;
+    });
     editor = createRulebookEditor(ui, {
       flight,
       initial: rulebook,
@@ -170,7 +178,7 @@ function frame(now: number) {
       if (rules !== lastRules) previous = last;
       lastRules = rules;
       stars = withResult(stars, flight.id, recap.stars);
-      recapPanel.show(recap, previous, following() !== undefined);
+      recapPanel.show(recap, previous, following() !== undefined, scoreGraphs(tuned ? null : scores, recap, rulebook.cards.length));
       sound.recap(recap.passed);
       last = recap;
     }
