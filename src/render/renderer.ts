@@ -321,8 +321,8 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
     sizer.position.set((desk.x + desk.w - 0.3) * U, (desk.y - 0.3) * U);
     agent.root.position.set((desk.x - 0.2) * U, (desk.y + desk.h / 2) * U);
     overheadLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
-    board = buildBoard(next.world);
-    overheadLayer.addChild(scenery.overhead, board.view);
+    board = null; // destroyed with the layer; setSim puts up the next one
+    overheadLayer.addChild(scenery.overhead);
     canvas.setAttribute('aria-label', `${next.name}: the gate area and the plane, seen from above. ${next.crowd.length} passengers.`);
   }
 
@@ -373,7 +373,7 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
   function readTick(s: Sim) {
     ticks = Math.max(1, Math.round((s.t - lastTick) / TICK));
     lastTick = s.t;
-    board?.show(s.plan, s.calledGroup);
+    board?.show(s);
     const waiting = new Map<number, number>();
     for (const { blockedBy } of s.passengers) if (blockedBy !== null) waiting.set(blockedBy, (waiting.get(blockedBy) ?? 0) + 1);
     const risers = steppedOut(s.passengers, views.map((v) => v.seat));
@@ -721,6 +721,9 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
     setSim(next) {
       sim = next;
       if (next.flight !== flight) buildFlight(next.flight);
+      board?.view.destroy({ children: true });
+      board = buildBoard(next.flight.world, next.rulebook.bags.carryOnLimit);
+      overheadLayer.addChild(board.view);
       buildPassengers(next);
       eventsRead = 0;
       sizer.visible = next.rulebook.bags.sizer;

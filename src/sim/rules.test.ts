@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { cardReach, compileRulebook, describeCard, emptyRulebook, matches, rulebookWarnings } from './rules.ts';
+import { cardReach, carryOnsLeft, compileRulebook, describeCard, emptyRulebook, matches, rulebookWarnings } from './rules.ts';
 import { CALL, CONFUSION, MAX_GROUPS } from './tuning.ts';
 import type { CardAction, Flight, Passenger, RuleCard, Rulebook, Selector } from './types.ts';
 import { makeWorld } from './world.ts';
+
+it('counts down the carry-ons, then checks them all', () => {
+  expect([0, 11, 12].map((aboard) => carryOnsLeft(12, aboard))).toEqual(['Room for 12 carry-ons', 'Room for 1 carry-on', 'Checking all carry-ons']);
+  expect(carryOnsLeft(0, 0)).toBe('Checking all carry-ons');
+});
 
 const LETTERS = ['A', 'B', 'C', 'D']; // window, aisle, aisle, window
 
