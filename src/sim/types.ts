@@ -156,8 +156,10 @@ export interface Flight {
   id: string;
   name: string; // e.g. "Flight 218 to Omaha"
   planeName: string;
-  /** One or two sentences on who is flying and what is new, shown before the player writes the rules. */
+  /** A sentence or two that sets the scene, shown before the player writes the rules. */
   brief: string;
+  /** What is new or different on this flight. It gets its own sign, so that nobody misses it. */
+  notice?: string;
   world: World;
   crowd: Passenger[];
   seed: number;
