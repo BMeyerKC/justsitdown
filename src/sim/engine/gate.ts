@@ -25,7 +25,7 @@ export function stepGate(sim: Sim, w: Internal): void {
         joinCall(sim, w, st.id);
       } else if (st.phase === 'roaming') {
         stepOuting(sim, w, crowdAt, st.id);
-      } else if (st.phase === 'waiting' && m.gatherAt !== null && t >= m.gatherAt) {
+      } else if ((st.phase === 'waiting' || st.phase === 'entering') && m.gatherAt !== null && t >= m.gatherAt) {
         gather(sim, w, st.id);
       } else if (st.phase === 'waiting' && m.habit && m.riseAt === null && t >= m.outAt) {
         startOuting(sim, w, st.id, flight.world.spots[m.spot].way.toReversed());
@@ -100,14 +100,17 @@ export function findPlace(sim: Sim, w: Internal, i: number): void {
 
 const hoverers = ({ flight: { crowd } }: Sim): number => crowd.filter((p) => p.traits.includes('hoverer')).length;
 
-/** Leaves the chair to stand by the desk, if there is still room. */
+/** Stands by the desk instead of in a chair or on the way to one, if there is still room. */
 function gather(sim: Sim, w: Internal, i: number): void {
   const m = w.minds[i];
   m.gatherAt = null;
   const slot = Array.from({ length: GATHER.max }, (_, k) => hoverers(sim) + k).find((k) => w.minds.every((o) => o.hoverSlot !== k));
   if (slot === undefined) return;
   w.spotTaken[m.spot] = false;
-  m.way = sim.flight.world.spots[m.spot].way.toReversed();
+  const { way } = sim.flight.world.spots[m.spot];
+  const before = m.way.length - way.length; // points still to pass before the way to the chair begins
+  m.way = before > 0 ? m.way.slice(0, before) : way.slice(0, -before).reverse();
+  if (sim.passengers[i].x > roundDesk(sim).x) m.way.push(roundDesk(sim)); // and not through the line
   m.spot = -1;
   m.hoverSlot = slot;
   sim.passengers[i].phase = 'hovering';

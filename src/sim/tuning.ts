@@ -97,7 +97,7 @@ export const CALL = {
 } as const;
 /** Some of the next group stand by the desk before it is their turn, and so set off at once when it is. */
 export const GATHER = {
-  chance: 0.5,
+  chance: 0.8, // families and latecomers do not gather, so this makes about half the group
   within: 6, // seconds after the call before theirs
   max: 12, // as many as fit beside the desk
 } as const;
