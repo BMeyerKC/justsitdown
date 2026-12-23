@@ -1,6 +1,7 @@
 // Everything that never moves, drawn once per flight. World metres in, art units out.
 import { Container, Graphics, Text } from 'pixi.js';
 import type { Bin, Point, Rect, Sim, World } from '../sim/types.ts';
+import { carryOnsLeft } from '../sim/rules.ts';
 import { COLORS, INK, U } from './art.ts';
 
 const WALL = { width: 6, color: INK, join: 'round' } as const;
@@ -312,10 +313,11 @@ const LABEL_PX = 11;
 /** Planes longer than this are drawn so small that the board needs bigger text. */
 const LONG_WORLD = 35;
 
-/** The display beside the jet bridge, outside where nobody walks, that names the group being called. */
-export function buildBoard(world: World): { view: Container; area: Rect; show(plan: Sim['plan'], called: number): void } {
+/** The display beside the jet bridge, outside where nobody walks, that names the group being called and counts down the `limit` on carry-ons. */
+export function buildBoard(world: World, limit: number | null): { view: Container; area: Rect; show(sim: Sim): void } {
   const long = world.width > LONG_WORLD;
-  const { w, h, pad, bar } = long ? { w: 10, h: 1.65, pad: 0.2, bar: 0.68 } : { w: 4.6, h: 1.65, pad: 0.16, bar: 0.42 };
+  const { w, pad, bar, bagRow } = long ? { w: 10, pad: 0.2, bar: 0.68, bagRow: 0.6 } : { w: 4.6, pad: 0.16, bar: 0.42, bagRow: 0.32 };
+  const h = 1.65 + (limit === null ? 0 : bagRow);
   const { gate, lounge, bridgeWidth } = world;
   const frame = new Graphics()
     .roundRect(0, 0, w * U, h * U, 0.12 * U).fill(INK).stroke({ ...WALL, color: COLORS.metal })
@@ -329,8 +331,9 @@ export function buildBoard(world: World): { view: Container; area: Rect; show(pl
   const status = long ? text('B612', '700', 0.5, INK, pad, 0.42) : text('B612', '700', 0.26, INK, w - pad, 0.29, 1);
   const group = text('B612 Mono', '700', long ? 0.75 : 0.4, '#ffc72c', w / 2, long ? 1.18 : 0.86, 0.5);
   const next = long ? text('B612', '700', 0.5, INK, w - pad, 0.42, 1) : text('B612 Mono', '700', 0.25, '#ffffff', w / 2, 1.35, 0.5);
+  const bags = text('B612 Mono', '700', long ? 0.5 : 0.25, '#ffffff', w / 2, long ? 1.88 : 1.67, 0.5);
   title.text = long ? '' : 'GATE 4';
-  const view = new Container({ children: [frame, title, status, group, next] });
+  const view = new Container({ children: [frame, title, status, group, next, bags] });
   view.scale.y = -1;
   const boardX = Math.max(gate.x, world.route[2].x) + bridgeWidth / 2 + 0.3;
   const boardTop = lounge.y + lounge.h + 0.22 + h;
@@ -338,12 +341,15 @@ export function buildBoard(world: World): { view: Container; area: Rect; show(pl
   return {
     view,
     area: { x: boardX, y: boardTop, w, h },
-    show({ groups }, called) {
+    show({ plan: { groups }, calledGroup: called, carryOnsAboard }) {
       status.text = called < 0 ? 'Opens soon' : 'Now boarding';
       group.text = called < 0 ? 'PLEASE WAIT' : groups[called].label.toUpperCase();
       const after = groups[called + 1];
       // With one group there is no order to show yet. On the rules screen there is always one, whatever the cards say.
       next.text = after && groups.length > 1 ? `Next: ${after.label}` : called < 0 ? '' : 'Last group';
+      if (limit === null) return;
+      bags.text = carryOnsLeft(limit, carryOnsAboard);
+      bags.style.fill = carryOnsAboard < limit ? '#ffffff' : '#ffc72c';
     },
   };
 }

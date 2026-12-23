@@ -474,7 +474,7 @@ function stepDesk(sim: Sim, w: Internal): void {
     return;
   }
   const { carryOnLimit, sizer } = rulebook.bags;
-  if (bag && ((sizer && bag.size === 3) || (carryOnLimit !== null && w.carryOnsAboard >= carryOnLimit))) {
+  if (bag && ((sizer && bag.size === 3) || (carryOnLimit !== null && sim.carryOnsAboard >= carryOnLimit))) {
     st.carrying = false;
     st.bag = 'hold';
     m.desk = 'tag';
@@ -486,7 +486,7 @@ function stepDesk(sim: Sim, w: Internal): void {
     return;
   }
 
-  if (bag) w.carryOnsAboard++;
+  if (bag) sim.carryOnsAboard++;
   st.scannedAt = t;
   emit(sim, 'scanned', i);
   if (!m.cut) annoyPassedOver(sim, w, i);

@@ -94,7 +94,6 @@ export interface Internal {
   cutAt: number;
   cutRoom: number;
   callDoneAt: number;
-  carryOnsAboard: number;
   /** Everyone on the route this tick. */
   lane: number[];
   /** How far the last person has got into the bridge. The desk waits for them to clear it. */

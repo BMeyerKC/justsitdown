@@ -210,6 +210,12 @@ export function describeCard({ who, action }: Omit<RuleCard, 'id'>): string {
   return `${subject[0].toUpperCase()}${subject.slice(1)} ${verb} ${when}`;
 }
 
+/** What the gate board says about the carry-on limit. */
+export function carryOnsLeft(limit: number, aboard: number): string {
+  const left = limit - aboard;
+  return left > 0 ? `Room for ${left} carry-on${left === 1 ? '' : 's'}` : 'Checking all carry-ons';
+}
+
 export function bagsText({ sizer, carryOnLimit, ownRowOnly }: BagRules): string {
   const rules = [sizer && 'measured', carryOnLimit !== null && `limit ${carryOnLimit}`, ownRowOnly && 'own row only'];
   return `Bags: ${rules.filter(Boolean).join(', ') || 'no rules set'}`;

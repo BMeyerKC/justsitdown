@@ -347,6 +347,8 @@ export interface Sim {
   plan: BoardingPlan;
   t: number;
   passengers: PassengerState[]; // index = passenger id
+  /** Carry-ons let past the desk, which is what the carry-on limit counts. */
+  carryOnsAboard: number;
   /** Used capacity per world.bins index. Space is claimed when a bin is chosen, a moment before the bag is in it. */
   binUsed: number[];
   /** Index into plan.groups of the latest group called, -1 before boarding opens. */

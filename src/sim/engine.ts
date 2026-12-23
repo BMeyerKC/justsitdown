@@ -95,7 +95,6 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
     cutAt: -1,
     cutRoom: 0,
     callDoneAt: 0,
-    carryOnsAboard: 0,
     lane: [],
     tailS: Infinity,
     restroomUser: world.restrooms.map(() => -1),
@@ -114,6 +113,7 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
     rulebook,
     plan,
     t: 0,
+    carryOnsAboard: 0,
     passengers: crowd.map((p) => ({
       id: p.id,
       phase: 'away',
