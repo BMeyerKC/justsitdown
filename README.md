@@ -68,8 +68,8 @@ firebase deploy --only functions:justsitdown
 
 Accounts need this once, in the [Firebase console](https://console.firebase.google.com):
 
-1. Project settings: add a web app and link it to the `justsitdown` Hosting site. The game reads its settings from there. Set the public-facing name, which players see in emails.
-2. Authentication, Sign-in method: turn on Email/Password and Google.
+1. Project settings: add a web app and link it to the `justsitdown` Hosting site. The game reads its settings from there.
+2. Authentication, Sign-in method: turn on Email/Password and Google. Google asks for a public-facing name and a support email. Players can see both.
 3. Authentication, Settings: add `justsitdown.brandonmeyer.me` and `justsitdown.web.app` to the authorized domains. Require passwords of at least 8 characters.
 4. In the [Google Cloud console](https://console.cloud.google.com/apis/credentials), open the web client that Firebase made and add `https://justsitdown.brandonmeyer.me/__/auth/handler` and `https://justsitdown.web.app/__/auth/handler` to its redirect addresses.
 
