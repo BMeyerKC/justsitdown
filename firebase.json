@@ -5,7 +5,8 @@
     "predeploy": "npm run build",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "rewrites": [
-      { "source": "/api/boardings", "function": { "functionId": "boardings", "region": "us-central1" } }
+      { "source": "/api/boardings", "function": { "functionId": "boardings", "region": "us-central1" } },
+      { "source": "/api/progress", "function": { "functionId": "progress", "region": "us-central1" } }
     ],
     "headers": [
       {

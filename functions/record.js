@@ -7,10 +7,11 @@ const text = (max) => (v) => typeof v === 'string' && v.length <= max;
 const matching = (pattern) => (v) => typeof v === 'string' && pattern.test(v);
 const oneOf = (...values) => (v) => values.includes(v);
 const list = (min, max, item) => (v) => Array.isArray(v) && v.length >= min && v.length <= max && v.every(item);
+export const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 /** An object with exactly these fields. */
 const shape = (fields) => {
   const keys = Object.keys(fields);
-  return (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
+  return (v) => isObject(v)
     && Object.keys(v).length === keys.length && keys.every((key) => Object.hasOwn(v, key) && fields[key](v[key]));
 };
 const anyOf = (...checks) => (v) => checks.some((check) => check(v));
@@ -30,15 +31,21 @@ const selector = anyOf(
   shape({ kind: oneOf('bag'), bag: oneOf('none', 'any', 'big') }),
 );
 const action = anyOf(shape({ kind: oneOf('first', 'last') }), shape({ kind: oneOf('group'), group: typed }));
+export const flightId = matching(/^[\w-]{1,30}$/);
+const cards = list(0, 10, shape({ who: list(1, 2, selector), action }));
+const bags = shape({ sizer: bool, carryOnLimit: typed, ownRowOnly: bool });
+
+/** A rulebook in a player's saved progress. `at` is when they last boarded with it. */
+export const savedRules = shape({ cards, bags, at: number });
 
 const start = {
   id: uuid,
   visitId: uuid,
   version: matching(/^[\w.+-]{1,30}$/),
-  flight: matching(/^[\w-]{1,30}$/),
+  flight: flightId,
   seed: number,
-  cards: list(0, 10, shape({ who: list(1, 2, selector), action })),
-  bags: shape({ sizer: bool, carryOnLimit: typed, ownRowOnly: bool }),
+  cards,
+  bags,
   dialsChanged: bool,
   timeZone: text(60),
 };
