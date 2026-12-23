@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.0](https://github.com/BMeyerKC/justsitdown/compare/v0.6.0...v0.7.0) (2026-12-23)
+
+
+### Features
+
+* add music and sound effects ([#64](https://github.com/BMeyerKC/justsitdown/issues/64)) ([8b9d914](https://github.com/BMeyerKC/justsitdown/commit/8b9d9143e2de6a49a61b4bcc5aca4ee8f0fce51e))
+* put restrooms where real planes have them ([#62](https://github.com/BMeyerKC/justsitdown/issues/62)) ([56a671a](https://github.com/BMeyerKC/justsitdown/commit/56a671a901c079b03546d1e28d0fc4faaa64e3e4))
+
+
+### Bug Fixes
+
+* keep the map readable and clear of the panels ([#59](https://github.com/BMeyerKC/justsitdown/issues/59)) ([ed98858](https://github.com/BMeyerKC/justsitdown/commit/ed9885802a29641139a5c79fd793dc88b1bf5724))
+
 ## [0.6.0](https://github.com/BMeyerKC/justsitdown/compare/v0.5.0...v0.6.0) (2026-12-22)
 
 
