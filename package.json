@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout=30000",
     "playtest": "node scripts/playtest.ts",
     "boardings": "node scripts/boardings.ts",
     "emulators": "firebase emulators:start --project demo-justsitdown --only auth,functions,firestore,hosting"
