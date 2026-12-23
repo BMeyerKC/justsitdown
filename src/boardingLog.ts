@@ -1,4 +1,4 @@
-// Tells the server about each boarding: the rules when it starts and the outcome when it ends. See "What the game records" in README.md.
+// Tells the server about each boarding: the rules when it starts and the outcome when it ends. Also asks how everyone did. See "What the game records" in README.md.
 import type { Flight, Recap, Rulebook } from './sim/types.ts';
 
 /** `send` gets one boarding as JSON. Nothing that goes wrong here may disturb play. */
@@ -39,4 +39,23 @@ export function createBoardingLog(version: string, send: (body: string) => void)
 /** `keepalive` lets the request finish when the player leaves the page. */
 export function postBoarding(body: string): void {
   fetch('/api/boardings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+}
+
+/** How many visits reached each whole number, counting each visit's best. From functions/scores.js. */
+export interface Scores {
+  /** Whole watch seconds to spare, rounded down. Negative when late. */
+  time: Record<string, number>;
+  mood: Record<string, number>;
+  /** Boardings that passed only. */
+  cards: Record<string, number>;
+}
+
+/** How everyone did on this flight, or null when the server cannot say. */
+export async function fetchScores({ id, seed }: Flight): Promise<Scores | null> {
+  try {
+    const response = await fetch(`/api/boardings?flight=${id}&seed=${seed}`);
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
 }

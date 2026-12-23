@@ -4,8 +4,8 @@ import { el, svg } from './dom.ts';
 import { createFace } from './hud.ts';
 
 export interface RecapPanel {
-  /** `previous` is the result to compare with, from a different rulebook. `hasNext` says whether another flight follows this one. */
-  show(recap: Recap, previous: Recap | null, hasNext: boolean): void;
+  /** `previous` is the result to compare with, from a different rulebook. `hasNext` says whether another flight follows this one. `graphs` compare it with everyone else's. */
+  show(recap: Recap, previous: Recap | null, hasNext: boolean, graphs: HTMLElement[]): void;
   hide(): void;
 }
 
@@ -70,6 +70,8 @@ export function createRecapPanel(
   const headline = el('p', 'recap-headline');
   headline.id = 'recap-headline';
   const numbers = el('ul', 'recap-numbers');
+  const scores = el('div', 'recap-scores');
+  const scoresNote = el('p', 'recap-scores-note', 'Best result of each visit. The dashed line is the star target.');
   const jams = el('ol', 'recap-jams');
   const noJams = el('p', '', 'Nothing much. Suspicious.');
   const face = createFace();
@@ -80,7 +82,7 @@ export function createRecapPanel(
 
   const body = el('div', 'recap-body');
   body.append(
-    headline, numbers, hint,
+    headline, numbers, scores, scoresNote, hint,
     el('h3', '', 'What held things up'), jams, noJams,
     el('h3', '', 'Angriest passenger'), angriest,
   );
@@ -110,7 +112,7 @@ export function createRecapPanel(
   const stage = document.getElementById('stage');
 
   return {
-    show(recap, previous, hasNext) {
+    show(recap, previous, hasNext, graphs) {
       dialog.dataset.passed = String(recap.passed);
       title.textContent = recap.passed ? 'Passed' : 'Not passed';
       stars.replaceChildren(...starRow(recap.stars));
@@ -127,6 +129,8 @@ export function createRecapPanel(
           return item;
         }),
       );
+      scores.replaceChildren(...graphs);
+      scores.hidden = scoresNote.hidden = graphs.length === 0;
       jams.replaceChildren(...recap.jams.map((j) => el('li', '', ...named(j))));
       jams.hidden = recap.jams.length === 0;
       noJams.hidden = !jams.hidden;

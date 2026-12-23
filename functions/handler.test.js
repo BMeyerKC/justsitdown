@@ -25,7 +25,7 @@ describe('the handler', () => {
   beforeEach(() => void save.mockReset());
 
   it.each([
-    ['a GET', { method: 'GET' }, 405],
+    ['a DELETE', { method: 'DELETE' }, 405],
     ['more than 8 KB', { size: 8193 }, 413],
     ['a record it does not know', { body: { ...start, ip: '1.2.3.4' } }, 400],
   ])('refuses %s', async (_, request, status) => {
@@ -53,6 +53,41 @@ it('leaves a trace of a refused record, without its contents', async () => {
   await send(createHandler(vi.fn()), { body: { ...start, ip: '1.2.3.4' } });
   expect(log.mock.calls).toEqual([['Refused a boarding that functions/record.js does not know']]);
   log.mockRestore();
+});
+
+describe('asking for scores', () => {
+  const counts = { time: { 5: 1 }, mood: {}, cards: {} };
+  async function ask(query, scores = vi.fn().mockResolvedValue(counts)) {
+    const answer = { headers: {}, status: 200 };
+    const res = {
+      set: (name, value) => ((answer.headers[name] = value), res), status: (code) => ((answer.status = code), res),
+      json: (body) => ((answer.body = body), res), end: () => res,
+    };
+    await createHandler(vi.fn(), scores)({ method: 'GET', query }, res);
+    return { ...answer, scores };
+  }
+
+  it('answers with the counts, to be kept for an hour', async () => {
+    const { scores, ...answer } = await ask({ flight: 'first', seed: '267' });
+    expect(answer).toEqual({ status: 200, headers: { 'Cache-Control': 'public, max-age=3600' }, body: counts });
+    expect(scores).toHaveBeenCalledExactlyOnceWith('first', 267);
+  });
+
+  it.each([
+    {}, { flight: 'first' }, { flight: 'first', seed: '' }, { flight: 'first', seed: 'x' },
+    { flight: 'a/b', seed: '1' }, { flight: ['first'], seed: '1' }, { flight: 'first', seed: ['1'] },
+  ])('refuses %j', async (query) => {
+    const { status, scores } = await ask(query);
+    expect(status).toBe(400);
+    expect(scores).not.toHaveBeenCalled();
+  });
+
+  it('answers 500 when reading fails, and lets nobody keep it', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { status, headers } = await ask({ flight: 'first', seed: '1' }, vi.fn().mockRejectedValue(new Error('offline')));
+    expect([status, headers]).toEqual([500, {}]);
+    log.mockRestore();
+  });
 });
 
 describe('saving', () => {

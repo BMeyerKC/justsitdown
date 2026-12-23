@@ -38,9 +38,11 @@ The live game saves each boarding, to see which rulebooks people invent and whet
 - the time, the game version, the player's country and their browser's time zone
 - a random ID that links the boardings of one visit and is gone when the page closes
 
+The recap uses them to show how a boarding compares with everyone else's. It gets only totals, never a single boarding.
+
 It saves no names or IP addresses with them. Google, which hosts the game, keeps its own request logs for a short time, and those can include IP addresses. `npm run dev` records nothing.
 
-`functions` holds the Firebase function that checks and saves boardings. A new kind of card or bag rule must be added to `functions/record.js` too, or boardings that use it are not saved. Deploy it before the release that needs it:
+`functions` holds the Firebase function that checks and saves boardings, and adds them up for the recap. A new kind of card or bag rule must be added to `functions/record.js` too, or boardings that use it are not saved. Deploy it before the release that needs it:
 
 ```sh
 npm ci --prefix functions

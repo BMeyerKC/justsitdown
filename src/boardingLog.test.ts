@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { createBoardingLog } from './boardingLog.ts';
+import { createBoardingLog, fetchScores } from './boardingLog.ts';
 import { createSim, runToEnd } from './sim/engine.ts';
 import { firstFlight } from './sim/flights.ts';
 import { buildRecap } from './sim/recap.ts';
@@ -69,4 +69,21 @@ it('never disturbs play', () => {
   log.started(flight, rulebook, false);
   log.finished(recap, false);
   expect(sent).toEqual([]);
+});
+
+it('asks for the scores of one flight and crowd', async () => {
+  const scores = { time: { 5: 1 }, mood: {}, cards: {} };
+  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => scores });
+  vi.stubGlobal('fetch', fetch);
+  expect(await fetchScores(flight)).toEqual(scores);
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(`/api/boardings?flight=first&seed=${flight.seed}`);
+});
+
+it.each([
+  ['the server refuses', async () => ({ ok: false })],
+  ['the answer is a web page', async () => ({ ok: true, json: () => Promise.reject(new SyntaxError()) })],
+  ['there is no connection', () => Promise.reject(new TypeError())],
+])('has no scores when %s', async (_, fetch) => {
+  vi.stubGlobal('fetch', fetch);
+  expect(await fetchScores(flight)).toBeNull();
 });
