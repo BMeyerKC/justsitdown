@@ -98,7 +98,7 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
     carryOnsAboard: 0,
     lane: [],
     tailS: Infinity,
-    restroomUser: world.paths.map(() => -1),
+    restroomUser: world.restrooms.map(() => -1),
     jamIndex: new Map(),
     bubbleEnds: [],
     said: {},
@@ -129,6 +129,7 @@ export function createSim(flight: Flight, rulebook: Rulebook): Sim {
       bagBin: null,
       s: null,
       blockedBy: null,
+      restroom: null,
       outing: null,
       cup: p.traits.includes('restroomRunner'), // a clue for whoever pays attention
       bubble: null,

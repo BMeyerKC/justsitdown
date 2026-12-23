@@ -122,9 +122,10 @@ export function buildScenery(world: World): { ground: Container; overhead: Graph
     box(cabin.x, cabin.y, doorX - cabin.x - 0.63, cabin.h, 0.2).fill('#def2e9').stroke(LINE);
     box(doorX - 0.65, cabin.y, 1.3, world.aisles[1].aisleY - cabin.y, 0).fill('#d3e2e4');
   }
-  for (const { aisleY, restroom, index } of world.aisles) {
-    box(aisleX, aisleY - 0.32, restroom.x + restroom.w - aisleX, 0.64, 0.1).fill('#d3e2e4');
-    for (let x = aisleX + 0.2; x < restroom.x; x += 0.5) {
+  for (const { aisleY, route } of world.aisles) {
+    const end = route[route.length - 1].x;
+    box(aisleX, aisleY - 0.32, end + 0.6 - aisleX, 0.64, 0.1).fill('#d3e2e4');
+    for (let x = aisleX + 0.2; x < end - 0.5; x += 0.5) {
       box(x, aisleY - 0.35, 0.16, 0.05);
       box(x, aisleY + 0.3, 0.16, 0.05);
     }
@@ -136,18 +137,15 @@ export function buildScenery(world: World): { ground: Container; overhead: Graph
         poly([x + dir * 0.3, aisleY], [x - dir * 0.1, aisleY - 0.22], [x - dir * 0.1, aisleY + 0.22]).fill(INK);
       }
     }
-    if (index === 0) {
-      // Galley opposite the restroom.
-      const galleyH = aisleY - world.aisleWidth / 2 - cabin.y;
-      box(restroom.x, cabin.y, restroom.w, galleyH, 0.08).fill('#aebfcb').stroke(LINE);
-      for (const y of [0.3, 0.72]) box(restroom.x + 0.2, cabin.y + galleyH * y - 0.12, restroom.w - 0.4, 0.24, 0.05);
-      g.fill('#8fa3b2');
-    }
-
   }
-  for (const { restroom } of world.paths) {
-    box(restroom.x, restroom.y, restroom.w, restroom.h, 0.08).fill('#d9eff3').stroke(LINE);
-    const loo = { x: restroom.x + restroom.w / 2, y: restroom.y + restroom.h - 0.32 };
+  for (const { x, y, w, h } of world.galleys) {
+    box(x, y, w, h, 0.08).fill('#aebfcb').stroke(LINE);
+    for (const shelf of [0.3, 0.72]) box(x + 0.2, y + h * shelf - 0.12, w - 0.4, 0.24, 0.05);
+    g.fill('#8fa3b2');
+  }
+  for (const { area } of world.restrooms) {
+    box(area.x, area.y, area.w, area.h, 0.08).fill('#d9eff3').stroke(LINE);
+    const loo = { x: area.x + area.w / 2, y: area.y + area.h - 0.32 };
     box(loo.x - 0.24, loo.y + 0.1, 0.48, 0.18, 0.05).fill('#ffffff').stroke(LINE);
     g.ellipse(loo.x * U, loo.y * U, 19, 23).fill('#ffffff').stroke(LINE);
     g.ellipse(loo.x * U, loo.y * U, 9, 12).fill(COLORS.glass);

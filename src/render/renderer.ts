@@ -310,11 +310,11 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
       }),
     );
 
-    const { desk, paths } = next.world;
+    const { desk, restrooms } = next.world;
     lamps.forEach((lamp) => lamp.destroy());
-    lamps = paths.map(({ restroom }) => {
+    lamps = restrooms.map(({ area }) => {
       const lamp = sprite(art.lampFree);
-      lamp.position.set((restroom.x + restroom.w - 0.18) * U, (restroom.y + 0.18) * U);
+      lamp.position.set((area.x + area.w - 0.18) * U, (area.y + 0.18) * U);
       lamp.scale.set(0.9);
       return propLayer.addChild(lamp);
     });
@@ -420,7 +420,7 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
     // The newcomer owns the timer, but their seatmates are the ones standing up.
     for (const { forId } of risers.values()) views[forId].timerId = null;
     lamps.forEach((lamp, index) => {
-      const occupied = s.passengers.some((ps) => ps.phase === 'inRestroom' && views[ps.id].seat.aisle.index === index);
+      const occupied = s.passengers.some((ps) => ps.phase === 'inRestroom' && ps.restroom === index);
       lamp.texture = occupied ? art.lampBusy : art.lampFree;
     });
     holdHands(agent, s.passengers.some((ps) => ps.phase === 'atDesk') ? 26 : 6, 10);

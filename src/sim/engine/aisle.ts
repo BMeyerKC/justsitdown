@@ -2,11 +2,12 @@
 //
 // Why this cannot deadlock: people only wait for someone ahead in their own lane or for a gap in the lane they want.
 // The backward lane holds only people walking to a goal, plus whoever is handing over a bag, so it always drains.
-// The forward lane is held up only by timers, by the restroom (a timer), or by those waits for the backward lane.
+// The forward lane is held up only by timers or by those waits for the backward lane. People waiting for a restroom
+// stand aside in neither lane, and whoever comes out never has to wait for them.
 import { airlineMinutes } from '../clock.ts';
 import { pointAt } from '../geometry.ts';
 import { BODY_GAP, CLEAR_OF_AISLE, CLEAR_RUN_LOSS, MOOD, SECONDS, SIDE_BY_SIDE, SIDE_STEP, SQUEEZE_SPEED, TICK } from '../tuning.ts';
-import type { Aisle, JamCause, Sim } from '../types.ts';
+import type { Aisle, JamCause, Restroom, Sim } from '../types.ts';
 import type { Line } from '../voice.ts';
 import { rowsAway } from '../world.ts';
 import { charge, cheer, emit, EPS, feel, type Internal, type Mind, moveBody, roll, speak, startTimer } from './state.ts';
@@ -33,7 +34,8 @@ export function stepAisle(sim: Sim, w: Internal): void {
     sim.passengers[i].blockedBy = null;
   }
   moveLane(sim, w, back, [...forward, ...tucked], []);
-  moveLane(sim, w, forward, [...back, ...tucked], tucked);
+  moveLane(sim, w, forward, [...back, ...tucked], tucked.filter((i) => w.minds[i].want === 1));
+  for (const i of tucked) if (atRestroomDoor(sim, w, i)) blame(w, w.minds[i], w.restroomUser[sim.passengers[i].restroom!], 1);
   settleBlame(sim, w, forward);
   for (const i of w.lane) {
     // People waiting to step out at the same place are drawn in a row, not in a pile.
@@ -54,6 +56,11 @@ function travel(sim: Sim, m: Mind, i: number, goal: number): void {
   if (Math.abs(goal - at(sim, i)) > EPS) m.want = goal > at(sim, i) ? 1 : -1;
 }
 
+function atRestroomDoor(sim: Sim, w: Internal, i: number): boolean {
+  const m = w.minds[i];
+  return sim.passengers[i].phase === 'toRestroom' && !m.inSeat && Math.abs(at(sim, i) - m.goal) <= EPS;
+}
+
 // Routes share the bridge and the cross-aisle until the first of their turns.
 function sharesLane(sim: Sim, w: Internal, i: number, j: number) {
   const a = w.seatOf[i].aisle;
@@ -71,13 +78,26 @@ function act(sim: Sim, w: Internal, i: number): void {
   const m = w.minds[i];
   const st = sim.passengers[i];
   if (sim.t < st.busyUntil || st.phase === 'sitting') return;
+  if (atRestroomDoor(sim, w, i)) {
+    if (w.restroomUser[st.restroom!] >= 0) {
+      m.dir = 0; // let others by
+      m.want = -1;
+      return;
+    }
+    w.restroomUser[st.restroom!] = i;
+    st.phase = 'inRestroom';
+    st.s = null;
+    st.blockedBy = null;
+    startTimer(st, sim.t, SECONDS.restroom);
+    return;
+  }
   if (m.dir !== m.want) {
     if (!hasGap(sim, w, i, m.want, at(sim, i))) return;
     m.dir = m.want;
     if (st.phase === 'handingBag') st.phase = 'walking';
   }
   if (Math.abs(at(sim, i) - m.goal) > EPS) return;
-  if (m.dir === -1 && st.phase !== 'bagToDoor' && st.phase !== 'handingBag') {
+  if (m.dir === -1 && st.phase !== 'bagToDoor' && st.phase !== 'handingBag' && st.phase !== 'toRestroom') {
     m.dir = 0; // step aside until there is room to stand in the aisle
     m.want = 1;
     return;
@@ -108,18 +128,10 @@ function act(sim: Sim, w: Internal, i: number): void {
       travel(sim, m, i, ownRowS(sim, w, i));
       break;
     case 'toRestroom':
-      if (m.inSeat) {
-        // Within SIDE_STEP is enough: someone squeezing past pushes them off the centre line.
-        if (Math.abs(st.y - w.seatOf[i].aisle.aisleY) > SIDE_STEP + 0.05) return;
-        m.inSeat = false;
-        travel(sim, m, i, w.seatOf[i].aisle.restroomS);
-      } else if (w.restroomUser[w.seatOf[i].aisle.index] < 0) {
-        w.restroomUser[w.seatOf[i].aisle.index] = i;
-        st.phase = 'inRestroom';
-        st.s = null;
-        st.blockedBy = null;
-        startTimer(st, sim.t, SECONDS.restroom);
-      }
+      // Within SIDE_STEP is enough: someone squeezing past pushes them off the centre line.
+      if (Math.abs(st.y - w.seatOf[i].aisle.aisleY) > SIDE_STEP + 0.05) return;
+      m.inSeat = false;
+      travel(sim, m, i, sim.flight.world.restrooms[st.restroom!].s);
       break;
     case 'shuffling':
       st.phase = 'sitting';
@@ -144,7 +156,7 @@ function settleIn(sim: Sim, w: Internal, i: number): void {
     emit(sim, 'folding', i);
     speak(sim, w, i, 'folding');
   } else if (m.needsRestroom && m.goesFirst && tryStartRestroomTrip(sim, w, i)) {
-    travel(sim, m, i, w.seatOf[i].aisle.restroomS);
+    travel(sim, m, i, sim.flight.world.restrooms[st.restroom!].s);
   } else {
     const blockers = seatmatesInTheWay(sim, w, i);
     if (blockers.length === 0) {
@@ -337,33 +349,46 @@ function stepSeated(sim: Sim, w: Internal, i: number): void {
   st.s = ownRowS(sim, w, i);
   m.goal = st.s;
   m.dir = 0;
-  m.want = 1;
+  m.want = sim.flight.world.restrooms[st.restroom!].s > st.s ? 1 : -1;
   for (const j of seatmatesInTheWay(sim, w, i)) feel(sim, w, j, 'climbedOver', MOOD.climbedOver);
+}
+
+/** The restroom on their own aisle, in their own cabin, that they can use soonest, or null when the plane has none. */
+function pickRestroom(sim: Sim, w: Internal, i: number): number | null {
+  const own = ownRowS(sim, w, i);
+  const wait = ({ index, s }: Restroom) => {
+    const ahead = sim.passengers.filter((o) => o.restroom === index && (o.phase === 'toRestroom' || o.phase === 'inRestroom')).length;
+    return Math.abs(s - own) / w.minds[i].speed + ahead * SECONDS.restroom;
+  };
+  return [...w.seatOf[i].aisle.restrooms].sort((a, b) => wait(a) - wait(b))[0]?.index ?? null;
 }
 
 function tryStartRestroomTrip(sim: Sim, w: Internal, i: number): boolean {
   w.minds[i].needsRestroom = false;
-  if (airlineMinutes(sim.flight.departsAt - sim.t) + EPS < 5) {
+  const restroom = pickRestroom(sim, w, i);
+  if (restroom === null || airlineMinutes(sim.flight.departsAt - sim.t) + EPS < 5) {
     feel(sim, w, i, 'holdingIt', MOOD.holdingIt);
     return false;
   }
   sim.passengers[i].phase = 'toRestroom';
+  sim.passengers[i].restroom = restroom;
   emit(sim, 'restroom', i);
   speak(sim, w, i, 'restroom');
   return true;
 }
 
 function stepRestroom(sim: Sim, w: Internal, i: number): void {
-  const { restroom, restroomS } = w.seatOf[i].aisle;
   const m = w.minds[i];
   const st = sim.passengers[i];
-  moveBody(st, restroom.x + restroom.w / 2, restroom.y + restroom.h / 2, m.speed);
-  if (sim.t < st.busyUntil || !hasGap(sim, w, i, -1, restroomS)) return;
-  w.restroomUser[w.seatOf[i].aisle.index] = -1;
+  const { index, s, area } = sim.flight.world.restrooms[st.restroom!];
+  moveBody(st, area.x + area.w / 2, area.y + area.h / 2, m.speed);
+  const behind = s > ownRowS(sim, w, i);
+  if (sim.t < st.busyUntil || (behind && !hasGap(sim, w, i, -1, s))) return;
+  w.restroomUser[index] = -1;
   st.phase = 'walking';
-  st.s = restroomS;
+  st.s = s;
   m.errand = 'restroom';
-  m.dir = -1;
+  m.dir = behind ? -1 : 0; // going with the flow, they stand aside until it leaves a gap
   travel(sim, m, i, ownRowS(sim, w, i));
 }
 
@@ -407,8 +432,6 @@ function moveLane(sim: Sim, w: Internal, lane: number[], toSqueezePast: number[]
       if (limit - pos >= wish) holder = m.dir === 1 ? passing : -1;
       if (holder >= 0) blame(w, m, holder, 1 - step / free);
       if (m.lost > 0.5) st.blockedBy = m.head;
-    } else if (st.phase === 'toRestroom' && !m.inSeat && w.restroomUser[w.seatOf[i].aisle.index] >= 0) {
-      blame(w, m, w.restroomUser[w.seatOf[i].aisle.index], 1);
     }
     leaders.set(w.seatOf[i].aisle, i);
   }

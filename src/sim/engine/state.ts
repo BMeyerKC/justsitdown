@@ -99,6 +99,7 @@ export interface Internal {
   lane: number[];
   /** How far the last person has got into the bridge. The desk waits for them to clear it. */
   tailS: number;
+  /** Who is in each restroom, or -1. */
   restroomUser: number[];
   jamIndex: Map<string, number>;
   bubbleEnds: number[];

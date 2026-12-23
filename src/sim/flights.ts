@@ -16,7 +16,7 @@ function makeFlight(planeName: string, config: PlaneConfig, arrivalsUntil: numbe
 
 function commuter(details: Details, arrivalsUntil: number, mix: Partial<CrowdMix>): Flight {
   return makeFlight('Beechcrate 1900', {
-    rows: 7, left: ['A'], right: ['B', 'C'], lastRowLeftOnly: true,
+    rows: 7, left: ['A'], right: ['B', 'C'], lastRowLeftOnly: true, restrooms: {},
   }, arrivalsUntil, details, mix);
 }
 
@@ -96,16 +96,16 @@ export const holidayFlight = (seed = 73): Flight => regional({
 }, { families: 4, couples: 5, frequentFlyer: 3, binHog: 4, sneakyBag: 3, obviouslyBigBag: 2, carryOns: 46, largeBags: 26 });
 
 const shuttleFlight = (seed = 82) => makeFlight('Embraer E175', {
-  rows: 20, left: ['A', 'B'], right: ['C', 'D'],
+  rows: 20, left: ['A', 'B'], right: ['C', 'D'], restrooms: { 0: ['left'], 20: ['left'] },
 }, 240, {
   id: 'shuttle', name: 'Flight 80 to Chicago', seed,
   brief: 'Twenty rows of commuters. The early birds have already claimed every chair near the gate.',
-  departsAt: 208, moodFloor: 71, starSpareSeconds: 6, starMood: 80,
+  departsAt: 207, moodFloor: 71, starSpareSeconds: 6, starMood: 80,
   maxCards: 5, bagRules: ALL_BAG_RULES,
 }, { frequentFlyer: 14, families: 1 });
 
 const coastFlight = (seed = 220) => makeFlight('Airbus A220', {
-  rows: 24, left: ['A', 'B'], right: ['C', 'D', 'E'],
+  rows: 24, left: ['A', 'B'], right: ['C', 'D', 'E'], restrooms: { 0: ['left'], 24: ['left', 'right'] },
 }, 340, {
   id: 'coast', name: 'Flight 220 to Seattle', seed,
   brief: 'Two seats on the left, three on the right. Now the middle seats can get in the way, too.',
@@ -114,25 +114,27 @@ const coastFlight = (seed = 220) => makeFlight('Airbus A220', {
 }, { couples: 6, folder: 4 });
 
 const islandFlight = (seed = 1) => makeFlight('Boeing 737-800', {
-  rows: 29, left: ['A', 'B', 'C'], right: ['D', 'E', 'F'],
+  rows: 29, left: ['A', 'B', 'C'], right: ['D', 'E', 'F'], restrooms: { 0: ['left'], 29: ['left', 'right'] },
 }, 460, {
   id: 'island', name: 'Flight 737 to Honolulu', seed,
   brief: 'Six across and one narrow aisle. Half the beach is coming along as carry-on luggage.',
-  departsAt: 419, moodFloor: 61, starSpareSeconds: 15, starMood: 66,
+  departsAt: 422, moodFloor: 61, starSpareSeconds: 12, starMood: 66,
   maxCards: 5, bagRules: ALL_BAG_RULES,
 }, { families: 4, carryOns: 44, largeBags: 25 });
 
 const atlanticFlight = (seed = 21) => makeFlight('Airbus A330', {
   rows: 30, left: ['A', 'B'], center: ['C', 'D', 'E', 'F'], right: ['G', 'H'],
+  restrooms: { 0: ['left', 'right'], 6: ['left', 'right'], 20: ['centerLeft', 'centerRight'], 30: ['left', 'right'] },
 }, 450, {
   id: 'atlantic', name: 'Flight 330 to Dublin', seed,
   brief: 'Two aisles share one door. Each half of the plane has its own bins. Keep both sides moving.',
-  departsAt: 393, moodFloor: 74, starSpareSeconds: 21, starMood: 75,
+  departsAt: 393, moodFloor: 74, starSpareSeconds: 17, starMood: 75,
   maxCards: 5, bagRules: ALL_BAG_RULES,
 }, { couples: 3, families: 1, frequentFlyer: 12 });
 
 const pacificFlight = (seed = 3) => makeFlight('Boeing 777-300ER', {
   rows: 36, firstClassRows: 5, left: ['A', 'B', 'C'], center: ['D', 'E', 'F', 'G'], right: ['H', 'J', 'K'],
+  restrooms: { 16: ['left', 'centerLeft', 'centerRight', 'right'], 26: ['left', 'right'], 36: ['left', 'right'] },
 }, 620, {
   id: 'pacific', name: 'Flight 777 to Tokyo', seed,
   brief: 'Board at door 2L. First class turns toward the nose (rows 1–5), economy toward the tail (rows 6–36). You decide who goes first.',

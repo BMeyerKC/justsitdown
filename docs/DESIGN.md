@@ -61,7 +61,7 @@ A [TU Delft field study, Table 2](https://repository.tudelft.nl/file/File_468fda
 | The Sprinter | Arrives at the last second, out of breath |
 | The Sleeper | Dozes off at the gate and misses their group |
 | The Talker | Chats to everyone and blocks the aisle |
-| The Restroom Runner | With less than five airline minutes left, skips the restroom trip and loses a little mood. Trips already underway continue. |
+| The Restroom Runner | Goes to the restroom they can use soonest on their own aisle and in their own cabin. With less than five airline minutes left, skips the restroom trip and loses a little mood. Trips already underway continue. |
 
 ## Bags
 
@@ -80,7 +80,9 @@ A [TU Delft field study, Table 2](https://repository.tudelft.nl/file/File_468fda
 
 ## Planes
 
-Each puzzle has a fixed crowd and a simplified cabin. A single gate feeds one jet bridge. On the A330 and 777, passengers turn into the nearer aisle for the left half of the cabin and the farther aisle for the right half. Each aisle serves two blocks of seats with their own overhead bins and a restroom at the rear.
+Each puzzle has a fixed crowd and a simplified cabin. A single gate feeds one jet bridge. On the A330 and 777, passengers turn into the nearer aisle for the left half of the cabin and the farther aisle for the right half. Each aisle serves two blocks of seats with their own overhead bins.
+
+Restrooms are where real planes usually have them. The Beechcraft has none and the CRJ has one at the back. The E175, A220 and 737 also have one by the front door. The A330 and 777 have some between the rows; those positions are scaled from published seat maps, and airlines differ.
 
 ## Puzzles
 

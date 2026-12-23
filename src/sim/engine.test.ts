@@ -6,13 +6,13 @@ import { puzzles, regionalFlight, stressFlight } from './flights.ts';
 import { emptyRulebook } from './rules.ts';
 import { BODY_GAP, BOOSTS, BUBBLE, CLOCK_RATE, GATHER, LINE_JUMP, SECONDS, TICK } from './tuning.ts';
 import type { BagRules, CarryOn, Flight, Passenger, RuleCard, Rulebook, Sim } from './types.ts';
-import { makeWorld } from './world.ts';
+import { makeWorld, type PlaneConfig } from './world.ts';
 
 const bag = (size: CarryOn['size'], looksBig = false): CarryOn => ({ size, looksBig, color: 0 });
 
 /** A four-row plane with only the listed passengers, all at the gate from the start. */
-function tinyFlight(people: (Partial<Omit<Passenger, 'seat'>> & { seat: string })[], seed = 1): Flight {
-  const world = makeWorld({ rows: 4, left: ['A', 'B'], right: ['C', 'D'] });
+function tinyFlight(people: (Partial<Omit<Passenger, 'seat'>> & { seat: string })[], seed = 1, restrooms?: PlaneConfig['restrooms']): Flight {
+  const world = makeWorld({ rows: 4, left: ['A', 'B'], right: ['C', 'D'], restrooms });
   const crowd = people.map(({ seat, ...rest }, id): Passenger => ({
     id,
     name: `P${id}`,
@@ -148,6 +148,62 @@ test.each([true, false])('restroom cutoff is checked at the moment of leaving (b
   expect(late.passengers.flatMap((p) => p.moodLog.filter((e) => e.reason === 'holdingIt'))).toEqual([
     { t: decision, reason: 'holdingIt', delta: -1 },
   ]);
+});
+
+describe('restrooms', () => {
+  const runner = (seat: string) => ({ seat, traits: ['restroomRunner' as const] });
+  const latecomer = { seat: '2D', arrivesAt: 65 }; // keeps the boarding going until the runners are back
+  /** Which restroom each passenger went to. */
+  const visits = (sim: Sim) => {
+    const used = new Map<number, number>();
+    runWatched(sim, (s) => s.passengers.forEach((p) => p.phase === 'inRestroom' && used.set(p.id, p.restroom!)));
+    expect(sim.seatedCount).toBe(sim.passengers.length);
+    return used;
+  };
+
+  test.each([true, false])('runners take the closest one, in front of them or behind (before sitting: %s)', (goesFirst) => {
+    const sim = createSim(tinyFlight([runner('1A'), runner('4D'), latecomer], 1, { 0: ['left'], 4: ['right'] }), emptyRulebook());
+    for (const mind of minds(sim)) mind.goesFirst = goesFirst;
+    expect([...visits(sim)].sort()).toEqual([[0, 0], [1, 1]]);
+  });
+
+  test('runners take a free one when the closest is busy', () => {
+    const sim = createSim(tinyFlight([runner('4B'), runner('4C'), latecomer], 1, { 4: ['left', 'right'] }), emptyRulebook());
+    for (const mind of minds(sim)) Object.assign(mind, { goesFirst: false, restroomDelay: 12 });
+    expect(new Set(visits(sim).values()).size).toBe(2);
+  });
+
+  test('a queue for the one by the door does not stop the boarding', () => {
+    const seats = [1, 2, 3, 4].flatMap((row) => ['A', 'B', 'C', 'D'].map((letter) => `${row}${letter}`));
+    for (const seed of [1, 2, 3]) {
+      const flight = tinyFlight(seats.map((seat, i) => (i < 6 ? runner(seat) : { seat, arrivesAt: 2 * i })), seed, { 0: ['left'] });
+      const sim = createSim(flight, emptyRulebook());
+      let passed = 0;
+      let before: (number | null)[] = [];
+      const door = flight.world.restrooms[0];
+      const watched = runWatched(sim, (s) => {
+        const waiting = s.passengers.some((p) => p.phase === 'toRestroom' && minds(s)[p.id].dir === 0 && !minds(s)[p.id].inSeat);
+        for (const { id, s: now } of s.passengers) if (waiting && now !== null && before[id] !== null && before[id]! <= door.s && now > door.s) passed++;
+        before = s.passengers.map((p) => p.s);
+      });
+      expect(watched.seatedCount).toBe(seats.length);
+      expect(passed).toBeGreaterThan(0);
+    }
+  });
+
+  test('nobody leaves their seat on a plane without one', () => {
+    const sim = runWatched(createSim(tinyFlight([runner('1A'), latecomer], 1, {}), emptyRulebook()));
+    expect(count(sim, 'restroom')).toBe(0);
+    expect(sim.passengers[0].moodLog.map((e) => e.reason)).toContain('holdingIt');
+  });
+
+  test.each(puzzles.map((build) => [build().name, build().world] as const))('%s has room for each of them', (_, world) => {
+    const inside = [...world.restrooms.map((r) => r.area), ...world.galleys];
+    for (const { x, y, w, h } of inside) {
+      for (const seat of world.seats) expect(seat.x + 0.45 <= x || seat.x - 0.45 >= x + w || seat.y <= y || seat.y >= y + h).toBe(true);
+      for (const bin of world.bins) expect(bin.x + bin.length / 2 <= x || bin.x - bin.length / 2 >= x + w || bin.y <= y || bin.y >= y + h).toBe(true);
+    }
+  });
 });
 
 test('people squeeze past each other in opposite directions', () => {

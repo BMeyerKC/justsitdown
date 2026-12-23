@@ -10,6 +10,14 @@ export interface Rect { x: number; y: number; w: number; h: number }
 export type SeatKind = 'window' | 'middle' | 'aisle';
 export type Side = 'left' | 'right';
 
+export interface Restroom {
+  /** Index in world.restrooms. */
+  index: number;
+  /** Where its door is along the route of its aisle. */
+  s: number;
+  area: Rect;
+}
+
 /** A route from the shared bridge into one direction of a physical aisle. */
 export interface Aisle {
   /** Physical aisle, shared by both directions. */
@@ -21,8 +29,8 @@ export interface Aisle {
   aisleY: number;
   route: Point[];
   rowS: number[];
-  restroomS: number;
-  restroom: Rect;
+  /** The ones that open onto this route. */
+  restrooms: Restroom[];
 }
 
 export interface Seat {
@@ -85,11 +93,13 @@ export interface World {
   hover: Point;
   /** The line, as a polyline. Index 0 is the front. */
   queue: Point[];
-  /** gate -> jet bridge -> plane door -> aisle -> restroom, as one polyline. Positions on it are arc lengths `s`. */
+  /** gate -> jet bridge -> plane door -> aisle -> end of the cabin, as one polyline. Positions on it are arc lengths `s`. */
   route: Point[];
   /** One aft route per physical aisle, plus forward routes in paths for door 2L. */
   aisles: Aisle[];
   paths: Aisle[];
+  restrooms: Restroom[];
+  galleys: Rect[];
   firstClassRows: number;
   bridgeWidth: number;
   /** Arc length on `route` at the plane door, where a gate agent takes bags. */
@@ -287,6 +297,8 @@ export interface PassengerState {
   s: number | null;
   /** The person at the head of the jam holding them up on the route, or null. Waiting in the line or for a seatmate does not count. */
   blockedBy: number | null;
+  /** Index of the restroom they last set out for, or null. */
+  restroom: number | null;
   /** What they are up to while roaming, else null. */
   outing: Outing | null;
   /** Has a coffee in hand. */
