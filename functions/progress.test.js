@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { merge as mergeInGame } from '../src/ui/progress.ts';
 import { createProgressHandler, merge, parseProgress, syncProgress } from './progress.js';
 
 const NOW = 1_000_000;
@@ -39,10 +40,11 @@ describe('parseProgress', () => {
   });
 });
 
-it('merges the most stars and the latest rulebook of each flight', () => {
+it('merges the most stars and the latest rulebook of each flight, like the game does', () => {
   const a = { stars: { x: 3, y: 1 }, rulebooks: { x: rules(1), y: rules(9), tie: rules(4, { cards: [] }) } };
   const b = { stars: { x: 2, y: 2, z: 1 }, rulebooks: { x: rules(2), y: rules(8), tie: rules(4) } };
   expect(merge(a, b)).toEqual({ stars: { x: 3, y: 2, z: 1 }, rulebooks: { x: rules(2), y: rules(9), tie: rules(4, { cards: [] }) } });
+  expect(merge(a, b)).toEqual(mergeInGame(a, b));
 });
 
 describe('syncProgress', () => {

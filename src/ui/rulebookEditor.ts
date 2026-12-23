@@ -129,6 +129,33 @@ function selectorMenu(flight: Flight): { heading: string; items: [label: string,
 /** Two selectors with the same key are the same menu item; row ranges differ only in their numbers. */
 const selectorKey = (s: Selector) => (s.kind === 'rows' ? 'rows' : Object.values(s).join(':'));
 
+/** A saved rulebook, or null when it no longer fits its flight or the game did not write it. */
+export function fitRulebook(saved: any, flight: Flight): Rulebook | null {
+  const { cards, bags } = saved ?? {};
+  if (!Array.isArray(cards) || cards.length > flight.maxCards || !bags) return null;
+  const known: Selector[] = [{ kind: 'everyone' }, ...selectorMenu(flight).flatMap(({ items }) => items.map(([, selector]) => selector))];
+  const isRow = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= flight.world.rowS.length;
+  /** The game's own copy, because the server can return the parts of a selector in another order. */
+  const fit = (s: any): Selector | undefined => {
+    if (s?.kind === 'rows') return isRow(s.from) && isRow(s.to) && s.from <= s.to ? { kind: 'rows', from: s.from, to: s.to } : undefined;
+    return known.find((k) => Object.entries(k).every(([part, value]) => s?.[part] === value));
+  };
+  const stack: RuleCard[] = [];
+  for (const card of cards) {
+    const who = Array.isArray(card?.who) ? card.who.map(fit) : [];
+    if (who.length < 1 || who.length > 2 || who.includes(undefined)) return null;
+    stack.push({ id: `saved-${stack.length}`, who, action: { kind: 'last' } });
+  }
+  numberStack(stack);
+
+  const { sizer, carryOnLimit, ownRowOnly } = bags;
+  if (typeof sizer !== 'boolean' || typeof ownRowOnly !== 'boolean') return null;
+  if (carryOnLimit !== null && !(Number.isInteger(carryOnLimit) && carryOnLimit >= 0)) return null;
+  const used = { sizer, carryOnLimit: carryOnLimit !== null, ownRowOnly };
+  if (Object.entries(used).some(([rule, on]) => on && !flight.bagRules.includes(rule as keyof BagRules))) return null;
+  return { cards: stack, bags: { sizer, carryOnLimit, ownRowOnly } };
+}
+
 /** Keep the preview and the submitted rulebook in the same top-to-bottom order. */
 export function numberStack(cards: RuleCard[]) {
   cards.forEach((card, index) => {

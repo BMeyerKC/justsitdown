@@ -14,17 +14,17 @@ import { createDepartures } from './ui/departures.ts';
 import { el } from './ui/dom.ts';
 import { createHud } from './ui/hud.ts';
 import { createInspector } from './ui/inspector.ts';
-import { loadStars, withResult } from './ui/progress.ts';
+import { loadProgress, withResult, withRulebook } from './ui/progress.ts';
 import { createRecapPanel } from './ui/recapPanel.ts';
 import { scoreGraphs } from './ui/scoreGraphs.ts';
-import { createRulebookEditor, type RulebookEditor } from './ui/rulebookEditor.ts';
+import { createRulebookEditor, fitRulebook, type RulebookEditor } from './ui/rulebookEditor.ts';
 
 const stage = document.querySelector<HTMLElement>('#stage')!;
 const ui = document.querySelector<HTMLElement>('#ui')!;
 
 const stress = new URLSearchParams(location.search).has('stress');
 const flights = stress ? [stressFlight()] : puzzles.map((build) => build());
-let stars = loadStars();
+let progress = loadProgress();
 
 let rulebook: Rulebook = emptyRulebook();
 let flight: Flight = flights[0];
@@ -89,16 +89,16 @@ function choose() {
   mode = 'choosing';
   hud.hide();
   editor?.hide();
-  departures.show(stars);
+  departures.show(progress.stars);
 }
 
-/** Opens a flight's rulebook. Coming back to the same flight keeps its cards. */
+/** Opens a flight with the rulebook it was last boarded with. Coming back to the same flight keeps every change to its cards. */
 function open(chosen: Flight) {
   departures.hide();
   if (!editor || chosen !== flight) {
     editor?.remove();
     flight = chosen;
-    rulebook = emptyRulebook();
+    rulebook = fitRulebook(progress.rulebooks[flight.id], flight) ?? emptyRulebook();
     last = previous = null;
     lastRules = '';
     scores = null;
@@ -111,6 +111,7 @@ function open(chosen: Flight) {
       initial: rulebook,
       onStart: (rules) => {
         rulebook = rules;
+        if (!stress) progress = withRulebook(progress, flight.id, rules, Date.now());
         watch();
       },
       onLeave: choose,
@@ -177,7 +178,7 @@ function frame(now: number) {
       const rules = JSON.stringify(rulebook, (key, value) => (key === 'id' ? undefined : value));
       if (rules !== lastRules) previous = last;
       lastRules = rules;
-      stars = withResult(stars, flight.id, recap.stars);
+      progress = withResult(progress, flight.id, recap.stars);
       recapPanel.show(recap, previous, following() !== undefined, scoreGraphs(tuned ? null : scores, recap, rulebook.cards.length));
       sound.recap(recap.passed);
       last = recap;
