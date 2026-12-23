@@ -1,5 +1,6 @@
 import './ui/theme.css';
 import { version } from '../package.json';
+import { createSound } from './audio/sound.ts';
 import { createBoardingLog, postBoarding } from './boardingLog.ts';
 import { createRenderer } from './render/renderer.ts';
 import { createSim, stepSim } from './sim/engine.ts';
@@ -61,6 +62,7 @@ const hud = createHud(ui, {
 const inspector = createInspector(ui, { onClose: () => select(null) });
 const recapPanel = createRecapPanel(ui, { onEditRules: edit, onWatchAgain: watch, onNext: next, onPick: select });
 const departures = createDepartures(ui, flights, open);
+const sound = createSound(ui);
 let editor: RulebookEditor | null = null;
 
 const stopwatch = createStopwatch();
@@ -169,11 +171,13 @@ function frame(now: number) {
       lastRules = rules;
       stars = withResult(stars, flight.id, recap.stars);
       recapPanel.show(recap, previous, following() !== undefined);
+      sound.recap(recap.passed);
       last = recap;
     }
   }
   hud.update(sim, { paused, speed });
   inspector.update(sim, selected);
+  sound.update(sim, { watching: mode === 'watching', paused });
   renderer.render(dt, owed / TICK); // last, so that it knows what the panels cover
 }
 

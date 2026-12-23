@@ -78,6 +78,10 @@ A [TU Delft field study, Table 2](https://repository.tudelft.nl/file/File_468fda
 - 2D from above, in the spirit of Prison Architect. Bright, chunky and deadpan, with short speech bubbles and mumbled announcements.
 - Passengers get random body types and colors. Jokes are about habits, never bodies, disability or background.
 
+## Sound
+
+A deadpan lounge bossa nova plays throughout and hurries when time is short. Announcements are a chime and a mumble, never words. Scans, bags, seats and a missed departure have their own short sounds. Music and sounds turn off separately. All of it is made in code, so there are no recordings to license.
+
 ## Planes
 
 Each puzzle has a fixed crowd and a simplified cabin. A single gate feeds one jet bridge. On the A330 and 777, passengers turn into the nearer aisle for the left half of the cabin and the farther aisle for the right half. Each aisle serves two blocks of seats with their own overhead bins and a restroom at the rear.
@@ -112,7 +116,7 @@ It answers one question: is it fun to watch, and does changing a rule visibly ch
 
 ## Later
 
-Zones, open seating, seat swaps, spot checks, the other planes, the remaining characters, free play, and sound.
+Zones, open seating, seat swaps, spot checks, the other planes, the remaining characters, and free play.
 
 ## On hold
 
