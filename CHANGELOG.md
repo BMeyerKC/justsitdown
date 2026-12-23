@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.0](https://github.com/BMeyerKC/justsitdown/compare/v0.8.0...v0.9.0) (2026-12-23)
+
+
+### Features
+
+* earn each star on its own ([#78](https://github.com/BMeyerKC/justsitdown/issues/78)) ([56a59ea](https://github.com/BMeyerKC/justsitdown/commit/56a59eafccabab906d93ab51f5b1c5281a300365)), refs [#77](https://github.com/BMeyerKC/justsitdown/issues/77)
+* sign in to keep your progress ([#80](https://github.com/BMeyerKC/justsitdown/issues/80)) ([5f77cb8](https://github.com/BMeyerKC/justsitdown/commit/5f77cb893bb100a0e455b1e975c4c1bc7cd05db5))
+
 ## [0.8.0](https://github.com/BMeyerKC/justsitdown/compare/v0.7.0...v0.8.0) (2026-12-23)
 
 
