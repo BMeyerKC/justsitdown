@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "game", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--", "--port", "5199", "--strictPort"], "port": 5199 }
+    { "name": "game", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--", "--port", "5199", "--strictPort"], "port": 5199 },
+    { "name": "accounts", "runtimeExecutable": "npm", "runtimeArgs": ["run", "emulators"], "port": 5000 }
   ]
 }

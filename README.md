@@ -31,6 +31,8 @@ npm run dev
 
 ## What the game records
 
+### Boardings
+
 The live game saves each boarding, to see which rulebooks people invent and whether anyone is playing:
 
 - the flight, the cards and the bag rules
@@ -40,14 +42,47 @@ The live game saves each boarding, to see which rulebooks people invent and whet
 
 The recap uses them to show how a boarding compares with everyone else's. It gets only totals, never a single boarding.
 
-It saves no names or IP addresses with them. Google, which hosts the game, keeps its own request logs for a short time, and those can include IP addresses. `npm run dev` records nothing.
+It saves no names, email addresses, account IDs or IP addresses with them, whether or not the player has an account. Google, which hosts the game, keeps its own request logs for a short time, and those can include IP addresses. `npm run dev` records nothing.
 
-`functions` holds the Firebase function that checks and saves boardings, and adds them up for the recap. A new kind of card or bag rule must be added to `functions/record.js` too, or boardings that use it are not saved. Deploy it before the release that needs it:
+### Accounts
+
+Nobody needs an account. The browser remembers a player's stars and the last rulebook of each flight by itself. An account carries them to other browsers and devices. Players sign in with Google, or with an email address and a password. An account saves:
+
+- the email address, and when the account was made and last used
+- the best stars and the last rulebook of each flight, and when that rulebook was used
+- with Google, also the name and the link to the photo that Google passes on. The game does not use them
+- with a password, a scrambled form of it that nobody can read back
+
+Google's Firebase Authentication keeps the sign-ins. The progress is in the game's own database, which only its server can reach. Neither is linked to the boardings above.
+
+"Delete account" in the game deletes the sign-in and the progress saved with it at once. The browser keeps its own copy until the player clears it.
+
+### The server
+
+`functions` holds two Firebase functions. `boardings` checks and saves boardings, and adds them up for the recap. `progress` checks who is signed in, and saves or deletes their progress. A new kind of card or bag rule must be added to `functions/record.js` too, or boardings and progress that use it are not saved. Deploy the functions before the release that needs them:
 
 ```sh
 npm ci --prefix functions
 firebase deploy --only functions:justsitdown
 ```
+
+Accounts need this once, in the [Firebase console](https://console.firebase.google.com):
+
+1. Project settings: add a web app and link it to the `justsitdown` Hosting site. The game reads its settings from there. Set the public-facing name, which players see in emails.
+2. Authentication, Sign-in method: turn on Email/Password and Google.
+3. Authentication, Settings: add `justsitdown.brandonmeyer.me` and `justsitdown.web.app` to the authorized domains. Require passwords of at least 8 characters.
+4. In the [Google Cloud console](https://console.cloud.google.com/apis/credentials), open the web client that Firebase made and add `https://justsitdown.brandonmeyer.me/__/auth/handler` and `https://justsitdown.web.app/__/auth/handler` to its redirect addresses.
+
+The project's other sites share its list of accounts. A rule there that lets in anyone who is signed in would let in every player.
+
+To try accounts on your own computer without touching real ones, install Java and the [Firebase CLI](https://firebase.google.com/docs/cli), run `npm ci --prefix functions` once, and then:
+
+```sh
+npm run build
+npm run emulators
+```
+
+The game is then at <http://localhost:5000>. Emails such as a password reset are not sent; their links appear in the terminal.
 
 To look at the saved boardings, the owner installs the [gcloud CLI](https://cloud.google.com/sdk/docs/install), runs `gcloud auth login` once, and then `npm run boardings`. Google refuses anyone without access to the Firebase project. The page is a file in the computer's temporary folder and is never put online.
 

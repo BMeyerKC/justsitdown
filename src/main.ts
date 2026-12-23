@@ -1,5 +1,6 @@
 import './ui/theme.css';
 import { version } from '../package.json';
+import { createAccount } from './account.ts';
 import { createSound } from './audio/sound.ts';
 import { createBoardingLog, fetchScores, postBoarding, type Scores } from './boardingLog.ts';
 import { createRenderer } from './render/renderer.ts';
@@ -9,12 +10,13 @@ import { buildRecap } from './sim/recap.ts';
 import { emptyRulebook } from './sim/rules.ts';
 import { TICK } from './sim/tuning.ts';
 import type { Flight, Recap, Rulebook, Sim } from './sim/types.ts';
+import { createAccountPanel } from './ui/accountPanel.ts';
 import { createDials, createStopwatch } from './ui/dials.ts';
 import { createDepartures } from './ui/departures.ts';
 import { el } from './ui/dom.ts';
 import { createHud } from './ui/hud.ts';
 import { createInspector } from './ui/inspector.ts';
-import { loadProgress, withResult, withRulebook } from './ui/progress.ts';
+import { loadProgress, saveProgress, withResult, withRulebook, type Progress } from './ui/progress.ts';
 import { createRecapPanel } from './ui/recapPanel.ts';
 import { scoreGraphs } from './ui/scoreGraphs.ts';
 import { createRulebookEditor, fitRulebook, type RulebookEditor } from './ui/rulebookEditor.ts';
@@ -64,7 +66,17 @@ const hud = createHud(ui, {
 });
 const inspector = createInspector(ui, { onClose: () => select(null) });
 const recapPanel = createRecapPanel(ui, { onEditRules: edit, onWatchAgain: watch, onNext: next, onPick: select });
-const departures = createDepartures(ui, flights, open);
+/** Only the built game has accounts, for the same reason as the boarding log below. */
+const account = import.meta.env.PROD && !stress
+  ? createAccount({
+    load: async () => (await import('./signIn.ts')).createSignIn(),
+    read: () => progress,
+    keep,
+    changed: () => accountPanel?.update(),
+  })
+  : null;
+const accountPanel = account && createAccountPanel(ui, account);
+const departures = createDepartures(ui, flights, open, accountPanel?.bar);
 const sound = createSound(ui);
 let editor: RulebookEditor | null = null;
 
@@ -81,6 +93,20 @@ console.info('Behind the scenes: type dials.help()');
 function select(id: number | null) {
   selected = id;
   renderer.select(id);
+}
+
+/** Takes over the progress that came back from the account, or the empty one after signing out. */
+function keep(next: Progress) {
+  const rules = (of: Progress) => JSON.stringify(of.rulebooks[flight.id]);
+  const moved = rules(next) !== rules(progress);
+  const starsMoved = JSON.stringify(next.stars) !== JSON.stringify(progress.stars);
+  progress = saveProgress(next);
+  if (mode !== 'choosing') return;
+  if (starsMoved) departures.update(progress.stars);
+  if (!moved) return;
+  // The open rulebook is out of date, or someone else's.
+  editor?.remove();
+  editor = null;
 }
 
 /** The departures board. */
@@ -112,6 +138,7 @@ function open(chosen: Flight) {
       onStart: (rules) => {
         rulebook = rules;
         if (!stress) progress = withRulebook(progress, flight.id, rules, Date.now());
+        void account?.sync();
         watch();
       },
       onLeave: choose,
@@ -178,7 +205,9 @@ function frame(now: number) {
       const rules = JSON.stringify(rulebook, (key, value) => (key === 'id' ? undefined : value));
       if (rules !== lastRules) previous = last;
       lastRules = rules;
+      const before = progress;
       progress = withResult(progress, flight.id, recap.stars);
+      if (progress !== before) void account?.sync();
       recapPanel.show(recap, previous, following() !== undefined, scoreGraphs(tuned ? null : scores, recap, rulebook.cards.length));
       sound.recap(recap.passed);
       last = recap;
@@ -194,4 +223,5 @@ if (stress) {
   open(flights[0]);
   watch();
 } else choose();
+account?.resume();
 requestAnimationFrame(frame);

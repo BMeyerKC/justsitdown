@@ -20,5 +20,6 @@
     ]
   },
   "functions": [{ "source": "functions", "codebase": "justsitdown", "ignore": ["node_modules", "*.test.js", "*.log"] }],
-  "firestore": { "rules": "firestore.rules" }
+  "firestore": { "rules": "firestore.rules" },
+  "emulators": { "auth": { "port": 9099 } }
 }

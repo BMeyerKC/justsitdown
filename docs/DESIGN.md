@@ -90,7 +90,7 @@ Restrooms are where real planes usually have them. The Beechcraft has none and t
 
 ## Puzzles
 
-Passing a flight opens the next. The best stars are saved in the browser.
+Passing a flight opens the next. The best stars and the last rulebook of each flight are saved in the browser. A player who signs in also finds them on other devices. Nobody has to.
 
 | Flight | Seats | What is new | The idea |
 |---|---|---|---|
