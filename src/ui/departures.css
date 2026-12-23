@@ -6,7 +6,7 @@
 .departures p { margin: 10px 0 20px; font-size: 18px; }
 .departures .departures-note { margin: 16px 0 0; font-size: 14px; }
 .departures ol { display: grid; gap: 4px; margin: 0; padding: 10px; list-style: none; background: #0c162c; border: var(--line); border-radius: 14px; }
-.departures button {
+.departures ol button {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 6px 20px;
@@ -20,20 +20,20 @@
   font: 14px/1.3 var(--font);
   text-align: left;
 }
-.departures button b { font: 700 20px/1.2 var(--mono); color: var(--sign); }
-.departures button:hover:not(:disabled) { background: #2b3f69; }
-.departures button:disabled { opacity: 1; background: #16223c; color: #a3b1c9; }
-.departures button:disabled b { color: #a3b1c9; }
-.departures button:focus-visible { outline-color: var(--sign); }
+.departures ol button b { font: 700 20px/1.2 var(--mono); color: var(--sign); }
+.departures ol button:hover:not(:disabled) { background: #2b3f69; }
+.departures ol button:disabled { opacity: 1; background: #16223c; color: #a3b1c9; }
+.departures ol button:disabled b { color: #a3b1c9; }
+.departures ol button:focus-visible { outline-color: var(--sign); }
 .departures-status { grid-area: 1 / 2; text-align: right; }
-.departures button:not(:disabled) .departures-status { font-weight: 700; color: #fff; }
+.departures ol button:not(:disabled) .departures-status { font-weight: 700; color: #fff; }
 .departures-stars { display: flex; justify-content: flex-end; align-items: center; gap: 2px; }
 .departures-stars span { margin-left: 8px; }
 .departures .star { width: 24px; height: 24px; stroke: #8494b3; }
 .departures .star.won { fill: var(--sign); stroke: var(--sign); animation: none; }
 
 @media (max-width: 560px) {
-  .departures button { grid-template-columns: 1fr; }
+  .departures ol button { grid-template-columns: 1fr; }
   .departures-status { grid-area: auto; text-align: left; }
   .departures-stars { justify-content: flex-start; }
 }

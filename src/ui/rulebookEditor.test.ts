@@ -4,7 +4,7 @@ import { puzzles } from '../sim/flights.ts';
 import { bagsText, compileRulebook, emptyRulebook, rulebookWarnings } from '../sim/rules.ts';
 import type { Flight, Recap, RuleCard, Selector } from '../sim/types.ts';
 import { makeWorld } from '../sim/world.ts';
-import { clampInt, confusionText, exampleCards, lastTimeText, nextCard, numberStack } from './rulebookEditor.ts';
+import { clampInt, confusionText, exampleCards, fitRulebook, lastTimeText, nextCard, numberStack } from './rulebookEditor.ts';
 
 const flightWith = (left: string[], rows = 13) => {
   const world = makeWorld({ rows, left, right: ['X', 'Y'] });
@@ -92,5 +92,56 @@ describe('rulebook editor helpers', () => {
       lastTimeText({ spareSeconds, averageMood, stars } as Recap);
     expect(last(33, 61.9, 0)).toBe('Last time: 2:12 to spare, mood 61, 0 stars.');
     expect(last(-0.1, 70, 1)).toBe('Last time: 0:01 late, mood 70, 1 star.');
+  });
+});
+
+describe('a saved rulebook', () => {
+  const flight = puzzles[2](); // Omaha: five cards and every bag rule
+  const bags = emptyRulebook().bags;
+  const card = (...who: unknown[]) => ({ who, action: { kind: 'group', group: 1 } });
+  const saved = (cards: unknown[], more = {}) => ({ cards, bags: { ...bags, ...more }, at: 1 });
+
+  it.each(puzzles.map((build) => [build().name, build()] as const))('comes back on %s', (_, each) => {
+    for (const example of exampleCards(each)) {
+      const cards = example.cards.slice(0, each.maxCards); // as the editor does
+      const back = fitRulebook({ cards, bags, at: 1 }, each)!;
+      expect(back.cards.map(({ who, action }) => ({ who, action }))).toEqual(cards);
+      expect(new Set(back.cards.map((c) => c.id)).size).toBe(cards.length);
+    }
+  });
+
+  it('keeps the bag rules, two conditions on a card, and a rulebook without cards', () => {
+    const both = saved([card({ kind: 'early' }, { kind: 'rows', from: 2, to: 5 })], { sizer: true, carryOnLimit: 12 });
+    expect(fitRulebook(both, flight)).toMatchObject({ cards: [{ who: both.cards.flatMap((c) => (c as { who: unknown[] }).who) }], bags: both.bags });
+    expect(fitRulebook(saved([]), flight)).toEqual(emptyRulebook());
+  });
+
+  it('does not care in what order the server returns the parts of a card', () => {
+    const { cards } = exampleCards(flight).find((e) => e.name === 'Windows first')!;
+    const turned = cards.map(({ who, action }) => ({ who: who.map((s) => Object.fromEntries(Object.entries(s).reverse())), action }));
+    expect(JSON.stringify(fitRulebook(saved(turned), flight)!.cards[0].who)).toBe(JSON.stringify(cards[0].who));
+  });
+
+  it.each([
+    ['nothing', undefined],
+    ['nonsense', 'text'],
+    ['no bag rules', { cards: [], at: 1 }],
+    ['too many cards', saved(Array(6).fill(card({ kind: 'early' })))],
+    ['a card for nobody', saved([card()])],
+    ['a broken card', saved([null])],
+    ['three conditions', saved([card({ kind: 'early' }, { kind: 'early' }, { kind: 'early' })])],
+    ['a row past the last one', saved([card({ kind: 'rows', from: 1, to: 99 })])],
+    ['rows the wrong way round', saved([card({ kind: 'rows', from: 5, to: 2 })])],
+    ['blank rows', saved([card({ kind: 'rows', from: null, to: 2 })])],
+    ['a choice this plane does not have', saved([card({ kind: 'seatKind', seatKind: 'middle' })])],
+    ['a choice the game does not know', saved([card({ kind: 'shoeSize' })])],
+    ['a limit that is not a number', saved([], { carryOnLimit: 'many' })],
+    ['a negative limit', saved([], { carryOnLimit: -1 })],
+    ['a switch that is not one', saved([], { sizer: 'yes' })],
+  ])('starts over with %s', (_, broken) => expect(fitRulebook(broken, flight)).toBeNull());
+
+  it('starts over with a bag rule the flight does not offer', () => {
+    expect(fitRulebook(saved([], { sizer: true }), puzzles[3]())).toBeNull(); // Newark has no sizer
+    expect(fitRulebook(saved([], { carryOnLimit: 5 }), puzzles[0]())).toBeNull();
   });
 });

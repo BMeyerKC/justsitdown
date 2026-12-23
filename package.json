@@ -9,12 +9,14 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "playtest": "node scripts/playtest.ts",
-    "boardings": "node scripts/boardings.ts"
+    "boardings": "node scripts/boardings.ts",
+    "emulators": "firebase emulators:start --project demo-justsitdown --only auth,functions,firestore,hosting"
   },
   "dependencies": {
     "@fontsource/b612": "^5.3.1",
     "@fontsource/b612-mono": "^5.3.1",
     "@fontsource/bowlby-one": "^5.3.1",
+    "firebase": "^13.5.1",
     "pixi.js": "^8.24.0"
   },
   "devDependencies": {

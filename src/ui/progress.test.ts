@@ -1,22 +1,38 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { isOpen, loadStars, withResult } from './progress.ts';
+import { emptyRulebook } from '../sim/rules.ts';
+import type { Rulebook } from '../sim/types.ts';
+import { isOpen, loadProgress, merge, noProgress, saveProgress, withResult, withRulebook, type SavedRules } from './progress.ts';
 
-const store = (initial?: string) => {
-  let value = initial ?? null;
-  vi.stubGlobal('localStorage', { getItem: () => value, setItem: (_: string, v: string) => void (value = v) });
+const store = (initial: Record<string, string> = {}) => {
+  const saved = new Map(Object.entries(initial));
+  vi.stubGlobal('localStorage', { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => void saved.set(k, v) });
 };
 afterEach(() => void vi.unstubAllGlobals());
 
+const rulebook: Rulebook = { ...emptyRulebook(), cards: [{ id: 'ui-7', who: [{ kind: 'early' }], action: { kind: 'group', group: 1 } }] };
+const rules = (at: number, cards: SavedRules['cards'] = []): SavedRules => ({ ...emptyRulebook(), cards, at });
+
 it('remembers the best result between visits', () => {
   store();
-  withResult(withResult(loadStars(), 'a', 2), 'a', 1);
-  expect(loadStars()).toEqual({ a: 2 });
-  expect(withResult({}, 'a', 0)).toEqual({}); // a failed boarding is not a result
+  withResult(withResult(loadProgress(), 'a', 2), 'a', 1);
+  expect(loadProgress().stars).toEqual({ a: 2 });
+  expect(withResult(noProgress(), 'a', 0)).toEqual(noProgress()); // a failed boarding is not a result
 });
 
-it.each(['nonsense', 'null', '[]', '{"a":9,"b":"x"}'])('ignores saved data it cannot use: %s', (text) => {
-  store(text);
-  expect(loadStars()).toEqual({});
+it('keeps the stars that earlier versions saved', () => {
+  store({ 'justsitdown.stars': '{"a":3}' });
+  expect(loadProgress()).toEqual({ stars: { a: 3 }, rulebooks: {} });
+});
+
+it('remembers the last rulebook of each flight, without the ids of its cards', () => {
+  store();
+  withRulebook(withRulebook(loadProgress(), 'a', emptyRulebook(), 1), 'a', rulebook, 2);
+  expect(loadProgress().rulebooks).toEqual({ a: rules(2, [{ who: [{ kind: 'early' }], action: { kind: 'group', group: 1 } }]) });
+});
+
+it.each(['nonsense', 'null', '[]', '7', '{"a":9,"b":"x","c":null}'])('ignores saved data it cannot use: %s', (text) => {
+  store({ 'justsitdown.stars': text, 'justsitdown.rulebooks': text });
+  expect(loadProgress()).toEqual(noProgress());
 });
 
 it('plays on when storage is blocked', () => {
@@ -24,7 +40,21 @@ it('plays on when storage is blocked', () => {
     throw new Error('blocked');
   };
   vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked });
-  expect(withResult(loadStars(), 'a', 3)).toEqual({ a: 3 });
+  expect(withResult(loadProgress(), 'a', 3).stars).toEqual({ a: 3 });
+  expect(withRulebook(loadProgress(), 'a', emptyRulebook(), 1).rulebooks).toEqual({ a: rules(1) });
+});
+
+it('merges the most stars and the latest rulebook of each flight', () => {
+  const card: SavedRules['cards'] = [{ who: [{ kind: 'everyone' }], action: { kind: 'last' } }];
+  const a = { stars: { x: 3, y: 1 }, rulebooks: { x: rules(1), y: rules(9), tie: rules(4, card) } };
+  const b = { stars: { x: 2, y: 2, z: 1 }, rulebooks: { x: rules(2), y: rules(8), tie: rules(4) } };
+  expect(merge(a, b)).toEqual({ stars: { x: 3, y: 2, z: 1 }, rulebooks: { x: rules(2), y: rules(9), tie: rules(4, card) } });
+});
+
+it('forgets everything when told to', () => {
+  store({ 'justsitdown.stars': '{"a":3}' });
+  saveProgress(noProgress());
+  expect(loadProgress()).toEqual(noProgress());
 });
 
 it('opens a flight once the one before it is passed', () => {

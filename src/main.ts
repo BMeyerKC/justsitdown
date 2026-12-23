@@ -1,5 +1,6 @@
 import './ui/theme.css';
 import { version } from '../package.json';
+import { createAccount } from './account.ts';
 import { createSound } from './audio/sound.ts';
 import { createBoardingLog, fetchScores, postBoarding, type Scores } from './boardingLog.ts';
 import { createRenderer } from './render/renderer.ts';
@@ -9,22 +10,23 @@ import { buildRecap } from './sim/recap.ts';
 import { emptyRulebook } from './sim/rules.ts';
 import { TICK } from './sim/tuning.ts';
 import type { Flight, Recap, Rulebook, Sim } from './sim/types.ts';
+import { createAccountPanel } from './ui/accountPanel.ts';
 import { createDials, createStopwatch } from './ui/dials.ts';
 import { createDepartures } from './ui/departures.ts';
 import { el } from './ui/dom.ts';
 import { createHud } from './ui/hud.ts';
 import { createInspector } from './ui/inspector.ts';
-import { loadStars, withResult } from './ui/progress.ts';
+import { loadProgress, saveProgress, withResult, withRulebook, type Progress } from './ui/progress.ts';
 import { createRecapPanel } from './ui/recapPanel.ts';
 import { scoreGraphs } from './ui/scoreGraphs.ts';
-import { createRulebookEditor, type RulebookEditor } from './ui/rulebookEditor.ts';
+import { createRulebookEditor, fitRulebook, type RulebookEditor } from './ui/rulebookEditor.ts';
 
 const stage = document.querySelector<HTMLElement>('#stage')!;
 const ui = document.querySelector<HTMLElement>('#ui')!;
 
 const stress = new URLSearchParams(location.search).has('stress');
 const flights = stress ? [stressFlight()] : puzzles.map((build) => build());
-let stars = loadStars();
+let progress = loadProgress();
 
 let rulebook: Rulebook = emptyRulebook();
 let flight: Flight = flights[0];
@@ -64,7 +66,17 @@ const hud = createHud(ui, {
 });
 const inspector = createInspector(ui, { onClose: () => select(null) });
 const recapPanel = createRecapPanel(ui, { onEditRules: edit, onWatchAgain: watch, onNext: next, onPick: select });
-const departures = createDepartures(ui, flights, open);
+/** Only the built game has accounts, for the same reason as the boarding log below. */
+const account = import.meta.env.PROD && !stress
+  ? createAccount({
+    load: async () => (await import('./signIn.ts')).createSignIn(),
+    read: () => progress,
+    keep,
+    changed: () => accountPanel?.update(),
+  })
+  : null;
+const accountPanel = account && createAccountPanel(ui, account);
+const departures = createDepartures(ui, flights, open, accountPanel?.bar);
 const sound = createSound(ui);
 let editor: RulebookEditor | null = null;
 
@@ -83,22 +95,36 @@ function select(id: number | null) {
   renderer.select(id);
 }
 
+/** Takes over the progress that came back from the account, or the empty one after signing out. */
+function keep(next: Progress) {
+  const rules = (of: Progress) => JSON.stringify(of.rulebooks[flight.id]);
+  const moved = rules(next) !== rules(progress);
+  const starsMoved = JSON.stringify(next.stars) !== JSON.stringify(progress.stars);
+  progress = saveProgress(next);
+  if (mode !== 'choosing') return;
+  if (starsMoved) departures.update(progress.stars);
+  if (!moved) return;
+  // The open rulebook is out of date, or someone else's.
+  editor?.remove();
+  editor = null;
+}
+
 /** The departures board. */
 function choose() {
   reset();
   mode = 'choosing';
   hud.hide();
   editor?.hide();
-  departures.show(stars);
+  departures.show(progress.stars);
 }
 
-/** Opens a flight's rulebook. Coming back to the same flight keeps its cards. */
+/** Opens a flight with the rulebook it was last boarded with. Coming back to the same flight keeps every change to its cards. */
 function open(chosen: Flight) {
   departures.hide();
   if (!editor || chosen !== flight) {
     editor?.remove();
     flight = chosen;
-    rulebook = emptyRulebook();
+    rulebook = fitRulebook(progress.rulebooks[flight.id], flight) ?? emptyRulebook();
     last = previous = null;
     lastRules = '';
     scores = null;
@@ -111,6 +137,8 @@ function open(chosen: Flight) {
       initial: rulebook,
       onStart: (rules) => {
         rulebook = rules;
+        if (!stress) progress = withRulebook(progress, flight.id, rules, Date.now());
+        void account?.sync();
         watch();
       },
       onLeave: choose,
@@ -177,7 +205,9 @@ function frame(now: number) {
       const rules = JSON.stringify(rulebook, (key, value) => (key === 'id' ? undefined : value));
       if (rules !== lastRules) previous = last;
       lastRules = rules;
-      stars = withResult(stars, flight.id, recap.stars);
+      const before = progress;
+      progress = withResult(progress, flight.id, recap.stars);
+      if (progress !== before) void account?.sync();
       recapPanel.show(recap, previous, following() !== undefined, scoreGraphs(tuned ? null : scores, recap, rulebook.cards.length));
       sound.recap(recap.passed);
       last = recap;
@@ -193,4 +223,5 @@ if (stress) {
   open(flights[0]);
   watch();
 } else choose();
+account?.resume();
 requestAnimationFrame(frame);
