@@ -3,7 +3,7 @@ import { BOOSTS, BUBBLE, SECONDS, TICK, moodLevel } from '../sim/tuning.ts';
 import type { Flight, Look, Passenger, PassengerState, Point, Rect, Seat, Sim } from '../sim/types.ts';
 import { seatOf } from '../sim/world.ts';
 import { COLORS, INK, SHOULDER, U, bakeArt, sprite, type Art, type Part } from './art.ts';
-import { chairPosition, clampCamera, fitCamera, layoutBubbles, panToShow, pickNearest, rowPosition, steppedOut, tickProgress, timerProgress, turnToward, zoomAt, type Camera } from './layout.ts';
+import { chairPosition, clampCamera, fitCamera, layoutBubbles, panToShow, pickNearest, pinch, rowPosition, steppedOut, tickProgress, timerProgress, turnToward, zoomAt, type Camera } from './layout.ts';
 import { binSlot, buildBoard, buildScenery } from './scenery.ts';
 
 export interface Renderer {
@@ -17,6 +17,8 @@ export interface Renderer {
 }
 
 const MAX_ZOOM = 240; // px per metre
+/** On a small screen, px. Fewer bubbles fit there, and fewer still when people are drawn smaller than `tiny` px per metre. */
+const SMALL = { side: 450, tiny: 16, bubbles: 3, bubblesWhenTiny: 2 };
 const LINGER = 2; // real seconds that a bubble or an offended face stays at least, whatever the game speed
 const HEAD_TURN = 1.2; // radians, about 70 degrees
 const FACES_NOSE = Math.PI;
@@ -220,6 +222,8 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
   let fitScale = 60;
   let inset = { left: 0, top: 0 };
   let needsFit = true;
+  /** Whether the player has zoomed or moved the view since it was last fitted. */
+  let moved = false;
   /** What is left of the move that brings a picked passenger into view. */
   let pan: Point = { x: 0, y: 0 };
   let reveal = false;
@@ -239,54 +243,66 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
     if (flight) camera = clampCamera(next, flight.world, freeArea(0));
   };
   const resizeObserver = new ResizeObserver(() => {
+    // Opening a card on a phone only changes the height. Keep a zoomed view then, with the passenger in it.
+    if (moved && host.clientWidth === pixi.screen.width) reveal = selected !== null;
+    else needsFit = true;
     pixi.resize(Math.max(1, host.clientWidth), Math.max(1, host.clientHeight), deviceResolution());
-    needsFit = true;
   });
   resizeObserver.observe(host);
 
   // ---------- Input ----------
-  let drag: { x: number; y: number; moved: boolean } | null = null;
+  /** Where each pressed finger or mouse button was last seen. */
+  const pressed = new Map<number, Point>();
+  /** Whether the press has become a drag or a pinch, so that letting go picks nobody. */
+  let dragging = false;
   const local = (e: MouseEvent): Point => {
     const r = canvas.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
   const toScreen = (p: Point): Point => ({ x: camera.x + p.x * camera.scale, y: camera.y + (flight!.world.height - p.y) * camera.scale });
-  const passengerAt = (p: Point) =>
+  const passengerAt = (p: Point, radius = 14) =>
     pickNearest(
       views.filter((v) => v.shown).map((v) => ({ id: v.p.id, ...toScreen(v.at) })),
       p,
-      Math.max(14, 0.32 * camera.scale),
+      Math.max(radius, 0.32 * camera.scale),
     );
   const idleCursor = (p: Point) => (canvas.style.cursor = passengerAt(p) === null ? 'grab' : 'pointer');
+  const zoomLimits = () => [fitScale * 0.8, Math.max(MAX_ZOOM, fitScale)] as const;
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     pan = { x: 0, y: 0 };
-    drag = { x: e.clientX, y: e.clientY, moved: false };
+    dragging = pressed.size > 0;
+    pressed.set(e.pointerId, local(e));
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (!drag) return idleCursor(local(e));
-    const dx = e.clientX - drag.x;
-    const dy = e.clientY - drag.y;
-    if (!drag.moved && Math.hypot(dx, dy) < 5) return;
-    drag = { x: e.clientX, y: e.clientY, moved: true };
+    const from = pressed.get(e.pointerId);
+    if (!from) return idleCursor(local(e));
+    const to = local(e);
+    // A fingertip rolls a little during a tap.
+    if (!dragging && Math.hypot(to.x - from.x, to.y - from.y) < (e.pointerType === 'touch' ? 10 : 5)) return;
+    dragging = moved = true;
     canvas.style.cursor = 'grabbing';
-    setCamera({ ...camera, x: camera.x + dx, y: camera.y + dy });
+    const before = [...pressed.values()];
+    pressed.set(e.pointerId, to);
+    const [a, b] = pressed.values();
+    if (b) setCamera(pinch(camera, [before[0], before[1]], [a, b], ...zoomLimits()));
+    else setCamera({ ...camera, x: camera.x + to.x - from.x, y: camera.y + to.y - from.y });
   });
   canvas.addEventListener('pointerup', (e) => {
-    if (e.button !== 0 || !drag) return;
-    if (!drag.moved) onPick(passengerAt(local(e)));
-    drag = null;
+    if (!pressed.delete(e.pointerId)) return;
+    if (!dragging) onPick(passengerAt(local(e), e.pointerType === 'touch' ? 24 : undefined));
     idleCursor(local(e));
   });
-  canvas.addEventListener('pointercancel', () => (drag = null));
+  canvas.addEventListener('pointercancel', (e) => pressed.delete(e.pointerId));
   canvas.addEventListener('dblclick', () => (needsFit = true));
   canvas.addEventListener(
     'wheel',
     (e) => {
       e.preventDefault();
+      moved = true;
       const pixels = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? e.deltaY * 33 : e.deltaY;
-      setCamera(zoomAt(camera, local(e), Math.exp(-pixels * 0.0015), fitScale * 0.8, Math.max(MAX_ZOOM, fitScale)));
+      setCamera(zoomAt(camera, local(e), Math.exp(-pixels * 0.0015), ...zoomLimits()));
     },
     { passive: false },
   );
@@ -655,6 +671,7 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
       if ((now > b.until || s.finishedAt !== null) && b.shownFor >= LINGER) drop(id);
     }
     const area = freeArea(0);
+    const most = Math.min(area.w, area.h) >= SMALL.side ? BUBBLE.atOnce : camera.scale < SMALL.tiny ? SMALL.bubblesWhenTiny : SMALL.bubbles;
     const covered = covers();
     const inView = (id: number) => {
       const { x, y } = toScreen(views[id].at);
@@ -670,13 +687,13 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
       // Real-time linger outlasts many sim lines at fast playback. Keep the
       // current speakers readable and skip excess lines instead of queuing them.
       if (now > line.until || !inView(id)) continue;
-      if ([...bubbles.keys()].filter(inView).length >= BUBBLE.atOnce) continue;
+      if ([...bubbles.keys()].filter(inView).length >= most) continue;
       const b = makeBubble(line, pixi.resolution);
       bubbles.set(id, b);
       bubbleLayer.addChild(b.root);
     }
 
-    let available = BUBBLE.atOnce;
+    let available = most;
     for (const [id, b] of bubbles) {
       b.root.visible = inView(id) && available > 0;
       if (b.root.visible) available--;
@@ -739,14 +756,14 @@ export async function createRenderer(host: HTMLElement, onPick: (passengerId: nu
         const nextInset = readInset();
         if (nextInset.left !== inset.left || nextInset.top !== inset.top || needsFit) {
           inset = nextInset;
-          needsFit = false;
+          needsFit = moved = false;
           camera = fitCamera(flight.world, freeArea(8));
           fitScale = camera.scale;
           pan = { x: 0, y: 0 };
         }
         if (reveal && selected !== null) {
           const at = toScreen(views[selected].at);
-          pan = panToShow(at, freeArea(0), covers().find((c) => c.x + c.w > pixi.screen.width - 40));
+          pan = panToShow(at, freeArea(0), covers().find((c) => c.x > pixi.screen.width / 2));
         }
         reveal = false;
         const step = motionQuery.matches ? 1 : 1 - Math.exp(-dt * 10);

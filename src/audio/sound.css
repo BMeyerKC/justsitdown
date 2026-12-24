@@ -1,3 +1,12 @@
 /* Just above the version. The event log leaves this corner free. */
 #ui > .sound { position: absolute; right: 12px; bottom: 26px; display: flex; gap: 6px; }
 .sound button { width: 88px; padding: 7px 0; border-width: 2px; font-size: 13px; }
+
+@media (max-width: 850px) and (orientation: portrait) {
+  .sound button { width: 80px; height: 40px; }
+  /* Beside "Restart" and "Edit rules". */
+  #ui:has(> .hud:not([hidden])) > .sound { right: 10px; bottom: 8px; }
+  #ui:has(> .recap[open]) > .sound { visibility: hidden; }
+  /* Beside "All flights". */
+  #ui:has(> .rb:not([hidden])) > .sound { top: 8px; right: 12px; bottom: auto; z-index: 1; }
+}

@@ -221,6 +221,7 @@ export function createRulebookEditor(
     const input = (end: 'from' | 'to') => {
       const box = el('input', {
         type: 'number',
+        inputMode: 'numeric',
         min: '1',
         max: String(rowCount),
         value: String(rows[end]),
@@ -416,6 +417,7 @@ export function createRulebookEditor(
   let limit = book.bags.carryOnLimit ?? Math.round(carryOns * 0.75);
   const limitBox = el('input', {
     type: 'number',
+    inputMode: 'numeric',
     min: '0',
     max: String(carryOns),
     value: String(limit),
@@ -602,12 +604,10 @@ export function createRulebookEditor(
         lastTime.replaceChildren(el('b', {}, lastTimeText(last)), ` ${last.hint}`);
         scroller.scrollTop = 0;
       }
-      stage?.style.setProperty('--stage-inset-left', `${panel.offsetWidth}px`);
       title.focus({ preventScroll: true });
     },
     hide() {
       sign.hidden = panel.hidden = true;
-      stage?.style.removeProperty('--stage-inset-left');
       stage?.style.removeProperty('--hud-height');
       hovered = focused = null;
       preview();

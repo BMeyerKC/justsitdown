@@ -25,10 +25,12 @@
 }
 
 * { box-sizing: border-box; }
-html, body { height: 100%; margin: 0; }
+html, body { height: 100%; margin: 0; overscroll-behavior-y: none; } /* pulling down on the rules must not reload the page */
 body { background: #bcc6cb; color: var(--ink); font: 15px/1.45 var(--font); overflow: hidden; }
 #app, #stage { position: fixed; inset: 0; }
 #stage canvas { display: block; }
+/* The rules and the recap stand on the left. The renderer fits the plane into what is left beside them. */
+#app:has(.rb:not([hidden]), .recap[open]) #stage { --stage-inset-left: 460px; }
 /* Panels opt back in to pointer events so the canvas stays clickable around them. */
 #ui { position: fixed; inset: 0; pointer-events: none; }
 #ui > * { pointer-events: auto; }
@@ -43,6 +45,7 @@ button {
   border-radius: var(--radius);
   padding: 10px 14px;
   cursor: pointer;
+  touch-action: manipulation; /* quick taps must not zoom the page */
 }
 button:hover:not(:disabled) { background: #fff3cc; }
 button:active:not(:disabled) { transform: translateY(2px); }
@@ -52,4 +55,11 @@ button.primary { background: var(--sign); box-shadow: var(--drop); }
 
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
+}
+
+/* An upright phone or tablet. Panels fill the width and stand above or below the plane instead of beside it. */
+@media (max-width: 850px) and (orientation: portrait) {
+  :root { --hud-height: 112px; --controls-height: 109px; }
+  #ui { display: flex; flex-direction: column; } /* for the rules screen; the other panels are positioned */
+  #app:has(.rb:not([hidden]), .recap[open]) #stage { --stage-inset-left: 0px; }
 }

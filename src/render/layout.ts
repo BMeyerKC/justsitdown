@@ -54,6 +54,16 @@ export function zoomAt(cam: Camera, cursor: Point, factor: number, min: number, 
   return { scale, x: cursor.x - (cursor.x - cam.x) * k, y: cursor.y - (cursor.y - cam.y) * k };
 }
 
+/** Zooms and moves with two fingers, so that each stays on the same spot of the world. */
+export function pinch(cam: Camera, from: [Point, Point], to: [Point, Point], min: number, max: number): Camera {
+  const apart = ([a, b]: [Point, Point]) => Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+  const middle = ([a, b]: [Point, Point]) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  const start = middle(from);
+  const end = middle(to);
+  const next = zoomAt(cam, start, apart(to) / apart(from), min, max);
+  return { ...next, x: next.x + end.x - start.x, y: next.y + end.y - start.y };
+}
+
 /** Keeps at least `margin` px of the world inside the view, so it cannot be dragged out of sight. */
 export function clampCamera(cam: Camera, world: { width: number; height: number }, view: Rect, margin = 120): Camera {
   const clamp = (at: number, size: number, start: number, length: number) =>

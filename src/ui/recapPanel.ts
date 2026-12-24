@@ -109,8 +109,6 @@ export function createRecapPanel(
     return [button, text.slice(name.length)];
   }
 
-  const stage = document.getElementById('stage');
-
   return {
     show(recap, previous, hasNext, graphs) {
       dialog.dataset.passed = String(recap.passed);
@@ -140,15 +138,12 @@ export function createRecapPanel(
 
       // Not modal, so the player can still click passengers on the plane behind it.
       dialog.show();
-      // The renderer fits the plane into what is left beside the panel.
-      stage?.style.setProperty('--stage-inset-left', `${dialog.offsetLeft + dialog.offsetWidth + 8}px`);
       body.scrollTop = 0;
       // The title, not a button: someone may be tapping Space to pause as the boarding ends.
       title.focus();
     },
     hide() {
       dialog.close(); // also returns focus to where it was
-      stage?.style.removeProperty('--stage-inset-left');
     },
   };
 }
