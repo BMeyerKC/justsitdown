@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.10.0](https://github.com/BMeyerKC/justsitdown/compare/v0.9.0...v0.10.0) (2026-12-24)
+
+
+### Features
+
+* play on a phone ([#87](https://github.com/BMeyerKC/justsitdown/issues/87)) ([4eba116](https://github.com/BMeyerKC/justsitdown/commit/4eba116a469c4fc94f23d7e29643db9987655b6d))
+
+
+### Bug Fixes
+
+* keep the sign-in button in view ([#84](https://github.com/BMeyerKC/justsitdown/issues/84)) ([5ce47db](https://github.com/BMeyerKC/justsitdown/commit/5ce47db1723179b3c8ab2dcd67d47a50d5535acb))
+
 ## [0.9.0](https://github.com/BMeyerKC/justsitdown/compare/v0.8.0...v0.9.0) (2026-12-23)
 
 
