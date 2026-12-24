@@ -1,5 +1,5 @@
-/* On the departures board. */
-.account-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 14px; }
+/* On the departures board. It stays in view while the flights scroll under it. */
+.account-bar { position: sticky; top: -1px; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: -8px -2px 6px; padding: 8px 2px; background: var(--sky); }
 .account-bar span:empty { display: none; }
 .account-bar > span:first-child { overflow-wrap: anywhere; }
 .account-late { flex-basis: 100%; order: 1; font-size: 14px; }
