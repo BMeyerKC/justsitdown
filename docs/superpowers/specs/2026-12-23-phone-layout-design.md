@@ -11,7 +11,9 @@
 
 **Sideways:** everything can be reached, but there is no layout made for it.
 
-**On a desktop:** no change.
+**On a desktop:** the buttons move to the bottom as well, left of the event log, which shows fewer events at once to make room. This was asked for after seeing it on the phone. Everything else stays.
+
+**On an upright tablet:** the same layout as on an upright phone.
 
 **Approaches**
 

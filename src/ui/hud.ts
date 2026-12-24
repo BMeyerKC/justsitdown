@@ -235,7 +235,7 @@ export function createHud(
         current = sim;
         setText(flightName, flight.name);
         eventsRead = 0;
-        lines = ['Click anyone to see what they are thinking.'];
+        lines = [`${matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click'} anyone to see what they are thinking.`];
         jamsTold = new Set();
         starMark.style.left = `${flight.starMood}%`;
         setText(moodNote, `star at ${flight.starMood}`);

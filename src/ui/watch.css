@@ -1,4 +1,4 @@
-/* HUD, inspector and recap. The clock is a departure board, the group is a gate sign, the inspector is a boarding pass. */
+/* HUD, inspector and recap. The numbers are at the top and the buttons at the bottom. The clock is a departure board, the group is a gate sign, the inspector is a boarding pass. */
 
 /* ---------- Shared pieces ---------- */
 
@@ -57,7 +57,7 @@
 .hud-clock[data-state='late'] .hud-caption { background: var(--ink); color: #fff; border-radius: 3px; }
 
 .hud-sign {
-  flex: 0 1 230px;
+  flex: 1 1 230px;
   min-width: 0;
   padding: 5px 12px;
   background: var(--sign);
@@ -67,15 +67,16 @@
 .hud-sign .hud-caption { color: var(--ink); }
 .hud-group { overflow: hidden; text-overflow: ellipsis; font: 400 15px/1.25 var(--display); }
 
-.hud-seated { min-width: 148px; }
-.hud-mood { display: flex; align-items: center; gap: 8px; }
-.hud-mood-text { width: 192px; }
+.hud-seated { flex: 1 1 148px; }
+.hud-mood { flex: 1 1 232px; display: flex; align-items: center; gap: 8px; }
+.hud-mood-text { flex: 1; }
 .hud-note { font-size: 12px; color: var(--ink-soft); }
 
-.hud-controls { display: flex; gap: 6px; margin-left: auto; }
-.hud-controls button { padding: 9px 10px; font-size: 14px; }
-.hud-controls .hud-pause { width: 80px; }
-.hud-speeds { display: flex; }
+/* In the strip below the map, with the event log and the sound buttons. */
+.hud-controls { position: fixed; left: 12px; bottom: 8px; display: flex; gap: 6px; width: min(480px, calc(100% - 218px)); }
+.hud-controls button { flex: 1 0 auto; height: 44px; padding: 0 6px; font-size: 14px; }
+.hud-controls .hud-pause { flex: none; width: 80px; }
+.hud-speeds { flex: 4 0 auto; display: flex; }
 .hud-speeds button { border-radius: 0; margin-left: -2.5px; }
 .hud-speeds button:first-child { border-radius: var(--radius) 0 0 var(--radius); margin-left: 0; }
 .hud-speeds button:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
@@ -118,7 +119,7 @@
 #app:has(.hud-ticker:not([hidden])):not(:has(.recap[open])) #stage { bottom: 60px; }
 #ui > .hud-ticker {
   position: absolute;
-  inset: auto 206px 8px 12px; /* clear of the sound buttons */
+  inset: auto 206px 8px 504px; /* between the buttons and the sound buttons */
   display: flex;
   gap: 1px;
   border-radius: 6px;
@@ -132,20 +133,21 @@
 }
 .hud-ticker li { flex: 1; display: flex; align-items: center; min-height: 44px; padding: 4px 10px; background: var(--ink); color: #d5dfec; }
 .hud-ticker li:empty { display: none; }
-@media (max-width: 1000px) {
+@media (max-width: 1500px) {
   .hud-ticker li:has(+ li:not(:empty) + li:not(:empty)) { display: none; }
 }
-/* The recap takes the same corner. */
-#ui:has(> .recap[open]) > .hud-ticker { visibility: hidden; }
+@media (max-width: 1100px) {
+  .hud-ticker li:has(+ li:not(:empty)) { display: none; }
+}
+@media (max-width: 860px) and (orientation: landscape) {
+  #ui > .hud-ticker { display: none; }
+}
+/* The recap takes the same corner, and has its own buttons. */
+#ui:has(> .recap[open]) :is(.hud-ticker, .hud-controls) { visibility: hidden; }
 #ui:has(> .recap[open]) > .hud-flight { left: 464px; }
 
-@media (max-width: 1300px) {
-  .hud { gap: 10px; overflow-x: auto; }
-  .hud-controls button { padding-inline: 6px; }
-  .hud-sign { min-width: 118px; }
-}
-@media (max-width: 1180px) {
-  .hud-mood-text { width: 110px; }
+@media (max-width: 860px) {
+  .hud { gap: 10px; }
   .hud-note { display: none; }
 }
 
@@ -276,3 +278,49 @@
 .recap-angriest { display: flex; align-items: center; gap: 10px; }
 .recap-body .recap-hint { margin-top: 14px; padding: 8px 12px; background: #fff3cc; border-left: 6px solid var(--sign); }
 .recap-actions { display: flex; gap: 10px; padding: 12px 16px 16px; border-top: 2px solid var(--ink); }
+
+/* ---------- On an upright phone ---------- */
+
+@keyframes rise { from { clip-path: inset(100% 0 0); } to { clip-path: inset(0); } } /* unlike moving it, this leaves its measured place alone */
+
+@media (max-width: 850px) and (orientation: portrait) {
+  .hud { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; gap: 8px 12px; padding: 0 10px; }
+  .hud-sign { padding: 4px 8px; }
+  .hud-sign .hud-caption { overflow: hidden; text-overflow: ellipsis; }
+
+  .hud-controls {
+    inset: auto 0 0;
+    flex-wrap: wrap;
+    width: auto;
+    height: var(--controls-height);
+    padding: 8px 10px;
+    background: var(--panel);
+    border-top: var(--line);
+  }
+  .hud-controls button { height: 42px; padding: 0; }
+  .hud-speeds { flex: 1 0 calc(100% - 86px); } /* fills the row beside "Pause" */
+  .hud-controls > :nth-last-child(-n + 2) { flex: 0 1 calc((100% - 178px) / 2); height: 40px; border-width: 2px; font-size: 13px; } /* leaves room for the sound buttons */
+
+  #ui > .hud-flight, #ui:has(> .recap[open]) > .hud-flight { left: 10px; padding: 2px 10px 3px; font-size: 13px; }
+  #ui > .hud-announcement { top: calc(var(--hud-height) + 26px); width: max-content; max-width: calc(100% - 20px); border-radius: var(--radius); }
+  #app:has(.hud:not([hidden])) #stage { --hud-height: 138px; }
+
+  #app:has(.hud-ticker:not([hidden])):not(:has(.recap[open])) #stage { bottom: calc(var(--controls-height) + 44px); }
+  #ui > .hud-ticker { inset: auto 0 var(--controls-height); border-radius: 0; }
+
+  .pass, .recap[open] { width: auto; border-width: 2.5px 0 0; border-radius: 14px 14px 0 0; box-shadow: none; animation: rise 0.2s ease-out; }
+  .pass { inset: auto 0 var(--controls-height); height: 42%; max-height: none; }
+  #app:has(.pass:not([hidden])):not(:has(.recap[open])) #stage { bottom: calc(var(--controls-height) + 42%); }
+  .recap { inset: auto 0 0; max-width: none; height: 60%; max-height: none; margin: 0; }
+  #app:has(.recap[open]) #stage { bottom: 60%; }
+  .recap-body { flex: 1; }
+  /* Someone picked in the recap covers it until closed. */
+  #ui:has(> .recap[open]) > .pass { bottom: 0; z-index: 1; height: 60%; max-height: none; }
+}
+
+/* A phone on its side: smaller buttons, so that they fit beside the sound buttons. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .hud-controls { gap: 4px; }
+  .hud-controls button { font-size: 13px; }
+  .hud-controls .hud-pause { width: 66px; }
+}

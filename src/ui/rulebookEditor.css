@@ -178,3 +178,50 @@
 .rb-summary ul li + li { margin-top: 4px; }
 .rb .rb-summary .rb-link { padding: 0; font: inherit; }
 .rb-start { font: 400 20px/1 var(--display); padding: 15px; margin-top: 2px; }
+
+/* ---------- On an upright phone ---------- */
+
+@media (max-width: 850px) and (orientation: portrait) {
+  .rb-sign { position: relative; inset: auto; flex: none; display: grid; gap: 6px; padding: 8px 12px; font-size: 13px; line-height: 1.35; }
+  .rb-sign h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rb-sign b { font-size: 17px; }
+  .rb-sign p { max-width: none; }
+  .rb-sign button { order: -1; justify-self: start; height: 40px; } /* the sound buttons are to the right of it */
+
+  .rb { position: relative; inset: auto; flex: 1; width: auto; min-height: 0; border-right: 0; }
+  .rb-scroll { padding: 0 12px 16px; }
+  .rb-brief { margin-top: 12px; }
+  .rb-heading { margin-top: 16px; }
+  .rb-examples button:not(.rb-link) { min-height: 40px; }
+
+  .rb-pass { grid-template-columns: 44px 1fr 52px; }
+  .rb-rail { justify-content: space-between; padding: 0; }
+  .rb-rail button { width: 44px; height: 48px; font-size: 20px; }
+  .rb-grip { display: none; } /* dragging would fight with scrolling */
+  .rb-face { font-size: 10px; }
+  .rb-face strong { font-size: 28px; }
+  .rb-body { padding-inline: 0 8px; }
+  .rb select, .rb input[type='number'] { height: 40px; font-size: 16px; } /* iPhones zoom in on smaller text */
+  .rb select { padding-right: 0; }
+  .rb input[type='number'] { width: 44px; }
+  .rb button.rb-link { min-height: 40px; }
+
+  .rb-bottom { gap: 6px; padding: 8px 12px 14px; }
+  .rb-bottom h2 { font-size: 15px; }
+  .rb-summary { max-height: 92px; font-size: 13px; }
+  .rb .rb-summary .rb-link { min-height: 0; }
+}
+
+/* A phone on its side: only what it takes to reach everything. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .rb-sign { flex-wrap: wrap; gap: 6px; padding: 8px 12px; font-size: 12px; line-height: 1.35; }
+  .rb-sign h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rb-sign p { flex: 1 0 100%; }
+  .rb-sign b { font-size: 16px; }
+  .rb-sign button { order: -1; }
+  .rb-bottom { gap: 6px; padding: 8px 18px 14px; }
+  .rb-bottom h2 { display: none; }
+  .rb-summary { max-height: 46px; font-size: 13px; }
+  .rb-start { padding: 11px; }
+  .rb select, .rb input[type='number'] { font-size: 16px; }
+}

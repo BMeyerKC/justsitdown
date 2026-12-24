@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { chairPosition, clampCamera, fitCamera, layoutBubbles, panToShow, pickNearest, rowPosition, steppedOut, tickProgress, timerProgress, turnToward, zoomAt } from './layout.ts';
-import type { Phase, Seat } from '../sim/types.ts';
+import { chairPosition, clampCamera, fitCamera, layoutBubbles, panToShow, pickNearest, pinch, rowPosition, steppedOut, tickProgress, timerProgress, turnToward, zoomAt } from './layout.ts';
+import type { Phase, Point, Seat } from '../sim/types.ts';
 
 const world = { width: 23.3, height: 14.4 };
 
@@ -40,6 +40,25 @@ describe('camera', () => {
     expect((cursor.x - next.x) / next.scale).toBeCloseTo((cursor.x - cam.x) / cam.scale);
     expect((cursor.y - next.y) / next.scale).toBeCloseTo((cursor.y - cam.y) / cam.scale);
     expect(zoomAt(cam, cursor, 100, 10, 240).scale).toBe(240);
+  });
+
+  it('keeps the same spots under both fingers while pinching', () => {
+    const cam = { x: 100, y: 50, scale: 20 };
+    const from: [Point, Point] = [{ x: 100, y: 300 }, { x: 200, y: 300 }];
+    const to: [Point, Point] = [{ x: 80, y: 340 }, { x: 280, y: 340 }];
+    const next = pinch(cam, from, to, 10, 240);
+    expect(next.scale).toBe(40);
+    from.forEach((p, i) => {
+      expect((to[i].x - next.x) / next.scale).toBeCloseTo((p.x - cam.x) / cam.scale);
+      expect((to[i].y - next.y) / next.scale).toBeCloseTo((p.y - cam.y) / cam.scale);
+    });
+    expect(pinch(cam, from, to, 10, 30).scale).toBe(30);
+  });
+
+  it('survives two fingers on one spot', () => {
+    const spot = { x: 50, y: 50 };
+    const next = pinch({ x: 0, y: 0, scale: 20 }, [spot, spot], [spot, { x: 60, y: 50 }], 10, 240);
+    expect(Object.values(next).every(Number.isFinite)).toBe(true);
   });
 
   it('cannot be dragged out of sight', () => {

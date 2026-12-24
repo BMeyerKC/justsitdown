@@ -20,6 +20,8 @@ At 1× playback the airline clock advances four seconds per real second. Players
 
 A [TU Delft field study, Table 2](https://repository.tudelft.nl/file/File_468fda0e-b7e8-4c38-a9ed-4c7ca8e45c71#page=11) recorded 162 passengers boarding a 737 in 22 minutes 15 seconds and 244 boarding a 777 in 16 minutes 44 seconds. The game uses estimates for full cabins with a single gate, including time spent getting to the desk. The observed flights provide reference points for tuning.
 
+**On a phone:** the whole game is playable. Held upright, the rules fill the screen, and during the boarding the plane sits between the numbers at the top and the buttons at the bottom. Pinch to zoom. Held sideways, everything can be reached, but there is no layout made for it.
+
 ## The rulebook
 
 | Section | Choices |

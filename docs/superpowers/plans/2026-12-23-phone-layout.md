@@ -4,7 +4,7 @@
 
 **Goal:** Make the whole game playable on an upright phone.
 
-**Architecture:** The same panels, moved by CSS under `@media (max-width: 700px)`. The renderer already fits the plane into what the panels leave free, so the panels only say how much that is, in CSS. Pinching is a pure helper beside `zoomAt`.
+**Architecture:** The same panels, moved by CSS under `@media (max-width: 850px) and (orientation: portrait)`, with a few rules for a phone on its side. The renderer already fits the plane into what the panels leave free, so the panels only say how much that is, in CSS. Pinching is a pure helper beside `zoomAt`.
 
 **Tech Stack:** What the project already uses.
 
@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- No change on a desktop.
+- On a desktop, only the HUD's buttons and the event log move.
 - Every button used during play is at least 40 px high on a phone, and text boxes use 16 px text, or iPhones zoom the page.
 - Use GLOSSARY.md terms. Do not change the version.
 
@@ -28,22 +28,22 @@
 
 **Files:** modify `src/render/layout.ts`, `src/render/layout.test.ts`, `src/render/renderer.ts`
 
-**Produces:** `pinch(cam: Camera, from: [Point, Point], to: [Point, Point], min: number, max: number): Camera`; `panToShow` also copes with a card across the whole bottom.
+**Produces:** `pinch(cam: Camera, from: [Point, Point], to: [Point, Point], min: number, max: number): Camera`.
 
-- [ ] Test `pinch`: the world points under both fingers stay under them; the limits hold; fingers on one spot give a finite camera.
-- [ ] Test `panToShow` with a card as wide as the view: someone behind it moves above it, and someone above it stays.
-- [ ] Implement. In the renderer, keep each pressed pointer by id. Two fingers never pick a passenger.
-- [ ] Show at most 3 bubbles on a small screen, or 2 when people are drawn small.
+- [x] Test `pinch`: the world points under both fingers stay under them; the limits hold; fingers on one spot give a finite camera.
+- [x] Opening a card on a phone shrinks the stage. Fit the plane again, unless the player has zoomed; then only bring the passenger into view.
+- [x] Implement. In the renderer, keep each pressed pointer by id. Two fingers never pick a passenger.
+- [x] Show at most 3 bubbles on a small screen, or 2 when people are drawn small.
 
 ### Task 2: The panels
 
 **Files:** modify `src/ui/theme.css`, `src/ui/watch.css`, `src/ui/rulebookEditor.css`, `src/audio/sound.css`, `src/ui/rulebookEditor.ts`, `src/ui/recapPanel.ts`, `src/ui/hud.ts`
 
-- [ ] Move `--stage-inset-left` from the two scripts into CSS, so that it follows the window.
-- [ ] Rules screen, HUD, passenger card and recap as in the spec.
-- [ ] Look at every screen at each size in the spec.
+- [x] Move `--stage-inset-left` from the two scripts into CSS, so that it follows the window.
+- [x] Rules screen, HUD, passenger card and recap as in the spec.
+- [x] Look at every screen at each size in the spec.
 
 ### Task 3: The documents
 
-- [ ] Say in `docs/DESIGN.md` and the first ADR that phones are supported.
-- [ ] Run `npm test` and `npm run build`, then commit.
+- [x] Say in `docs/DESIGN.md` and the first ADR that phones are supported.
+- [x] Run `npm test` and `npm run build`, then commit.
