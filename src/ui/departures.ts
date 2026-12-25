@@ -1,4 +1,5 @@
 import './departures.css';
+import logo from '../logo/logo.svg';
 import { boardingMinutes } from '../sim/clock.ts';
 import type { Flight } from '../sim/types.ts';
 import { el } from './dom.ts';
@@ -15,7 +16,7 @@ export interface Departures {
 /** The departures board: every puzzle, the stars won on it, and which ones are open. `account` goes above the list. */
 export function createDepartures(root: HTMLElement, flights: readonly Flight[], onPick: (flight: Flight) => void, account: HTMLElement | null = null): Departures {
   const ids = flights.map((f) => f.id);
-  const title = el('h1', { tabIndex: -1, textContent: 'Just Sit Down' });
+  const title = el('h1', { tabIndex: -1 }, el('img', { src: logo, alt: 'Just Sit Down', width: 522, height: 318 }));
   const intro = el('p');
   const list = el('ol');
   const note = el('p', 'departures-note', 'Boardings are saved to improve the game: your rules, how it went, your country and your time zone. We don\'t save your name or IP address with them.'

@@ -2,7 +2,8 @@
 
 .departures { position: absolute; inset: 0; display: grid; overflow-y: auto; scroll-padding-top: 160px; padding: 0 24px 24px; background: var(--sky); border-bottom: 60px solid var(--sky); } /* the strip is for the sound buttons */
 .departures > div { width: min(860px, 100%); margin: auto; padding-top: 24px; } /* padding on the board itself would hold the account bar away from the edge */
-.departures h1 { margin: 0; font: 400 clamp(38px, 7vw, 68px)/1 var(--display); outline: none; }
+.departures h1 { margin: 0; line-height: 0; outline: none; }
+.departures h1 img { width: auto; height: clamp(72px, 24vh - 50px, 170px); } /* small on short screens, to keep the logo and the first flight in view together */
 .departures p { margin: 10px 0 20px; font-size: 18px; }
 .departures .departures-note { margin: 16px 0 0; font-size: 14px; }
 .departures ol { display: grid; gap: 4px; margin: 0; padding: 10px; list-style: none; background: #0c162c; border: var(--line); border-radius: 14px; }

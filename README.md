@@ -1,4 +1,9 @@
-# Just Sit Down
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="src/logo/logo-dark.svg">
+    <img src="src/logo/logo.svg" alt="Just Sit Down" width="360">
+  </picture>
+</h1>
 
 A browser game about boarding a plane. Write the boarding rules, then watch opinionated passengers follow, bend and break them. The fastest order is often the one that annoys the most people.
 
@@ -28,6 +33,7 @@ npm run dev
 - `src/sim`: the boarding simulation, with no drawing code
 - `src/render`: drawing with PixiJS
 - `src/ui`: the panels around the plane
+- `src/logo`: the logo, for light and dark backgrounds, the square mark for app icons and the browser tab icon
 
 ## What the game records
 
