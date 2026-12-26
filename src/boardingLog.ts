@@ -46,8 +46,6 @@ export interface Scores {
   /** Whole watch seconds to spare, rounded down. Negative when late. */
   time: Record<string, number>;
   mood: Record<string, number>;
-  /** Boardings that passed only. */
-  cards: Record<string, number>;
 }
 
 /** How everyone did on this flight, or null when the server cannot say. */

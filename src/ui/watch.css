@@ -261,15 +261,25 @@
 .recap-numbers span { font-size: 13px; line-height: 1.3; }
 .recap-numbers em { justify-self: start; margin: 4px 0; font-size: 13px; font-style: normal; font-weight: 700; color: #1f6b41; }
 .recap-numbers .missed em { padding: 0 6px; border-radius: 3px; background: var(--ink); color: #fff; }
-.recap-scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
-.score { margin: 0; font-size: 13px; line-height: 1.3; }
-.score svg { display: block; width: 100%; margin-top: 4px; overflow: visible; }
-.score-bar { fill: #7f93a8; }
-.score-you { fill: var(--vest); }
-.score-base { stroke: var(--ink); stroke-width: 2; }
-.score-star { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 3 3; }
-.score text { fill: var(--ink); font: 700 11px var(--font); text-anchor: middle; }
-.score-ends { display: flex; justify-content: space-between; color: var(--ink-soft); }
+.recap-scores { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 14px; }
+.recap button.recap-compare { margin-top: 14px; }
+/* Small airport boards, in the colours of the departures board. */
+.score { min-width: 0; margin: 0; overflow: hidden; background: #0c162c; color: #d5dfec; border: var(--line); border-radius: var(--radius); font-size: 12px; line-height: 1.3; }
+.score-title { display: block; padding: 5px 8px; background: var(--ink); border-bottom: 1px solid #8494b3; color: #fff; font-size: 13px; text-align: center; }
+.score dl { display: grid; grid-template-columns: repeat(3, 1fr); margin: 6px 6px 0; text-align: center; }
+.score dd { margin: 0; font: 700 15px/1.2 var(--font); }
+.score-now { color: var(--sign); }
+.score svg { display: block; width: calc(100% - 20px); margin: 6px 10px 0; overflow: visible; }
+.score-crowd { transform-origin: 0 96px; animation: grow 0.5s ease-out backwards; }
+.score-fill { fill: #2b3f69; }
+.score-edge { fill: none; stroke: #d5dfec; stroke-width: 1.5; }
+.score-base { stroke: #8494b3; stroke-width: 1.5; }
+.score-star { stroke: #fff; stroke-width: 1.5; stroke-dasharray: 3 3; }
+.score-star-top { fill: #fff; }
+.score-you { stroke: var(--sign); stroke-width: 4; transform-origin: 0 96px; animation: grow 0.3s 0.5s ease-out backwards; }
+@keyframes grow { from { transform: scaleY(0); } }
+.score text { fill: #d5dfec; font: 12px var(--font); }
+.score figcaption { padding: 4px 6px 7px; color: #fff; font-size: 13px; font-weight: 700; text-align: center; }
 .recap-body .recap-scores-note { margin-top: 6px; color: var(--ink-soft); font-size: 13px; }
 .recap-jams { margin: 0; padding-left: 22px; }
 .recap-jams li { margin-bottom: 3px; }

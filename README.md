@@ -46,13 +46,13 @@ The live game saves each boarding, to see which rulebooks people invent and whet
 - the time, the game version, the player's country and their browser's time zone
 - a random ID that links the boardings of one visit and is gone when the page closes
 
-The recap uses them to show how a boarding compares with everyone else's. It gets only totals, never a single boarding.
+The recap uses them to show signed-in players how a boarding compares with everyone else's. It gets only totals, never a single boarding.
 
 It saves no names, email addresses, account IDs or IP addresses with them, whether or not the player has an account. Google, which hosts the game, keeps its own request logs for a short time, and those can include IP addresses. `npm run dev` records nothing.
 
 ### Accounts
 
-Nobody needs an account. The browser remembers a player's stars and the last rulebook of each flight by itself. An account carries them to other browsers and devices. Players sign in with Google, or with an email address and a password. An account saves:
+Nobody needs an account. The browser remembers a player's stars and the last rulebook of each flight by itself. An account carries them to other browsers and devices, and shows how each boarding compares with everyone else's. Players sign in with Google, or with an email address and a password. An account saves:
 
 - the email address, and when the account was made and last used
 - the best stars and the last rulebook of each flight, and when that rulebook was used

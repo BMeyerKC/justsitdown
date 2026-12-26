@@ -4,12 +4,14 @@ import { el, svg } from './dom.ts';
 import { createFace } from './hud.ts';
 
 export interface RecapPanel {
-  /** `previous` is the result to compare with, from a different rulebook. `hasNext` says whether another flight follows this one. `graphs` compare it with everyone else's. */
-  show(recap: Recap, previous: Recap | null, hasNext: boolean, graphs: HTMLElement[]): void;
+  /** `previous` is the result to compare with, from a different rulebook. `hasNext` says whether another flight follows this one. `comparison` sets it beside everyone else's. */
+  show(recap: Recap, previous: Recap | null, hasNext: boolean, comparison: HTMLElement[]): void;
+  /** Replaces the comparison while the recap is open. */
+  compare(comparison: HTMLElement[]): void;
   hide(): void;
 }
 
-const STAR = 'M12 1.8 L15 8.6 L22.4 9.3 L16.8 14.2 L18.5 21.5 L12 17.6 L5.5 21.5 L7.2 14.2 L1.6 9.3 L9 8.6 Z';
+export const STAR = 'M12 1.8 L15 8.6 L22.4 9.3 L16.8 14.2 L18.5 21.5 L12 17.6 L5.5 21.5 L7.2 14.2 L1.6 9.3 L9 8.6 Z';
 
 /** Three stars, the first `won` of them filled in. */
 export const starRow = (won: number): (Node | string)[] => [
@@ -19,7 +21,7 @@ export const starRow = (won: number): (Node | string)[] => [
   el('span', '', `${won} of 3 stars`),
 ];
 
-function timing({ spareSeconds, starSpareSeconds }: Recap): { value: string; label: string } {
+export function timing({ spareSeconds, starSpareSeconds }: Recap): { value: string; label: string } {
   // Rounding must not turn a near miss into "0:00 late", or into a star that was not won.
   if (spareSeconds < 0) return { value: duration(-spareSeconds, (s) => Math.max(1, Math.round(s))), label: 'late' };
   const nearMiss = spareSeconds < starSpareSeconds && duration(spareSeconds) === duration(starSpareSeconds);
@@ -70,8 +72,7 @@ export function createRecapPanel(
   const headline = el('p', 'recap-headline');
   headline.id = 'recap-headline';
   const numbers = el('ul', 'recap-numbers');
-  const scores = el('div', 'recap-scores');
-  const scoresNote = el('p', 'recap-scores-note', 'Best result of each visit. The dashed line is the star target.');
+  const scores = el('div');
   const jams = el('ol', 'recap-jams');
   const noJams = el('p', '', 'Nothing much. Suspicious.');
   const face = createFace();
@@ -82,7 +83,7 @@ export function createRecapPanel(
 
   const body = el('div', 'recap-body');
   body.append(
-    headline, numbers, scores, scoresNote, hint,
+    headline, numbers, scores, hint,
     el('h3', '', 'What held things up'), jams, noJams,
     el('h3', '', 'Angriest passenger'), angriest,
   );
@@ -109,8 +110,11 @@ export function createRecapPanel(
     return [button, text.slice(name.length)];
   }
 
+  const compare = (comparison: HTMLElement[]) => scores.replaceChildren(...comparison);
+
   return {
-    show(recap, previous, hasNext, graphs) {
+    compare,
+    show(recap, previous, hasNext, comparison) {
       dialog.dataset.passed = String(recap.passed);
       title.textContent = recap.passed ? 'Passed' : 'Not passed';
       stars.replaceChildren(...starRow(recap.stars));
@@ -127,8 +131,7 @@ export function createRecapPanel(
           return item;
         }),
       );
-      scores.replaceChildren(...graphs);
-      scores.hidden = scoresNote.hidden = graphs.length === 0;
+      compare(comparison);
       jams.replaceChildren(...recap.jams.map((j) => el('li', '', ...named(j))));
       jams.hidden = recap.jams.length === 0;
       noJams.hidden = !jams.hidden;

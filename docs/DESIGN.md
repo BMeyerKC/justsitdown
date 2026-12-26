@@ -12,7 +12,7 @@ Write the rules for boarding a plane, then watch opinionated passengers follow, 
 2. Write the rulebook.
 3. Watch the boarding. Click passengers to see their thoughts, visible traits and mood. Pause, fast-forward or restart at any time.
 4. Use a few spot checks on suspicious bags. This is the only live action.
-5. Read the recap, which shows the star targets and the result of the previous rulebook. Then change the rules and try again. Small graphs compare the time, the mood and the number of cards with everyone else's boardings of that flight.
+5. Read the recap, which shows the star targets and the result of the previous rulebook. Then change the rules and try again. For signed-in players, small graphs compare the time and the mood with everyone else's boardings of that flight.
 
 **Winning:** there are three stars, each earned on its own: everyone is seated by the departure time, everyone is seated with time to spare, and the average mood reaches a target. A late flight can still win the mood star once everyone is seated.
 
