@@ -21,7 +21,7 @@ export const starRow = (won: number): (Node | string)[] => [
   el('span', '', `${won} of 3 stars`),
 ];
 
-export function timing({ spareSeconds, starSpareSeconds }: Recap): { value: string; label: string } {
+export function timing({ spareSeconds, starSpareSeconds }: Pick<Recap, 'spareSeconds' | 'starSpareSeconds'>): { value: string; label: string } {
   // Rounding must not turn a near miss into "0:00 late", or into a star that was not won.
   if (spareSeconds < 0) return { value: duration(-spareSeconds, (s) => Math.max(1, Math.round(s))), label: 'late' };
   const nearMiss = spareSeconds < starSpareSeconds && duration(spareSeconds) === duration(starSpareSeconds);

@@ -5,11 +5,14 @@ import { TRAITS } from '../sim/traits.ts';
 import type { BagRules, CardAction, Flight, Recap, RuleCard, Rulebook, Selector } from '../sim/types.ts';
 import { el } from './dom.ts';
 import { results } from './recapPanel.ts';
+import { createSavedRulebooks, type SavesOptions } from './savedRulebooks.ts';
 
 export interface RulebookEditor {
   /** `last` is the previous boarding's recap, repeated at the top of the panel. */
   show(last?: Recap | null): void;
   hide(): void;
+  /** Call when the player's saves or account changed. */
+  updateSaves(): void;
   /** Takes the panel off the page for good. */
   remove(): void;
 }
@@ -156,6 +159,10 @@ export function fitRulebook(saved: any, flight: Flight): Rulebook | null {
   return { cards: stack, bags: { sizer, carryOnLimit, ownRowOnly } };
 }
 
+/** The same text for the same rules, whatever the ids of the cards. */
+export const rulesKey = ({ cards, bags: { sizer, carryOnLimit, ownRowOnly } }: Rulebook): string =>
+  JSON.stringify([cards.map(({ who }) => who), sizer, carryOnLimit, ownRowOnly]);
+
 /** Keep the preview and the submitted rulebook in the same top-to-bottom order. */
 export function numberStack(cards: RuleCard[]) {
   cards.forEach((card, index) => {
@@ -173,6 +180,8 @@ export function createRulebookEditor(
     onLeave: () => void;
     /** Passenger ids a hovered or focused card reaches, or null. */
     onPreview: (ids: number[] | null) => void;
+    /** Left out where there are no accounts. */
+    saves?: SavesOptions;
   },
 ): RulebookEditor {
   const { flight } = opts;
@@ -183,8 +192,8 @@ export function createRulebookEditor(
 
   let nextId = 0;
   const withId = (card: NewCard): RuleCard => ({ ...card, id: `ui-${++nextId}` });
-  /** Card lists that an example replaced, latest last. */
-  const replaced: RuleCard[][] = [];
+  /** What an example or a save replaced, latest last. An example leaves the bag rules alone. */
+  const replaced: { cards: RuleCard[]; bags?: BagRules }[] = [];
   let hovered: string | null = null;
   let focused: string | null = null;
   let previewing = false;
@@ -375,7 +384,9 @@ export function createRulebookEditor(
 
   const undo = el('button', { type: 'button', className: 'rb-link', textContent: 'Bring back previous cards' });
   undo.addEventListener('click', () => {
-    book.cards = replaced.pop()!;
+    const { cards, bags } = replaced.pop()!;
+    book.cards = cards;
+    if (bags) setBags(bags);
     update();
     if (undo.hidden) examples.querySelector('button')!.focus();
   });
@@ -386,7 +397,7 @@ export function createRulebookEditor(
     ...exampleCards(flight).map(({ name, cards }) => {
       const button = el('button', { type: 'button', textContent: name });
       button.addEventListener('click', () => {
-        if (book.cards.length > 0) replaced.push(book.cards);
+        if (book.cards.length > 0) replaced.push({ cards: book.cards });
         book.cards = structuredClone(cards).slice(0, flight.maxCards).map(withId);
         update();
       });
@@ -441,6 +452,29 @@ export function createRulebookEditor(
     },
   );
   limitSwitch.append(limitBox);
+
+  function setBags(bags: BagRules) {
+    book.bags = { ...bags };
+    if (bags.carryOnLimit !== null) limitBox.value = String((limit = bags.carryOnLimit));
+    limitBox.hidden = bags.carryOnLimit === null;
+    for (const [rule, on] of Object.entries({ ...bags, carryOnLimit: bags.carryOnLimit !== null })) {
+      bagSwitches[rule as keyof BagRules].querySelector('input')!.checked = on;
+    }
+  }
+
+  const saves = opts.saves && createSavedRulebooks({
+    ...opts.saves,
+    flight,
+    current: () => structuredClone(book),
+    load(save) {
+      const loaded = fitRulebook(save, flight)!; // `read` offers only saves that fit
+      if (rulesKey(loaded) === rulesKey(book)) return;
+      replaced.push({ cards: book.cards, bags: book.bags });
+      book.cards = loaded.cards.map(withId);
+      setBags(loaded.bags);
+      update();
+    },
+  });
 
   // ---------- Summary and start ----------
 
@@ -551,6 +585,7 @@ export function createRulebookEditor(
     lastTime,
     el('p', 'rb-brief', flight.brief),
     ...(flight.notice ? [el('div', 'rb-notice', el('h2', {}, 'Gate notice'), el('p', {}, flight.notice))] : []),
+    ...(saves ? [saves.node] : []),
     el('div', { className: 'rb-heading' }, el('h2', {}, 'Boarding order'), count),
     examples,
     note,
@@ -612,6 +647,7 @@ export function createRulebookEditor(
       hovered = focused = null;
       preview();
     },
+    updateSaves: () => saves?.update(),
     remove() {
       observer.disconnect();
       sign.remove();

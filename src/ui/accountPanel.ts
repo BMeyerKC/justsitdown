@@ -125,7 +125,7 @@ export function createAccountPanel(root: HTMLElement, account: Account): Account
     });
     show(
       'Keep your progress',
-      el('p', {}, 'An account carries your stars and rulebooks to other devices, and shows how your boardings compare with everyone else\'s. You can play without one.'),
+      el('p', {}, 'An account saves rulebooks for you to come back to, and carries them and your stars to other devices. It also shows how your boardings compare with everyone else\'s. You can play without one.'),
       button('Continue with Google', () => void run(() => enter(signIn!.google())), 'account-google'),
       el('p', 'account-or', 'or'),
       form,
