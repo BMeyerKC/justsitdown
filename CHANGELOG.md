@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/BMeyerKC/justsitdown/compare/v0.11.0...v0.12.0) (2026-12-26)
+
+
+### Features
+
+* show signed-in players how they compare from the first boarding ([#92](https://github.com/BMeyerKC/justsitdown/issues/92)) ([eab5f5a](https://github.com/BMeyerKC/justsitdown/commit/eab5f5a9bdc4846f169f8386e29256aa864a3ba4))
+
 ## [0.11.0](https://github.com/BMeyerKC/justsitdown/compare/v0.10.0...v0.11.0) (2026-12-25)
 
 
