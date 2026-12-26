@@ -4,8 +4,10 @@ import { el, svg } from './dom.ts';
 import { createFace } from './hud.ts';
 
 export interface RecapPanel {
-  /** `previous` is the result to compare with, from a different rulebook. `hasNext` says whether another flight follows this one. `graphs` compare it with everyone else's. */
-  show(recap: Recap, previous: Recap | null, hasNext: boolean, graphs: HTMLElement[]): void;
+  /** `previous` is the result to compare with, from a different rulebook. `hasNext` says whether another flight follows this one. `comparison` sets it beside everyone else's. */
+  show(recap: Recap, previous: Recap | null, hasNext: boolean, comparison: HTMLElement[]): void;
+  /** Replaces the comparison while the recap is open. */
+  compare(comparison: HTMLElement[]): void;
   hide(): void;
 }
 
@@ -70,8 +72,7 @@ export function createRecapPanel(
   const headline = el('p', 'recap-headline');
   headline.id = 'recap-headline';
   const numbers = el('ul', 'recap-numbers');
-  const scores = el('div', 'recap-scores');
-  const scoresNote = el('p', 'recap-scores-note', 'Best result of each visit. The dashed line is the star target.');
+  const scores = el('div');
   const jams = el('ol', 'recap-jams');
   const noJams = el('p', '', 'Nothing much. Suspicious.');
   const face = createFace();
@@ -82,7 +83,7 @@ export function createRecapPanel(
 
   const body = el('div', 'recap-body');
   body.append(
-    headline, numbers, scores, scoresNote, hint,
+    headline, numbers, scores, hint,
     el('h3', '', 'What held things up'), jams, noJams,
     el('h3', '', 'Angriest passenger'), angriest,
   );
@@ -109,8 +110,11 @@ export function createRecapPanel(
     return [button, text.slice(name.length)];
   }
 
+  const compare = (comparison: HTMLElement[]) => scores.replaceChildren(...comparison);
+
   return {
-    show(recap, previous, hasNext, graphs) {
+    compare,
+    show(recap, previous, hasNext, comparison) {
       dialog.dataset.passed = String(recap.passed);
       title.textContent = recap.passed ? 'Passed' : 'Not passed';
       stars.replaceChildren(...starRow(recap.stars));
@@ -127,8 +131,7 @@ export function createRecapPanel(
           return item;
         }),
       );
-      scores.replaceChildren(...graphs);
-      scores.hidden = scoresNote.hidden = graphs.length === 0;
+      compare(comparison);
       jams.replaceChildren(...recap.jams.map((j) => el('li', '', ...named(j))));
       jams.hidden = recap.jams.length === 0;
       noJams.hidden = !jams.hidden;

@@ -72,7 +72,10 @@ const account = import.meta.env.PROD && !stress
     load: async () => (await import('./signIn.ts')).createSignIn(),
     read: () => progress,
     keep,
-    changed: () => accountPanel?.update(),
+    changed: () => {
+      accountPanel?.update();
+      if (mode === 'recap') recapPanel.compare(comparison());
+    },
   })
   : null;
 const accountPanel = account && createAccountPanel(ui, account);
@@ -89,6 +92,17 @@ const dialsChanged = () => dialsOf.get(flight)?.changed() ?? false;
 /** Whether a dial was turned at any point in this boarding, even if it was put back. */
 let tuned = false;
 console.info('Behind the scenes: type dials.help()');
+
+/** Made once, so that focus can return to it when the sign-in window closes. */
+const signInToCompare = el('button', { type: 'button', className: 'recap-compare' }, 'Sign in to compare');
+signInToCompare.addEventListener('click', () => accountPanel?.open());
+
+/** For the recap: how the last boarding compares with everyone else's, or a way to sign in and see it. */
+function comparison(): HTMLElement[] {
+  if (!last || !scores || !accountPanel || tuned) return [];
+  if (account?.email != null) return scoreGraphs(scores, last);
+  return [signInToCompare];
+}
 
 function select(id: number | null) {
   selected = id;
@@ -208,9 +222,9 @@ function frame(now: number) {
       const before = progress;
       progress = withResult(progress, flight.id, recap.stars);
       if (progress !== before) void account?.sync();
-      recapPanel.show(recap, previous, following() !== undefined, scoreGraphs(tuned ? null : scores, recap, rulebook.cards.length));
-      sound.recap(recap.passed);
       last = recap;
+      recapPanel.show(recap, previous, following() !== undefined, comparison());
+      sound.recap(recap.passed);
     }
   }
   hud.update(sim, { paused, speed });

@@ -27,6 +27,8 @@ export const problemText = (error: unknown): string =>
 export interface AccountPanel {
   /** For the departures board: who is signed in, and the button that opens the window. */
   bar: HTMLElement;
+  /** Opens the window. */
+  open(): void;
   /** Call when the account changed. */
   update(): void;
 }
@@ -123,7 +125,7 @@ export function createAccountPanel(root: HTMLElement, account: Account): Account
     });
     show(
       'Keep your progress',
-      el('p', {}, 'An account carries your stars and rulebooks to other devices. You can play without one.'),
+      el('p', {}, 'An account carries your stars and rulebooks to other devices, and shows how your boardings compare with everyone else\'s. You can play without one.'),
       button('Continue with Google', () => void run(() => enter(signIn!.google())), 'account-google'),
       el('p', 'account-or', 'or'),
       form,
@@ -175,12 +177,13 @@ export function createAccountPanel(root: HTMLElement, account: Account): Account
     );
   }
 
-  opener.addEventListener('click', () => {
+  function open() {
     shownFor = account.email;
     dialog.showModal();
     if (account.email === null) showSignIn();
     else showAccount();
-  });
+  }
+  opener.addEventListener('click', open);
 
   function update() {
     setText(who, account.email ?? '');
@@ -190,5 +193,5 @@ export function createAccountPanel(root: HTMLElement, account: Account): Account
     if (dialog.open && shownFor !== account.email) dialog.close();
   }
   update();
-  return { bar, update };
+  return { bar, open, update };
 }
