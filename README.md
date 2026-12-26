@@ -52,10 +52,11 @@ It saves no names, email addresses, account IDs or IP addresses with them, wheth
 
 ### Accounts
 
-Nobody needs an account. The browser remembers a player's stars and the last rulebook of each flight by itself. An account carries them to other browsers and devices, and shows how each boarding compares with everyone else's. Players sign in with Google, or with an email address and a password. An account saves:
+Nobody needs an account. The browser remembers a player's stars and the last rulebook of each flight by itself. An account carries them to other browsers and devices, keeps up to three saved rulebooks for each flight, and shows how each boarding compares with everyone else's. Players sign in with Google, or with an email address and a password. An account saves:
 
 - the email address, and when the account was made and last used
 - the best stars and the last rulebook of each flight, and when that rulebook was used
+- up to three saved rulebooks for each flight, when each was saved and how it did
 - with Google, also the name and the link to the photo that Google passes on. The game does not use them
 - with a password, a scrambled form of it that nobody can read back
 

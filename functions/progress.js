@@ -1,18 +1,24 @@
-// Keeps a signed-in player's stars and rulebooks. The sign-in token says whose they are.
-import { flightId, isObject, savedRules } from './record.js';
+// Keeps a signed-in player's stars, last rulebooks and saves. The sign-in token says whose they are.
+import { flightId, isObject, savedRulebook, savedRules } from './record.js';
 
-const MAX_BYTES = 32_768;
+const MAX_BYTES = 131_072;
 const MAX_FLIGHTS = 50;
+const SAVES = 3; // for each flight
 /** The sign-in is no good. Anything else that goes wrong is ours. */
 const REFUSED = new Set(['id-token-expired', 'id-token-revoked', 'argument-error', 'user-not-found', 'user-disabled'].map((code) => `auth/${code}`));
 
 /** The progress in a request, or null. One damaged entry is left out, so that it cannot keep the rest from being saved. */
 export function parseProgress(body, now) {
-  if (!isObject(body) || Object.keys(body).length !== 2 || !isObject(body.stars) || !isObject(body.rulebooks)) return null;
-  const known = (entries, check) => Object.entries(entries).filter(([id, value]) => flightId(id) && check(value)).slice(0, MAX_FLIGHTS);
+  if (!isObject(body)) return null;
+  const { stars, rulebooks, saves = {}, ...rest } = body; // copies of the game from before saves send none
+  if (Object.keys(rest).length > 0 || ![stars, rulebooks, saves].every(isObject)) return null;
+  const known = (entries, check, most = MAX_FLIGHTS) => Object.entries(entries).filter(([id, value]) => flightId(id) && check(value)).slice(0, most);
+  const dated = (entries) => Object.fromEntries(entries.map(([id, rules]) => [id, { ...rules, at: Math.min(rules.at, now) }]));
+  const numbered = Object.fromEntries(Object.entries(saves).filter(([id]) => /-[1-3]$/.test(id)));
   return {
-    stars: Object.fromEntries(known(body.stars, (n) => [1, 2, 3].includes(n))),
-    rulebooks: Object.fromEntries(known(body.rulebooks, savedRules).map(([id, rules]) => [id, { ...rules, at: Math.min(rules.at, now) }])),
+    stars: Object.fromEntries(known(stars, (n) => [1, 2, 3].includes(n))),
+    rulebooks: dated(known(rulebooks, savedRules)),
+    saves: dated(known(numbered, savedRulebook, MAX_FLIGHTS * SAVES)),
   };
 }
 
@@ -22,10 +28,11 @@ const pick = (a, b, isBetter) => {
   return Object.fromEntries(best);
 };
 
-/** The most stars and the latest rulebook of each flight. src/ui/progress.ts does the same. */
+/** The most stars, the latest rulebook and the latest saves of each flight. src/ui/progress.ts does the same. */
 export const merge = (a, b) => ({
   stars: pick(a.stars, b.stars, (x, y) => x > y),
   rulebooks: pick(a.rulebooks, b.rulebooks, (x, y) => x.at > y.at),
+  saves: pick(a.saves, b.saves, (x, y) => x.at > y.at || (x.at === y.at && !y.result && !!x.result)),
 });
 
 export const progressPath = (uid) => `progress/${uid}`;
@@ -35,7 +42,7 @@ export function syncProgress(db, uid, progress, savedAt) {
   const ref = db.doc(progressPath(uid));
   return db.runTransaction(async (transaction) => {
     const before = (await transaction.get(ref)).data();
-    const merged = before ? merge(before, progress) : progress;
+    const merged = before ? merge({ saves: {}, ...before }, progress) : progress;
     transaction.set(ref, { ...merged, savedAt });
     return merged;
   });

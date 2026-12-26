@@ -14,6 +14,10 @@ _Avoid_: Policy, command, strategy
 The player's full ordered list of rules for one flight. When two rules conflict over a passenger, the higher one wins.
 _Avoid_: Plan, rule set, program
 
+**Saved Rulebook**:
+One of three rulebooks per flight that a signed-in player keeps on purpose, to load again later. A shorter name for it is a save.
+_Avoid_: Slot, save game, file
+
 **Priority Rule**:
 A rule that lets some passengers board ahead of others.
 _Avoid_: VIP, fast track

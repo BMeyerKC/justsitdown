@@ -3,7 +3,7 @@ import { createAccount } from './account.ts';
 import type { SignIn, User } from './signIn.ts';
 import { noProgress, type Progress } from './ui/progress.ts';
 
-const stars = (all: Record<string, number>): Progress => ({ stars: all, rulebooks: {} });
+const stars = (all: Record<string, number>): Progress => ({ ...noProgress(), stars: all });
 
 /** A browser with a player, and a server that remembers. */
 function setUp({ here = noProgress(), there = noProgress(), signedInBefore = false } = {}) {
@@ -36,7 +36,7 @@ function setUp({ here = noProgress(), there = noProgress(), signedInBefore = fal
     server.busy--;
     if (server.status === 0) throw new TypeError('offline');
     const ok = server.status < 300;
-    if (ok && body) server.progress = { stars: { ...server.progress.stars, ...body.stars }, rulebooks: {} };
+    if (ok && body) server.progress = stars({ ...server.progress.stars, ...body.stars });
     return { ok, status: server.status, json: async () => server.progress };
   });
   const browser = { progress: here };

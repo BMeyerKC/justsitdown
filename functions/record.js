@@ -37,6 +37,11 @@ const bags = shape({ sizer: bool, carryOnLimit: typed, ownRowOnly: bool });
 
 /** A rulebook in a player's saved progress. `at` is when they last boarded with it. */
 export const savedRules = shape({ cards, bags, at: number });
+/** A rulebook that a player chose to keep, with how it did once that is known. */
+export const savedRulebook = shape({
+  cards, bags, at: number,
+  result: anyOf((v) => v === null, shape({ stars: oneOf(0, 1, 2, 3), spareSeconds: number, averageMood: number })),
+});
 
 const start = {
   id: uuid,

@@ -16,10 +16,10 @@ import { createDepartures } from './ui/departures.ts';
 import { el } from './ui/dom.ts';
 import { createHud } from './ui/hud.ts';
 import { createInspector } from './ui/inspector.ts';
-import { loadProgress, saveProgress, withResult, withRulebook, type Progress } from './ui/progress.ts';
+import { loadProgress, saveProgress, savesOf, withResult, withRulebook, withSave, withSaveResults, type Progress, type SaveResult } from './ui/progress.ts';
 import { createRecapPanel } from './ui/recapPanel.ts';
 import { better, scoreGraphs, type Bests } from './ui/scoreGraphs.ts';
-import { createRulebookEditor, fitRulebook, type RulebookEditor } from './ui/rulebookEditor.ts';
+import { createRulebookEditor, fitRulebook, rulesKey, type RulebookEditor } from './ui/rulebookEditor.ts';
 
 const stage = document.querySelector<HTMLElement>('#stage')!;
 const ui = document.querySelector<HTMLElement>('#ui')!;
@@ -41,6 +41,8 @@ let last: Recap | null = null;
 let lastRules = '';
 /** The last recap from a different rulebook, so that watching again does not compare a boarding with itself. */
 let previous: Recap | null = null;
+/** How each rulebook did since this flight was opened. */
+const boarded = new Map<string, SaveResult>();
 /** The best boardings since the page was opened. */
 const bests = new Map<Flight, Bests>();
 /** How everyone did on this flight. Null until the server answers, and when it cannot. */
@@ -76,6 +78,7 @@ const account = import.meta.env.PROD && !stress
     keep,
     changed: () => {
       accountPanel?.update();
+      editor?.updateSaves();
       if (mode === 'recap') recapPanel.compare(comparison());
     },
   })
@@ -118,6 +121,7 @@ function keep(next: Progress) {
   const moved = rules(next) !== rules(progress);
   const starsMoved = JSON.stringify(next.stars) !== JSON.stringify(progress.stars);
   progress = saveProgress(next);
+  editor?.updateSaves();
   if (mode !== 'choosing') return;
   if (starsMoved) departures.update(progress.stars);
   if (!moved) return;
@@ -144,6 +148,7 @@ function open(chosen: Flight) {
     rulebook = fitRulebook(progress.rulebooks[flight.id], flight) ?? emptyRulebook();
     last = previous = null;
     lastRules = '';
+    boarded.clear();
     scores = null;
     // The same builds that record boardings.
     if (log) void fetchScores(chosen).then((answer) => {
@@ -160,6 +165,14 @@ function open(chosen: Flight) {
       },
       onLeave: choose,
       onPreview: (ids) => renderer.highlightPassengerSeats(ids),
+      saves: accountPanel ? {
+        read: () => (account?.email == null ? null : savesOf(progress, flight.id).map((save) => (fitRulebook(save, flight) ? save : null))),
+        save(number, rules) {
+          progress = withSave(progress, flight.id, number, rules, boarded.get(rulesKey(rules)) ?? null, Date.now());
+          void account?.sync();
+        },
+        signIn: accountPanel.open,
+      } : undefined,
     });
     Object.assign(window, { dials: dialsOf.get(flight) });
   }
@@ -218,12 +231,19 @@ function frame(now: number) {
       dialsOf.get(flight)?.report(sim);
       const recap = buildRecap(sim);
       log?.finished(recap, tuned);
-      // The editor gives identical cards new ids.
-      const rules = JSON.stringify(rulebook, (key, value) => (key === 'id' ? undefined : value));
+      const rules = rulesKey(rulebook);
       if (rules !== lastRules) previous = last;
       lastRules = rules;
       const before = progress;
       progress = withResult(progress, flight.id, recap.stars);
+      if (!tuned) {
+        const { stars, spareSeconds, averageMood } = recap;
+        boarded.set(rules, { stars, spareSeconds, averageMood });
+        progress = withSaveResults(progress, flight.id, (save) => {
+          const fitted = fitRulebook(save, flight);
+          return fitted !== null && rulesKey(fitted) === rules;
+        }, { stars, spareSeconds, averageMood });
+      }
       if (progress !== before) void account?.sync();
       last = recap;
       if (!tuned) bests.set(flight, better(bests.get(flight), recap));
