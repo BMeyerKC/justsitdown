@@ -3,17 +3,18 @@ import type { Scores } from '../boardingLog.ts';
 import { duration } from '../sim/clock.ts';
 import type { Recap } from '../sim/types.ts';
 import { el, svg } from './dom.ts';
+import { STAR, timing } from './recapPanel.ts';
 
 const FEWEST_FOR_PERCENT = 20;
-const MOST_BARS = 10; // one more when the star target moves the first bar
+const MOST_BARS = 14; // one more when the star target moves the first bar
 
 interface Bars {
   /** The lowest value in each bar. The first and last bars also hold everything beyond them. */
   from: number[];
   counts: number[];
-  /** The player's bar. */
+  /** Where the player's result falls, from 0 at the left edge to 1 at the right. */
   you: number;
-  /** The first bar that wins the star. */
+  /** Where the star target falls. It is always the start of a bar. */
   star: number;
   /** How many visits the player beat, in words. */
   standing: string;
@@ -40,56 +41,88 @@ export function bars(counts: Record<string, number>, you: number, star: number):
   return {
     from,
     counts: inBars,
-    you: barOf(you),
-    star: barOf(star),
+    you: (you - low + 0.5) / (from.length * width),
+    star: (star - low) / (from.length * width),
     standing: total === 0 ? 'No other visits yet'
       : total < FEWEST_FOR_PERCENT ? `Better than ${beaten} of ${total}`
       : `Better than ${Math.min(99, Math.floor((100 * beaten) / total))}%`,
   };
 }
 
-const WIDTH = 120;
-const HEIGHT = 50;
+const WIDTH = 200;
+const HEIGHT = 96;
+const HEADROOM = 14; // for the star above its line
 
-function graph(title: string, { from, counts, you, star, standing }: Bars, text: (value: number) => string): HTMLElement {
-  const step = WIDTH / from.length;
+/** The top edge of all the bars as one stepped line, from the ground on the left to the ground on the right. */
+export function skyline(counts: number[], width: number, height: number): string {
   const tallest = Math.max(1, ...counts);
-  const middle = (you + 0.5) * step;
-  const label = svg('text', { x: String(Math.max(11, Math.min(WIDTH - 11, middle))), y: String(HEIGHT + 19) });
-  label.textContent = 'you';
-  const picture = svg('svg', { viewBox: `0 0 ${WIDTH} ${HEIGHT + 22}`, 'aria-hidden': 'true' },
-    ...counts.map((count, i) => {
-      // A bar with anyone in it, or with the player, is never too low to see.
-      const height = count > 0 || i === you ? Math.max(2, (count / tallest) * (HEIGHT - 4)) : 0;
-      const hover = svg('title', {});
-      hover.textContent = `From ${text(from[i])}: ${count} visit${count === 1 ? '' : 's'}`;
-      return svg('g', {},
-        svg('rect', { x: String(i * step), y: '0', width: String(step), height: String(HEIGHT), fill: 'transparent' }),
-        svg('rect', {
-          class: i === you ? 'score-you' : 'score-bar',
-          x: String(i * step + 1), y: String(HEIGHT - height), width: String(step - 2), height: String(height),
-        }),
-        hover);
-    }),
+  const steps = counts.map((count, i) => {
+    // A bar with anyone in it is never too low to see.
+    const top = count > 0 ? Math.min(height - 3, height - (count / tallest) * height) : height;
+    return `V${+top.toFixed(2)} H${+(((i + 1) * width) / counts.length).toFixed(2)}`;
+  });
+  return `M0 ${height} ${steps.join(' ')} V${height}`;
+}
+
+/** The recaps to show above a graph. */
+interface Tries { best: Recap; now: Recap; last: Recap | null }
+
+function graph(title: string, { from, counts, you, star, standing }: Bars, tries: Tries, result: (recap: Recap) => string, tick: (value: number) => string): HTMLElement {
+  const step = WIDTH / from.length;
+  const shape = skyline(counts, WIDTH, HEIGHT);
+  const every = Math.ceil(from.length / 3); // more labels would run into each other
+  const at = (x: number) => String(+(x * WIDTH).toFixed(2));
+  const picture = svg('svg', { viewBox: `0 ${-HEADROOM} ${WIDTH} ${HEADROOM + HEIGHT + 20}`, 'aria-hidden': 'true' },
+    svg('g', { class: 'score-crowd' },
+      svg('path', { class: 'score-fill', d: `${shape} Z` }),
+      svg('path', { class: 'score-edge', d: shape })),
     svg('line', { class: 'score-base', x1: '0', x2: String(WIDTH), y1: String(HEIGHT), y2: String(HEIGHT) }),
-    svg('line', { class: 'score-star', x1: String(star * step), x2: String(star * step), y1: '0', y2: String(HEIGHT) }),
-    svg('path', { class: 'score-you', d: `M${middle} ${HEIGHT + 3} l5 7 h-10 Z` }),
-    label,
+    ...from.flatMap((value, i) => {
+      const x = String(+(i * step).toFixed(2));
+      const named = i % every === 0 && i * step < WIDTH - 20;
+      const mark = svg('line', { class: 'score-base', x1: x, x2: x, y1: String(HEIGHT), y2: String(HEIGHT + (named ? 6 : 3)) });
+      if (!named) return [mark];
+      const label = svg('text', { x, y: String(HEIGHT + 18), 'text-anchor': i === 0 ? 'start' : 'middle' });
+      label.textContent = tick(value);
+      return [mark, label];
+    }),
+    svg('line', { class: 'score-star', x1: at(star), x2: at(star), y1: '0', y2: String(HEIGHT) }),
+    svg('path', { class: 'score-star-top', d: STAR, transform: `translate(${Math.max(0, Math.min(WIDTH - 12, star * WIDTH - 6))} ${-HEADROOM}) scale(0.5)` }),
+    svg('line', { class: 'score-you', x1: at(you), x2: at(you), y1: '-4', y2: String(HEIGHT) }),
+    ...counts.map((count, i) => {
+      const hover = svg('title', {});
+      hover.textContent = `From ${tick(from[i])}: ${count} visit${count === 1 ? '' : 's'}`;
+      return svg('rect', { x: String(i * step), y: '0', width: String(step), height: String(HEIGHT), fill: 'transparent' }, hover);
+    }),
   );
+  const entry = (name: string, recap: Recap | null) => el('div', name === 'Now' ? 'score-now' : '', el('dt', '', name), el('dd', '', recap ? result(recap) : '–'));
   return el('figure', 'score',
-    el('b', '', title),
+    el('b', 'score-title', title),
+    el('dl', '', entry('Best', tries.best), entry('Now', tries.now), entry('Last', tries.last)),
     picture,
-    el('div', { className: 'score-ends', ariaHidden: 'true' }, ...[from[0], ...from.slice(1).slice(-1)].map((v) => el('span', '', text(v)))),
     el('figcaption', '', standing),
   );
 }
 
-export function scoreGraphs(scores: Scores, recap: Recap): HTMLElement[] {
+/** The best recap for time and the best for mood. */
+export interface Bests { time: Recap; mood: Recap }
+
+export function better(before: Bests | undefined, recap: Recap): Bests {
+  return {
+    time: before && before.time.spareSeconds > recap.spareSeconds ? before.time : recap,
+    mood: before && before.mood.averageMood > recap.averageMood ? before.mood : recap,
+  };
+}
+
+export function scoreGraphs(scores: Scores, bests: Bests, now: Recap, last: Recap | null): HTMLElement[] {
+  const late = (seconds: number) => (seconds < 0 ? '-' : '');
   return [
     el('div', 'recap-scores',
-      graph('Time to spare', bars(scores.time, Math.floor(recap.spareSeconds), recap.starSpareSeconds),
-        (seconds) => `${seconds < 0 ? '-' : ''}${duration(Math.abs(seconds))}`),
-      graph('Average mood', bars(scores.mood, Math.floor(recap.averageMood), recap.starMood), String)),
-    el('p', 'recap-scores-note', 'Best result of each visit. The dashed line is the star target.'),
+      graph('Time to spare', bars(scores.time, Math.floor(now.spareSeconds), now.starSpareSeconds), { best: bests.time, now, last },
+        (recap) => late(recap.spareSeconds) + timing(recap).value,
+        (seconds) => late(seconds) + duration(Math.abs(seconds))),
+      graph('Average mood', bars(scores.mood, Math.floor(now.averageMood), now.starMood), { best: bests.mood, now, last },
+        (recap) => String(Math.floor(recap.averageMood)), String)),
+    el('p', 'recap-scores-note', 'The bright line is you. The shape is the best result of each visit. The star marks its target.'),
   ];
 }

@@ -11,7 +11,7 @@ export interface RecapPanel {
   hide(): void;
 }
 
-const STAR = 'M12 1.8 L15 8.6 L22.4 9.3 L16.8 14.2 L18.5 21.5 L12 17.6 L5.5 21.5 L7.2 14.2 L1.6 9.3 L9 8.6 Z';
+export const STAR = 'M12 1.8 L15 8.6 L22.4 9.3 L16.8 14.2 L18.5 21.5 L12 17.6 L5.5 21.5 L7.2 14.2 L1.6 9.3 L9 8.6 Z';
 
 /** Three stars, the first `won` of them filled in. */
 export const starRow = (won: number): (Node | string)[] => [
@@ -21,7 +21,7 @@ export const starRow = (won: number): (Node | string)[] => [
   el('span', '', `${won} of 3 stars`),
 ];
 
-function timing({ spareSeconds, starSpareSeconds }: Recap): { value: string; label: string } {
+export function timing({ spareSeconds, starSpareSeconds }: Recap): { value: string; label: string } {
   // Rounding must not turn a near miss into "0:00 late", or into a star that was not won.
   if (spareSeconds < 0) return { value: duration(-spareSeconds, (s) => Math.max(1, Math.round(s))), label: 'late' };
   const nearMiss = spareSeconds < starSpareSeconds && duration(spareSeconds) === duration(starSpareSeconds);
